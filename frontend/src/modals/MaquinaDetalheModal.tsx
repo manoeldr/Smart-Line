@@ -501,7 +501,9 @@ export default function MaquinaDetalheModal({ open, maquinaLinhaId, sessaoId = n
                 com o mais recente primeiro: o que está acontecendo agora aparece sem rolar. */}
             {painel === 'linha' && (
             <div className="flex-1 overflow-y-auto px-5 pb-4 min-h-0">
-              <div className="mb-3">
+              {/* Fica fixa no alto enquanto a lista de eventos rola: é a referência do que
+                  se está lendo embaixo. O fundo opaco impede os eventos de aparecerem por trás. */}
+              <div className="sticky top-0 z-10 bg-superficie pb-3">
                 <TimelineMaquinas sessoes={[dados]} agoraMs={carregadoEm} titulo="Linha do tempo da medição" />
               </div>
               <div className="flex flex-col">

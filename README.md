@@ -126,7 +126,8 @@ Digitar o endereço do servidor no navegador de qualquer computador da rede (ou 
 - A visão escolhida, o gráfico e as máquinas escondidas ficam guardados no navegador
 
 ### Detalhe da máquina
-- O modal ocupa a área principal inteira — tudo menos o menu lateral, que segue visível — e acompanha o menu quando ele é recolhido ou expandido
+- O modal ocupa a área principal — tudo menos o menu lateral e a barra do topo, que seguem visíveis — e acompanha o menu quando ele é recolhido ou expandido
+- Na aba **Linha do tempo**, a barra da medição inteira fica fixa no alto enquanto a lista de eventos rola
 - Métricas da sessão (ativa ou finalizada): OEE, Eficiência, Disponibilidade, Qualidade, tempos, Produção, Refugo, MTTR e MTBF — atualizam a cada 5 min
 - Bloco da coleta Semi Automática ao vivo (retrátil): situação, WISE, sensores, contadores e finalizar
 - Gráfico com seletor **Produção** (por hora, com campos extras; no Semi a hora em andamento aparece tracejada e a produção sem comunicação em cinza), **Paradas por hora** (empilhadas por tipo) e **Paradas por motivo** (Pareto)

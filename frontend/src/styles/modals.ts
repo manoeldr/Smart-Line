@@ -5,9 +5,11 @@
 export const modalOverlay = 'fixed inset-0 z-50 flex items-center justify-center bg-black/40'
 export const modalOverlayDark = 'fixed inset-0 z-50 flex items-center justify-center bg-black/50' // mais escuro — usado em modais de alerta (ex: previsão de término)
 export const modalOverlayNested = 'fixed inset-0 z-[60] flex items-center justify-center bg-black/40' // z-index maior — para modal aberto sobre outro modal
-// Ocupa a tela inteira menos o menu lateral (--largura-menu, publicada pela Sidebar): usado
-// pelo detalhe da máquina, que tem gráficos e linha do tempo e precisa de espaço.
-export const modalOverlayTela = 'fixed inset-y-0 right-0 left-[var(--largura-menu,0px)] z-50 flex p-3 bg-black/50'
+// Ocupa a área principal — a tela menos o menu lateral (--largura-menu, publicada pela
+// Sidebar) e menos a barra do topo (3rem, a altura do Topbar), que seguem visíveis e
+// utilizáveis. Usado pelo detalhe da máquina, que tem gráficos e linha do tempo e precisa
+// de espaço.
+export const modalOverlayTela = 'fixed bottom-0 right-0 top-12 left-[var(--largura-menu,0px)] z-50 flex p-3 bg-black/50'
 
 // Containers de tamanho fixo para modais simples (formulário curto, confirmação)
 export const modalContainerSm = 'bg-superficie border border-borda w-72 p-5'
