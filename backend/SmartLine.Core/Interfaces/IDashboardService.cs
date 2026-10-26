@@ -48,6 +48,9 @@ public record LinhaDashboardDto(
 
 /// <summary>Uma máquina na visão da linha (sem sessão no período: tudo zero).</summary>
 /// <param name="Referencia">É a máquina de onde vem o OEE da linha.</param>
+/// <param name="Disponibilidade">Os três fatores do OEE dela, para as telas mostrarem os
+/// indicadores de uma máquina sem precisar do detalhe da sessão (Overview e painel, quando a
+/// crítica não está em medição).</param>
 public record MaquinaResumoLinhaDto(
     string MaquinaLinhaId,
     string Nome,
@@ -59,7 +62,10 @@ public record MaquinaResumoLinhaDto(
     int Producao,
     int Refugo,
     double TempoParadoMs,
-    int NumParadas
+    int NumParadas,
+    double Disponibilidade = 0,
+    double? Performance = null,
+    double Qualidade = 0
 );
 
 /// <summary>Tempo parado de uma máquina (numa hora ou num motivo); Quantidade = quantas paradas (só por motivo).</summary>

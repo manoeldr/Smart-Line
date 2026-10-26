@@ -4,10 +4,9 @@ namespace SmartLine.Core.Interfaces;
 /// Painel de fábrica: a tela que abre no navegador da rede sem login (uma TV no corredor, o PC
 /// da qualidade), mostrando as linhas <b>em medição</b> deste computador.
 ///
-/// É uma cópia do Overview, e por isso devolve exatamente o que os blocos dele consomem — as
-/// linhas com a situação ao vivo das máquinas, a visão geral da linha e o detalhe da sessão de
-/// cada máquina (para a linha do tempo). Assim a tela pública reaproveita os mesmos componentes,
-/// sem cálculo nem desenho duplicado.
+/// É uma cópia do Overview, e por isso devolve exatamente o que os blocos dele consomem: as
+/// linhas com a situação ao vivo das máquinas e a visão geral da linha. Assim a tela pública
+/// reaproveita os mesmos componentes, sem cálculo nem desenho duplicado.
 ///
 /// Linha sem nenhuma máquina medindo fica fora: é painel de medição, não de cadastro. Com nada
 /// em andamento a lista volta vazia e a tela diz isso. Só leitura e só o dia de hoje.
@@ -27,10 +26,12 @@ public record PainelClienteDto(
 );
 
 /// <param name="Linha">O mesmo que o Overview recebe em <c>GET clientes/{id}/linhas</c>.</param>
-/// <param name="Geral">O mesmo da visão Linha do Dashboard: indicadores da crítica e paradas somadas.</param>
-/// <param name="Sessoes">Detalhe da sessão de cada máquina que está medindo, para a linha do tempo.</param>
+/// <param name="Geral">
+/// O mesmo da visão Linha do Dashboard: indicadores da crítica, produção por hora dela e
+/// paradas somadas — e, por máquina, os três fatores do OEE (de onde sai o rodízio das
+/// meias-luas quando a crítica não está medindo).
+/// </param>
 public record PainelLinhaDto(
     LinhaOverviewDto Linha,
-    LinhaDashboardDto Geral,
-    IList<SessaoDetalheDto> Sessoes
+    LinhaDashboardDto Geral
 );

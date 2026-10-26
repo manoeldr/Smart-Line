@@ -152,7 +152,10 @@ public class DashboardService : IDashboardService
                 Producao: oee.Producao,
                 Refugo: oee.Refugo,
                 TempoParadoMs: motivos.Sum(m => m.DuracaoMs),
-                NumParadas: motivos.Sum(m => m.Quantidade)));
+                NumParadas: motivos.Sum(m => m.Quantidade),
+                Disponibilidade: oee.Disponibilidade,
+                Performance: oee.Performance,
+                Qualidade: oee.Qualidade));
         }
 
         var paradasPorMotivo = porMotivo

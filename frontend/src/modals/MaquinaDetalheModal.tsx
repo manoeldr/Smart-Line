@@ -8,7 +8,8 @@ import {
 } from 'recharts'
 import { fetchAutenticado } from '../services/api'
 import { sessaoDetalheService, type EventoTimelineDto, type ParadaPorHoraDto, type ParadaPorMotivoDto, type SessaoDetalheDto } from '../services/sessaoDetalheService'
-import { modalOverlayDark, modalPanel, modalHeader, modalTitle, modalSubtitle } from '../styles/modals'
+import { modalOverlayTela, modalPanel, modalHeader, modalTitle, modalSubtitle } from '../styles/modals'
+import TimelineMaquinas from '../pages/overview/TimelineMaquinas'
 import { badgeAtivaVerde } from '../styles/badges'
 import { metricaBox, metricaValor, metricaLabel } from '../styles/cards'
 import { areaGrafico } from '../styles/graficos'
@@ -156,6 +157,9 @@ function msAteProximaAtualizacao(agora = Date.now()) {
 
 export default function MaquinaDetalheModal({ open, maquinaLinhaId, sessaoId = null, onFechar, onColetaFinalizada }: Props) {
   const [dados, setDados] = useState<SessaoDetalheDto | null>(null)
+  // Instante em que os dados na tela foram buscados: a barra da linha do tempo desenha a parada
+  // em curso até aqui, e não até o relógio de agora (que andaria sem os dados mudarem).
+  const [carregadoEm, setCarregadoEm] = useState(() => Date.now())
   const [loading, setLoading] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [camposSelecionados, setCamposSelecionados] = useState<Set<string>>(new Set())
@@ -206,6 +210,7 @@ export default function MaquinaDetalheModal({ open, maquinaLinhaId, sessaoId = n
           : await sessaoDetalheService.getUltimaSessaoDetalhe(maquinaLinhaId!)
         if (!ativo) return
         setDados(data)
+        setCarregadoEm(Date.now())
         setErro(null)
         if (primeira) setCamposSelecionados(new Set())
         carregadoPara.current = alvo
@@ -299,8 +304,8 @@ export default function MaquinaDetalheModal({ open, maquinaLinhaId, sessaoId = n
     : marcasBase
 
   return (
-    <div className={modalOverlayDark}>
-      <div className={`${modalPanel} w-[900px] h-[90vh]`}>
+    <div className={modalOverlayTela}>
+      <div className={`${modalPanel} w-full h-full`}>
 
         {/* Header — fixo */}
         <div className={`${modalHeader} flex items-center justify-between flex-shrink-0`}>
@@ -491,10 +496,14 @@ export default function MaquinaDetalheModal({ open, maquinaLinhaId, sessaoId = n
               </div>
             )}
 
-            {/* Linha do tempo — ocupa o resto do modal, com rolagem própria. O mais recente em cima:
-                o que está acontecendo agora aparece primeiro, sem rolar. */}
+            {/* Linha do tempo — ocupa o resto do modal, com rolagem própria. Em cima, a barra
+                da medição inteira (a mesma do Overview, só desta máquina); embaixo, os eventos
+                com o mais recente primeiro: o que está acontecendo agora aparece sem rolar. */}
             {painel === 'linha' && (
             <div className="flex-1 overflow-y-auto px-5 pb-4 min-h-0">
+              <div className="mb-3">
+                <TimelineMaquinas sessoes={[dados]} agoraMs={carregadoEm} titulo="Linha do tempo da medição" />
+              </div>
               <div className="flex flex-col">
                 {[...dados.eventos].reverse().map((evento, i) => (
                   <div key={i} className="flex items-start gap-3 py-2 border-b border-borda-suave last:border-0">

@@ -40,6 +40,10 @@ export interface MaquinaResumoLinhaDto {
   refugo: number
   tempoParadoMs: number
   numParadas: number
+  // Os três fatores do OEE desta máquina (para mostrar os indicadores dela sem buscar o detalhe)
+  disponibilidade: number
+  performance: number | null
+  qualidade: number
 }
 
 export interface TempoParadoMaquinaDto {

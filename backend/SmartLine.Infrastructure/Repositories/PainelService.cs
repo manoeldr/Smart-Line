@@ -7,16 +7,11 @@ public class PainelService : IPainelService
 {
     private readonly IClienteService _clienteService;
     private readonly IDashboardService _dashboardService;
-    private readonly ISessaoDetalheService _sessaoDetalheService;
 
-    public PainelService(
-        IClienteService clienteService,
-        IDashboardService dashboardService,
-        ISessaoDetalheService sessaoDetalheService)
+    public PainelService(IClienteService clienteService, IDashboardService dashboardService)
     {
         _clienteService = clienteService;
         _dashboardService = dashboardService;
-        _sessaoDetalheService = sessaoDetalheService;
     }
 
     public async Task<IList<PainelClienteDto>> ObterAsync(DateTime inicio, DateTime fim)
@@ -36,17 +31,7 @@ public class PainelService : IPainelService
                 // Indicadores da linha, iguais aos da visão Linha do Dashboard.
                 var geral = await _dashboardService.GetLinhaGeralAsync(Guid.Parse(linha.Id), inicio, fim);
 
-                // Linha do tempo: o detalhe da sessão em andamento de cada máquina, na ordem da
-                // linha — a mesma fonte que o Overview usa.
-                var sessoes = new List<SessaoDetalheDto>();
-                foreach (var maquina in linha.Maquinas.Where(m => m.Ativo && m.SessaoAtivaId is not null))
-                {
-                    if (!Guid.TryParse(maquina.SessaoAtivaId, out var sessaoId)) continue;
-                    if (await _sessaoDetalheService.GetSessaoDetalheAsync(sessaoId) is { } detalhe)
-                        sessoes.Add(detalhe);
-                }
-
-                linhasDoPainel.Add(new PainelLinhaDto(linha, geral, sessoes));
+                linhasDoPainel.Add(new PainelLinhaDto(linha, geral));
             }
 
             if (linhasDoPainel.Count > 0)

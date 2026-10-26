@@ -95,6 +95,7 @@ Não há servidor WS Protocol no PLC: o bloco existe como vocabulário, não com
 - Quando não há sessão ativa, mostra os dados da última sessão finalizada (com indicação visual diferenciada)
 - Máquina em coleta Semi Automática: etiquetas **Crítica** e **IoT**, situação da coleta (rodando, parada com o motivo, sem comunicação, aguardando o WISE), "N paradas sem classificação" e botão de finalizar
 - **Sem a máquina crítica em medição**, as meias-luas não ficam presas na de pior OEE: passam por uma máquina medindo de cada vez, a cada 30 s, dizendo qual é ("2 de 3"). O mesmo no painel de fábrica
+- Abaixo das linhas, lado a lado: **principal motivo de parada interna por máquina** e **produção por hora** da máquina de referência (a linha do tempo de cada máquina ficou no detalhe dela)
 - Botão **Paradas sem classificação**: lista das paradas das coletas automáticas ainda sem motivo, com filtros e classificação direto da lista
 - Atualização automática e silenciosa a cada 30 segundos
 - Filtro por data no topo, com **bolinha azul nos dias que tiveram sessão**
@@ -102,7 +103,7 @@ Não há servidor WS Protocol no PLC: o bloco existe como vocabulário, não com
 ### Painel de fábrica (navegador da rede, sem login)
 Digitar o endereço do servidor no navegador de qualquer computador da rede (ou numa TV) abre direto o **Painel de produção**, sem login — a tela para pendurar no corredor.
 
-- **É o Overview**: os mesmos quatro blocos (indicadores da máquina crítica, cards das máquinas, principal motivo de parada e linha do tempo das máquinas), montados com os mesmos componentes — o que muda no Overview chega no painel sozinho
+- **É o Overview**: os mesmos quatro blocos (indicadores da máquina crítica, cards das máquinas, principal motivo de parada e produção por hora), montados com os mesmos componentes — o que muda no Overview chega no painel sozinho
 - Só as **linhas em medição**: linha parada não ocupa espaço, e com nada em andamento a tela diz "Nenhuma medição em andamento"
 - Com mais de uma linha medindo, **alterna sozinha a cada 30 s**, com os nomes das linhas no topo (clicar fixa numa delas) — numa TV ninguém rola a página
 - **Sem a máquina crítica em medição**, os indicadores passam por uma máquina medindo de cada vez, a cada 30 s — igual ao Overview
@@ -125,6 +126,7 @@ Digitar o endereço do servidor no navegador de qualquer computador da rede (ou 
 - A visão escolhida, o gráfico e as máquinas escondidas ficam guardados no navegador
 
 ### Detalhe da máquina
+- O modal ocupa a área principal inteira — tudo menos o menu lateral, que segue visível — e acompanha o menu quando ele é recolhido ou expandido
 - Métricas da sessão (ativa ou finalizada): OEE, Eficiência, Disponibilidade, Qualidade, tempos, Produção, Refugo, MTTR e MTBF — atualizam a cada 5 min
 - Bloco da coleta Semi Automática ao vivo (retrátil): situação, WISE, sensores, contadores e finalizar
 - Gráfico com seletor **Produção** (por hora, com campos extras; no Semi a hora em andamento aparece tracejada e a produção sem comunicação em cinza), **Paradas por hora** (empilhadas por tipo) e **Paradas por motivo** (Pareto)

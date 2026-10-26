@@ -3,13 +3,14 @@
 // Cada máquina entra com a sessão em andamento, senão a última do período — a mesma dos cards.
 import { useState } from 'react'
 import {
-  BarChart, Bar, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+  BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts'
 import type { LinhaDashboardDto, MaquinaResumoLinhaDto, TempoParadoMaquinaDto } from '../../services/dashboardService'
 import { badgeCritica } from '../../styles/badges'
 import { cardPadded } from '../../styles/cards'
 import { areaGrafico } from '../../styles/graficos'
 import { COR_ACUMULADA, COR_ESPERADA, producaoAcumulada } from '../../utils/producaoAcumulada'
+import GraficoProducaoLinha from '../../components/graficos/GraficoProducaoLinha'
 
 interface Props {
   dados: LinhaDashboardDto
@@ -19,8 +20,6 @@ interface Props {
 type TipoGrafico = 'paradasMotivo' | 'paradasHora'
 type TipoProducao = 'porHora' | 'acumulada'
 
-// Produção em azul (o mesmo do relatório e do detalhe da máquina), em qualquer tema
-const COR_PRODUCAO = '#1961ac'
 const OPCOES_GRAFICO: { valor: TipoGrafico; rotulo: string }[] = [
   { valor: 'paradasMotivo', rotulo: 'Paradas por motivo' },
   { valor: 'paradasHora', rotulo: 'Paradas por hora' },
@@ -169,7 +168,7 @@ export default function LinhaGeral({ dados, onAbrirMaquina }: Props) {
           </div>
         </div>
         <div className={`h-72 ${areaGrafico}`}>
-          {producaoTipo === 'porHora' ? <GraficoProducao dados={dados} /> : <GraficoAcumulada dados={dados} />}
+          {producaoTipo === 'porHora' ? <GraficoProducaoLinha dados={dados} /> : <GraficoAcumulada dados={dados} />}
         </div>
       </div>
 
@@ -254,71 +253,6 @@ function LinhaMaquina({ m, cor, onClick }: { m: MaquinaResumoLinhaDto; cor: stri
         <td colSpan={5} className="text-right text-texto-3">sem sessão no período</td>
       )}
     </tr>
-  )
-}
-
-// Produção por hora da máquina de referência, como no detalhe dela: cada barra no início da
-// hora; a hora em andamento tracejada, mais clara e com o horário em destaque.
-function GraficoProducao({ dados }: { dados: LinhaDashboardDto }) {
-  if (dados.producaoPorHora.length === 0) {
-    return <p className="text-xs text-texto-3 text-center pt-24">Nenhuma produção registrada ainda</p>
-  }
-
-  const pontos = dados.producaoPorHora.map(p => ({
-    hora: formatarHora(p.hora),
-    fimDaHora: formatarHora(new Date(new Date(p.hora).getTime() + 3600000).toISOString()),
-    parcial: p.parcial === true,
-    producao: p.quantidade,
-    // Sem valor (não 0) nas horas sem produção sem comunicação: a dica não mostra "Sem comunicação: 0".
-    semComunicacao: p.semComunicacao ? p.semComunicacao : undefined,
-  }))
-  const temSemComunicacao = pontos.some(p => (p.semComunicacao ?? 0) > 0)
-
-  return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={pontos} accessibilityLayer={false}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
-        <XAxis
-          dataKey="hora"
-          interval={0}
-          tick={({ x, y, payload, index }) => {
-            const atual = pontos[index]?.parcial === true
-            return (
-              <text
-                x={x} y={Number(y) + 12} textAnchor="middle" fontSize={10}
-                fill={atual ? 'var(--color-accent-600)' : '#71717a'}
-                fontWeight={atual ? 700 : 400}
-              >
-                {payload.value}
-              </text>
-            )
-          }}
-        />
-        <YAxis tick={{ fontSize: 10 }} width={50} />
-        <Tooltip
-          formatter={(valor, nome) => [Number(valor).toLocaleString('pt-BR'), nome]}
-          labelFormatter={(rotulo, itens) => {
-            const ponto = itens?.[0]?.payload as { parcial?: boolean; fimDaHora?: string } | undefined
-            return ponto?.parcial
-              ? `Em andamento: ${rotulo}–${ponto.fimDaHora} · parcial, atualiza a cada 5 min`
-              : rotulo
-          }}
-        />
-        <Bar dataKey="producao" name="Produção" stackId="producao" fill={COR_PRODUCAO}>
-          {pontos.map((p, i) => (
-            <Cell
-              key={i}
-              fill={p.parcial ? 'color-mix(in srgb, #1961ac 30%, transparent)' : COR_PRODUCAO}
-              stroke={p.parcial ? 'var(--color-accent-600)' : 'none'}
-              strokeWidth={p.parcial ? 1.5 : 0}
-              strokeDasharray={p.parcial ? '4 3' : undefined}
-            />
-          ))}
-        </Bar>
-        {/* Produção feita sem comunicação: em cinza, em cima da normal (fora do OEE) */}
-        {temSemComunicacao && <Bar dataKey="semComunicacao" name="Sem comunicação" stackId="producao" fill="#a1a1aa" />}
-      </BarChart>
-    </ResponsiveContainer>
   )
 }
 

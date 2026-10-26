@@ -46,9 +46,9 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 
 | Método e rota | Quem | O que faz |
 |---|---|---|
-| `GET /api/painel` | — | As linhas **em medição** no formato que os blocos do Overview consomem: a linha (como `clientes/{id}/linhas`), a visão geral (como `dashboard/linhas/{id}/geral`) e o detalhe da sessão de cada máquina medindo (linha do tempo). Para a tela de TV (`pages/painel`). |
+| `GET /api/painel` | — | As linhas **em medição** no formato que os blocos do Overview consomem: a linha (como `clientes/{id}/linhas`) e a visão geral (como `dashboard/linhas/{id}/geral`, que já traz os fatores de OEE por máquina). Para a tela de TV (`pages/painel`). |
 
-Único endpoint de negócio anônimo, e fechado por construção: **só GET**, **sem nenhum parâmetro** (o dia é sempre hoje, pelo relógio do servidor) e devolve apenas nome de cliente, linha e máquina, situação e números do dia — e só das linhas com alguma máquina medindo agora (sem medição, devolve lista vazia). Não há como pedir outro dia, outro cliente ou dado de cadastro por aqui. `PainelService` não calcula nada próprio: junta `IClienteService.GetLinhasAsync` (situação ao vivo, como o Overview), `IDashboardService.GetLinhaGeralAsync` (indicadores, como a visão Linha) e `ISessaoDetalheService.GetSessaoDetalheAsync` por máquina medindo (linha do tempo); o controller acrescenta por cima a situação do motor e o WISE conectado, como o Overview faz. A licença continua valendo — o `LicencaMiddleware` bloqueia tudo em `/api` numa máquina não licenciada.
+Único endpoint de negócio anônimo, e fechado por construção: **só GET**, **sem nenhum parâmetro** (o dia é sempre hoje, pelo relógio do servidor) e devolve apenas nome de cliente, linha e máquina, situação e números do dia — e só das linhas com alguma máquina medindo agora (sem medição, devolve lista vazia). Não há como pedir outro dia, outro cliente ou dado de cadastro por aqui. `PainelService` não calcula nada próprio: junta `IClienteService.GetLinhasAsync` (situação ao vivo, como o Overview) com `IDashboardService.GetLinhaGeralAsync` (indicadores, como a visão Linha); o controller acrescenta por cima a situação do motor e o WISE conectado, como o Overview faz. A licença continua valendo — o `LicencaMiddleware` bloqueia tudo em `/api` numa máquina não licenciada.
 
 ### Clientes, linhas e Overview
 

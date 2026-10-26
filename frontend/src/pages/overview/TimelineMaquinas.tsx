@@ -15,9 +15,17 @@ interface Props {
   sessoes: SessaoDetalheDto[] | null
   /** Instante a que os dados se referem (a parada em curso conta até aqui). */
   agoraMs: number
+  titulo?: string
+  /** Texto quando não há nada para desenhar. */
+  vazio?: string
 }
 
-export default function TimelineMaquinas({ sessoes, agoraMs }: Props) {
+export default function TimelineMaquinas({
+  sessoes,
+  agoraMs,
+  titulo = 'Linha do tempo das máquinas',
+  vazio = 'Nenhuma máquina em medição',
+}: Props) {
   const maquinas = useMemo(
     () => sessoes?.map(d => ({ nome: d.maquinaNome, ...montarTimeline(d, agoraMs) })) ?? null,
     [sessoes, agoraMs])
@@ -31,7 +39,7 @@ export default function TimelineMaquinas({ sessoes, agoraMs }: Props) {
   return (
     <div className={cardPadded}>
       <div className="flex items-baseline justify-between mb-2">
-        <p className="text-sm font-medium text-texto">Linha do tempo das máquinas</p>
+        <p className="text-sm font-medium text-texto">{titulo}</p>
         <p className="text-[10px] text-texto-3">
           <span style={{ color: COR.rodando }}>■</span> produzindo{' '}
           <span style={{ color: COR.interna }}>■</span> interna{' '}
@@ -43,7 +51,7 @@ export default function TimelineMaquinas({ sessoes, agoraMs }: Props) {
       {maquinas === null ? (
         <div className="h-56 flex items-center justify-center text-xs text-texto-3">Carregando...</div>
       ) : maquinas.length === 0 ? (
-        <div className="h-56 flex items-center justify-center text-xs text-texto-3">Nenhuma máquina em medição</div>
+        <div className="h-56 flex items-center justify-center text-xs text-texto-3">{vazio}</div>
       ) : (
         <div className="flex flex-col gap-1.5">
           {maquinas.map(m => (

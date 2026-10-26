@@ -14,7 +14,7 @@ import Logo from '../../components/Logo'
 import LinhaCard from '../overview/LinhaCard'
 import GaugesCritica from '../overview/GaugesCritica'
 import GraficoPrincipalMotivo from '../overview/GraficoPrincipalMotivo'
-import TimelineMaquinas from '../overview/TimelineMaquinas'
+import CardProducaoCritica from '../overview/CardProducaoCritica'
 import { useRodizioDeMaquinas } from '../overview/useRodizioDeMaquinas'
 import { painelService, type Painel, type PainelLinha } from '../../services/painelService'
 
@@ -81,7 +81,7 @@ export default function PainelFabrica() {
 
   // Sem a máquina crítica em medição, as meias-luas passam por uma máquina de cada vez — o
   // mesmo rodízio do Overview.
-  const maquinaNosGauges = useRodizioDeMaquinas(linha?.geral, linha?.sessoes ?? null, linha?.linha.id)
+  const maquinaNosGauges = useRodizioDeMaquinas(linha?.geral, linha?.linha.id)
 
   return (
     <div className="min-h-screen bg-fundo flex flex-col">
@@ -136,7 +136,7 @@ export default function PainelFabrica() {
             />
             <div className="grid grid-cols-2 gap-3">
               <GraficoPrincipalMotivo dados={linha.geral} />
-              <TimelineMaquinas sessoes={linha.sessoes} agoraMs={new Date(painel!.atualizadoEm).getTime()} />
+              <CardProducaoCritica dados={linha.geral} />
             </div>
           </>
         )}

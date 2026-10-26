@@ -4,16 +4,13 @@
 // Com nada em andamento, a lista de clientes volta vazia.
 import { api } from './api'
 import type { LinhaDashboardDto } from './dashboardService'
-import type { SessaoDetalheDto } from './sessaoDetalheService'
 import type { Linha } from '../types'
 
 export interface PainelLinha {
   /** O mesmo que o Overview recebe em GET clientes/{id}/linhas */
   linha: Linha
-  /** O mesmo da visão Linha do Dashboard */
+  /** O mesmo da visão Linha do Dashboard (inclui os fatores do OEE de cada máquina) */
   geral: LinhaDashboardDto
-  /** Detalhe da sessão de cada máquina medindo, na ordem da linha (linha do tempo) */
-  sessoes: SessaoDetalheDto[]
 }
 
 export interface PainelCliente {

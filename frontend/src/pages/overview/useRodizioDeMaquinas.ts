@@ -5,7 +5,6 @@
 // Com a crítica em medição, devolve indefinido e os blocos voltam aos indicadores da linha.
 import { useEffect, useState } from 'react'
 import type { LinhaDashboardDto } from '../../services/dashboardService'
-import type { SessaoDetalheDto } from '../../services/sessaoDetalheService'
 import type { MaquinaNosGauges } from './GaugesCritica'
 
 /** De quanto em quanto tempo troca a máquina mostrada. */
@@ -16,11 +15,12 @@ export const TROCA_MAQUINA_MS = 30_000
  */
 export function useRodizioDeMaquinas(
   geral: LinhaDashboardDto | null | undefined,
-  sessoes: SessaoDetalheDto[] | null,
   chaveDaLinha: string | undefined,
 ): MaquinaNosGauges | undefined {
   const chave = chaveDaLinha ?? ''
-  const emRodizio = !!geral && !geral.referenciaCritica && !!sessoes && sessoes.length > 0
+  // As máquinas que têm sessão no período, na ordem da linha.
+  const medindo = geral?.maquinas.filter(m => m.temSessao) ?? []
+  const emRodizio = !!geral && !geral.referenciaCritica && medindo.length > 0
   const [rodizio, setRodizio] = useState({ chave: '', indice: 0 })
 
   useEffect(() => {
@@ -34,17 +34,17 @@ export function useRodizioDeMaquinas(
   if (!emRodizio) return undefined
 
   // Rodízio de outra linha (acabou de trocar) começa do zero, sem esperar o próximo intervalo.
-  const indice = (rodizio.chave === chave ? rodizio.indice : 0) % sessoes.length
-  const sessao = sessoes[indice]
+  const indice = (rodizio.chave === chave ? rodizio.indice : 0) % medindo.length
+  const maquina = medindo[indice]
 
   return {
-    nome: sessao.maquinaNome,
-    oee: sessao.oee,
-    disponibilidade: sessao.disponibilidade,
-    performance: sessao.eficiencia,
-    qualidade: sessao.qualidade,
-    producao: sessao.producao,
-    refugo: sessao.refugo,
-    posicao: sessoes.length > 1 ? `${indice + 1} de ${sessoes.length}` : undefined,
+    nome: maquina.nome,
+    oee: maquina.oee,
+    disponibilidade: maquina.disponibilidade,
+    performance: maquina.performance,
+    qualidade: maquina.qualidade,
+    producao: maquina.producao,
+    refugo: maquina.refugo,
+    posicao: medindo.length > 1 ? `${indice + 1} de ${medindo.length}` : undefined,
   }
 }

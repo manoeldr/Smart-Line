@@ -40,7 +40,7 @@ A tela inicial. Para a linha escolhida:
 - **Indicadores da linha** (meias-luas): OEE, Disponibilidade, Performance e Qualidade da **máquina crítica** (a que limita a linha), mais Produção e Refugo.
 - **Cards das máquinas**, na ordem da linha. Cada um mostra a situação: **Rodando**, **Parada** (com o motivo), **Pausada**, ou os dados da **última medição** quando não há medição em andamento. Etiquetas **Crítica** e **IoT**. Nas máquinas IoT: "N paradas sem classificação" e o botão **Finalizar** (para quem pode).
 - Card com **borda amarela**: o aparelho da máquina parou de se comunicar ("Sem comunicação há X min"). O tempo sem comunicação **não** entra no OEE.
-- **Principal motivo de parada interna por máquina** e a **Linha do tempo das máquinas** (barra verde = rodando; vermelho = parada interna; amarelo = externa; roxo = programada; cinza = sem comunicação).
+- **Principal motivo de parada interna por máquina** e a **Produção por hora** da máquina de referência. A linha do tempo de cada máquina está no detalhe dela (clique no card → aba **Linha do tempo**), onde aparece a barra da medição inteira (verde = rodando; vermelho = parada interna; amarelo = externa; roxo = programada; cinza = sem comunicação) em cima da lista de eventos.
 - Botão **Paradas sem classificação**: lista das paradas automáticas que ainda não têm motivo, para classificar direto da lista.
 - Clique no card para abrir o **detalhe da máquina**.
 

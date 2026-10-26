@@ -17,15 +17,13 @@ public class PainelServiceTests : IDisposable
     public void Dispose() => _c.Dispose();
 
     private PainelService Servico(SmartLine.Infrastructure.Data.SmartLineDbContext db) =>
-        new(new ClienteService(db, new OeeService()),
-            new DashboardService(db, new OeeService()),
-            new SessaoDetalheService(db, new OeeService()));
+        new(new ClienteService(db, new OeeService()), new DashboardService(db, new OeeService()));
 
     private async Task<IList<Core.Interfaces.PainelClienteDto>> Painel(SmartLine.Infrastructure.Data.SmartLineDbContext db) =>
         await Servico(db).ObterAsync(T0.UtcDateTime.AddHours(-1), T0.UtcDateTime.AddDays(1));
 
     [Fact]
-    public async Task LinhaEmMedicao_VemComOverviewAVisaoDaLinhaEOsDetalhesDaSessao()
+    public async Task LinhaEmMedicao_VemComOOverviewEAVisaoDaLinha()
     {
         await _c.Consolidar(Em(1800), garrafas: 500, rejeito: 7);
 
@@ -45,13 +43,15 @@ public class PainelServiceTests : IDisposable
             (linha.Geral.Oee, linha.Geral.Disponibilidade, linha.Geral.Qualidade, linha.Geral.Producao));
         Assert.Equal("Enchedora", linha.Geral.MaquinaReferencia);
 
-        // Bloco da linha do tempo: o detalhe da sessão em andamento de cada máquina
-        var sessao = Assert.Single(linha.Sessoes);
-        Assert.Equal((detalhe.SessaoId, "Enchedora", 500), (sessao.SessaoId, sessao.MaquinaNome, sessao.Producao));
+        // Os três fatores de cada máquina: é com eles que as meias-luas passam por uma máquina
+        // de cada vez quando a crítica não está medindo — sem buscar o detalhe da sessão.
+        var resumo = Assert.Single(linha.Geral.Maquinas);
+        Assert.Equal((detalhe.Oee, detalhe.Disponibilidade, detalhe.Eficiencia, detalhe.Qualidade),
+            (resumo.Oee, resumo.Disponibilidade, resumo.Performance, resumo.Qualidade));
     }
 
     [Fact]
-    public async Task ParadaEmCurso_ChegaNaSituacaoDaMaquinaENaLinhaDoTempo()
+    public async Task ParadaEmCurso_ChegaNaSituacaoDaMaquinaENosMotivosDaLinha()
     {
         // As regras padrão do Semi Automático classificam como Externa: o sensor mostra que a
         // causa está fora da máquina.
@@ -64,9 +64,8 @@ public class PainelServiceTests : IDisposable
 
         Assert.Equal(("ParadaExterna", "Falta de garrafas na entrada"), (maquina.Status, maquina.MotivoParadaAtual));
 
-        // A parada em curso vai na linha do tempo da sessão (é o que o bloco desenha)
-        var evento = Assert.Single(Assert.Single(linha.Sessoes).Eventos, e => e.MotivoNome == "Falta de garrafas na entrada");
-        Assert.True(evento.EmAndamento);
+        // E entra nas paradas da linha, que alimentam o gráfico de motivos
+        Assert.Single(linha.Geral.ParadasPorMotivo, m => m.Motivo == "Falta de garrafas na entrada");
     }
 
     [Fact]
@@ -98,10 +97,10 @@ public class PainelServiceTests : IDisposable
         await using var ctx = _c.Banco.NovoContexto();
         var linha = Assert.Single(Assert.Single(await Painel(ctx)).Linhas);
 
-        // As duas máquinas aparecem (a linha está medindo), mas só a que mede tem linha do tempo
+        // As duas máquinas aparecem (a linha está medindo), mas só uma tem sessão
         Assert.Equal(2, linha.Linha.Maquinas.Count);
         Assert.Single(linha.Linha.Maquinas, m => !m.SessaoAtiva);
-        Assert.Single(linha.Sessoes);
+        Assert.Single(linha.Geral.Maquinas, m => m.TemSessao);
     }
 
     [Fact]

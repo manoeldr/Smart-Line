@@ -10,10 +10,9 @@ import { linhaService } from '../../services/linhaService'
 import type { Linha } from '../../types'
 import LinhaCard from './LinhaCard'
 import GraficoPrincipalMotivo from './GraficoPrincipalMotivo'
-import TimelineMaquinas from './TimelineMaquinas'
+import CardProducaoCritica from './CardProducaoCritica'
 import GaugesCritica from './GaugesCritica'
 import { useLinhaGeral } from './useLinhaGeral'
-import { useSessoesDaLinha } from './useSessoesDaLinha'
 import { useRodizioDeMaquinas } from './useRodizioDeMaquinas'
 import MaquinaDetalheModal from '../../modals/MaquinaDetalheModal'
 import ParadasSemMotivoModal from '../../modals/ParadasSemMotivoModal'
@@ -80,10 +79,8 @@ export default function Overview() {
   const colunas = Math.max(1, ...linhasVisiveis.map(l => l.maquinas.length))
   // Visão geral da linha na tela (motivos e indicadores da crítica), atualizada com os cards
   const linhaGeral = useLinhaGeral(linhasVisiveis[0]?.id ?? '', dataFiltro, versaoAtualizacao)
-  // Detalhe da sessão de cada máquina: alimenta a linha do tempo e, sem a crítica em medição,
-  // o rodízio das meias-luas. Uma busca só para os dois blocos.
-  const sessoesDaLinha = useSessoesDaLinha(linhasVisiveis[0], versaoAtualizacao)
-  const maquinaNosGauges = useRodizioDeMaquinas(linhaGeral, sessoesDaLinha.sessoes, linhasVisiveis[0]?.id)
+  // Sem a crítica em medição, as meias-luas passam por uma máquina de cada vez
+  const maquinaNosGauges = useRodizioDeMaquinas(linhaGeral, linhasVisiveis[0]?.id)
 
   if (!clienteId) {
     return (
@@ -133,14 +130,13 @@ export default function Overview() {
           />
         ))
       )}
-      {/* Abaixo da linha: gráficos lado a lado, o de motivos na metade esquerda */}
+      {/* Abaixo da linha: gráficos lado a lado, o de motivos na metade esquerda. A linha do
+          tempo de cada máquina ficou no detalhe dela (modal → Linha do tempo). */}
       {linhasVisiveis[0] && (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <GraficoPrincipalMotivo dados={linhaGeral} />
-            <TimelineMaquinas sessoes={sessoesDaLinha.sessoes} agoraMs={sessoesDaLinha.agoraMs} />
-          </div>
-        </>
+        <div className="grid grid-cols-2 gap-3">
+          <GraficoPrincipalMotivo dados={linhaGeral} />
+          <CardProducaoCritica dados={linhaGeral} />
+        </div>
       )}
 
       <MaquinaDetalheModal

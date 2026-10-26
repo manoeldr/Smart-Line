@@ -2,7 +2,7 @@
 // "Desenvolvedor" (logs e simulador) só para o nível Desenvolvedor.
 // Clicar na engrenagem recolhe/expande: recolhido mostra só os ícones (com dica ao passar o mouse);
 // a escolha fica guardada neste navegador.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import Logo from '../Logo'
@@ -34,6 +34,12 @@ export default function Sidebar() {
   const temConfiguracao = ['Administrador', 'Desenvolvedor', 'Auditor'].includes(nivel)
   const desenvolvedor = nivel === 'Desenvolvedor'
   const [recolhida, setRecolhida] = useState(lerRecolhida)
+
+  // Largura do menu publicada em CSS, para o modal da máquina ocupar a tela menos o menu
+  // (ele é "fixed", então não tem como herdar o espaço do layout).
+  useEffect(() => {
+    document.documentElement.style.setProperty('--largura-menu', recolhida ? '3.5rem' : '13rem')
+  }, [recolhida])
   const link = navLinkClass(recolhida)
 
   function alternar() {
