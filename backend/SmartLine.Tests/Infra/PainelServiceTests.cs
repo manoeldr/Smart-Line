@@ -6,8 +6,9 @@ using static SmartLine.Tests.Infra.CenarioColeta;
 namespace SmartLine.Tests.Infra;
 
 /// <summary>
-/// Painel de fábrica (a tela sem login, aberta pelo navegador da rede): mostra as linhas em
-/// medição com os mesmos números das telas do sistema, e nada além da situação de hoje.
+/// Painel de fábrica (a tela sem login, aberta pelo navegador da rede): devolve as linhas em
+/// medição no mesmo formato que os blocos do Overview consomem, com os mesmos números das
+/// telas do sistema — e nada além da situação de hoje.
 /// </summary>
 public class PainelServiceTests : IDisposable
 {
@@ -16,55 +17,56 @@ public class PainelServiceTests : IDisposable
     public void Dispose() => _c.Dispose();
 
     private PainelService Servico(SmartLine.Infrastructure.Data.SmartLineDbContext db) =>
-        new(new ClienteService(db, new OeeService()), new DashboardService(db, new OeeService()));
+        new(new ClienteService(db, new OeeService()),
+            new DashboardService(db, new OeeService()),
+            new SessaoDetalheService(db, new OeeService()));
+
+    private async Task<IList<Core.Interfaces.PainelClienteDto>> Painel(SmartLine.Infrastructure.Data.SmartLineDbContext db) =>
+        await Servico(db).ObterAsync(T0.UtcDateTime.AddHours(-1), T0.UtcDateTime.AddDays(1));
 
     [Fact]
-    public async Task MaquinaEmMedicao_ComOsMesmosNumerosDoDashboard()
+    public async Task LinhaEmMedicao_VemComOverviewAVisaoDaLinhaEOsDetalhesDaSessao()
     {
         await _c.Consolidar(Em(1800), garrafas: 500, rejeito: 7);
 
         await using var db = _c.Banco.NovoContexto();
-        var cliente = Assert.Single(await Servico(db).ObterAsync(T0.UtcDateTime.AddHours(-1), T0.UtcDateTime.AddDays(1)));
+        var cliente = Assert.Single(await Painel(db));
         var linha = Assert.Single(cliente.Linhas);
-        var maquina = Assert.Single(linha.Maquinas);
         var detalhe = (await new SessaoDetalheService(db, new OeeService()).GetUltimaSessaoDetalheAsync(_c.MaquinaLinha))!;
 
-        Assert.Equal(("Cliente", "Linha 1", "Enchedora"), (cliente.Nome, linha.Nome, maquina.Nome));
-        Assert.Equal((true, "Rodando", (string?)null), (maquina.EmMedicao, maquina.Situacao, maquina.MotivoParada));
-        Assert.Equal((detalhe.Oee, 500, 7), (maquina.Oee, maquina.Producao, maquina.Refugo));
-        // A linha traz os indicadores da visão Linha do Dashboard, pela máquina de referência
-        Assert.Equal((detalhe.Oee, detalhe.Disponibilidade, detalhe.Qualidade, 500), (linha.Oee, linha.Disponibilidade, linha.Qualidade, linha.Producao));
-        Assert.Equal("Enchedora", linha.MaquinaReferencia);
-        // A coleta em andamento vai no DTO para a API trocar por "sem comunicação" quando o WISE cala
-        Assert.Equal(_c.Acompanhamento.ToString(), maquina.AcompanhamentoId);
+        Assert.Equal(("Cliente", "Linha 1"), (cliente.Nome, linha.Linha.Nome));
+
+        // Bloco dos cards: a máquina com a situação de agora (o mesmo do Overview)
+        var maquina = Assert.Single(linha.Linha.Maquinas);
+        Assert.Equal(("Enchedora", true, "Rodando"), (maquina.MaquinaNome, maquina.SessaoAtiva, maquina.Status));
+
+        // Bloco dos indicadores: a visão Linha do Dashboard, pela máquina de referência
+        Assert.Equal((detalhe.Oee, detalhe.Disponibilidade, detalhe.Qualidade, 500),
+            (linha.Geral.Oee, linha.Geral.Disponibilidade, linha.Geral.Qualidade, linha.Geral.Producao));
+        Assert.Equal("Enchedora", linha.Geral.MaquinaReferencia);
+
+        // Bloco da linha do tempo: o detalhe da sessão em andamento de cada máquina
+        var sessao = Assert.Single(linha.Sessoes);
+        Assert.Equal((detalhe.SessaoId, "Enchedora", 500), (sessao.SessaoId, sessao.MaquinaNome, sessao.Producao));
     }
 
     [Fact]
-    public async Task ParadaEmCurso_MostraOTipoEOMotivo()
+    public async Task ParadaEmCurso_ChegaNaSituacaoDaMaquinaENaLinhaDoTempo()
     {
         // As regras padrão do Semi Automático classificam como Externa: o sensor mostra que a
         // causa está fora da máquina.
         var falta = _c.Classificacao("Falta de garrafas na entrada");
         await _c.Registrar(new SmartLine.Core.Coleta.ParadaIniciada(Em(600), falta));
 
-        Assert.Equal(("ParadaExterna", "Falta de garrafas na entrada"), await SituacaoEMotivo());
-    }
-
-    [Fact]
-    public async Task ParadaSemClassificacao_ContaComoInternaESemMotivo()
-    {
-        await _c.Registrar(new SmartLine.Core.Coleta.ParadaIniciada(Em(600), SmartLine.Core.Coleta.ClassificacaoParada.NaoClassificada));
-
-        // Sem causa identificada conta como Interna (o painel mostra "Parada interna · sem motivo").
-        Assert.Equal(("ParadaInterna", (string?)null), await SituacaoEMotivo());
-    }
-
-    private async Task<(string, string?)> SituacaoEMotivo()
-    {
         await using var db = _c.Banco.NovoContexto();
-        var painel = await Servico(db).ObterAsync(T0.UtcDateTime.AddHours(-1), T0.UtcDateTime.AddDays(1));
-        var maquina = Assert.Single(Assert.Single(Assert.Single(painel).Linhas).Maquinas);
-        return (maquina.Situacao, maquina.MotivoParada);
+        var linha = Assert.Single(Assert.Single(await Painel(db)).Linhas);
+        var maquina = Assert.Single(linha.Linha.Maquinas);
+
+        Assert.Equal(("ParadaExterna", "Falta de garrafas na entrada"), (maquina.Status, maquina.MotivoParadaAtual));
+
+        // A parada em curso vai na linha do tempo da sessão (é o que o bloco desenha)
+        var evento = Assert.Single(Assert.Single(linha.Sessoes).Eventos, e => e.MotivoNome == "Falta de garrafas na entrada");
+        Assert.True(evento.EmAndamento);
     }
 
     [Fact]
@@ -76,11 +78,11 @@ public class PainelServiceTests : IDisposable
             await _c.Servico(db).FinalizarAsync(_c.Acompanhamento, _c.Usuario, false);
 
         await using var ctx = _c.Banco.NovoContexto();
-        Assert.Empty(await Servico(ctx).ObterAsync(T0.UtcDateTime.AddHours(-1), T0.UtcDateTime.AddDays(1)));
+        Assert.Empty(await Painel(ctx));
     }
 
     [Fact]
-    public async Task MaquinaSemMedicaoNoDia_ApareceSemOeeEmVezDeZero()
+    public async Task MaquinaSemMedicao_VemJuntoPeloContextoDaLinha()
     {
         using (var db = _c.Banco.NovoContexto())
         {
@@ -94,13 +96,12 @@ public class PainelServiceTests : IDisposable
         }
 
         await using var ctx = _c.Banco.NovoContexto();
-        var linha = Assert.Single(Assert.Single(await Servico(ctx).ObterAsync(T0.UtcDateTime.AddHours(-1), T0.UtcDateTime.AddDays(1))).Linhas);
-        var semMedicao = linha.Maquinas.Single(m => m.AcompanhamentoId is null);
+        var linha = Assert.Single(Assert.Single(await Painel(ctx)).Linhas);
 
-        // A linha entrou porque a Enchedora está medindo; a outra máquina vem junto, pelo contexto.
-        Assert.Equal((false, "SemSessao", (double?)null), (semMedicao.EmMedicao, semMedicao.Situacao, semMedicao.Oee));
-        Assert.Equal((0, 0, 0d, 0), (semMedicao.Producao, semMedicao.Refugo, semMedicao.TempoParadoMs, semMedicao.NumParadas));
-        Assert.Equal(2, linha.Maquinas.Count);
+        // As duas máquinas aparecem (a linha está medindo), mas só a que mede tem linha do tempo
+        Assert.Equal(2, linha.Linha.Maquinas.Count);
+        Assert.Single(linha.Linha.Maquinas, m => !m.SessaoAtiva);
+        Assert.Single(linha.Sessoes);
     }
 
     [Fact]
@@ -113,11 +114,11 @@ public class PainelServiceTests : IDisposable
         }
 
         await using var ctx = _c.Banco.NovoContexto();
-        Assert.Empty(await Servico(ctx).ObterAsync(T0.UtcDateTime.AddHours(-1), T0.UtcDateTime.AddDays(1)));
+        Assert.Empty(await Painel(ctx));
     }
 
     [Fact]
-    public async Task LinhaInativa_NaoApareceEClienteSemLinhaFicaDeFora()
+    public async Task LinhaInativa_NaoAparece()
     {
         using (var db = _c.Banco.NovoContexto())
         {
@@ -126,6 +127,6 @@ public class PainelServiceTests : IDisposable
         }
 
         await using var ctx = _c.Banco.NovoContexto();
-        Assert.Empty(await Servico(ctx).ObterAsync(T0.UtcDateTime.AddHours(-1), T0.UtcDateTime.AddDays(1)));
+        Assert.Empty(await Painel(ctx));
     }
 }

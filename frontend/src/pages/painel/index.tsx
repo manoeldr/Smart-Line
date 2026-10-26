@@ -1,67 +1,43 @@
 // Painel de fábrica — a tela que abre no navegador de qualquer computador da rede digitando o
-// endereço do servidor, sem login (pensada para ficar numa TV no corredor). Mostra as linhas
-// **em medição** com a situação de agora e os indicadores do dia, e não leva a nenhuma outra
-// tela: quem precisa de histórico entra no sistema pelo link "Entrar", no canto.
+// endereço do servidor, sem login (pensada para ficar numa TV no corredor).
 //
-// Atualiza sozinha a cada 30 s, como o Overview, e também quando a aba volta a ficar visível
-// (uma TV que dormiu não fica mostrando número velho).
+// É uma cópia do Overview das linhas em medição: os mesmos blocos (indicadores da máquina
+// crítica, cards das máquinas, principal motivo de parada e linha do tempo), com os mesmos
+// componentes — nada é recalculado nem redesenhado aqui. Com mais de uma linha medindo, a tela
+// alterna sozinha entre elas, porque numa TV ninguém rola a página.
+//
+// Só mostra: não abre detalhe, não classifica parada, não finaliza. Quem precisa disso entra no
+// sistema pelo link "Entrar", no canto.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Logo from '../../components/Logo'
-import { painelService, type Painel, type PainelLinha, type PainelMaquina, type SituacaoPainel } from '../../services/painelService'
+import LinhaCard from '../overview/LinhaCard'
+import GaugesCritica from '../overview/GaugesCritica'
+import GraficoPrincipalMotivo from '../overview/GraficoPrincipalMotivo'
+import TimelineMaquinas from '../overview/TimelineMaquinas'
+import { painelService, type Painel, type PainelLinha } from '../../services/painelService'
 
+/** De quanto em quanto tempo os dados são buscados de novo — o mesmo do Overview. */
 const INTERVALO_MS = 30_000
-
-const situacaoTexto: Record<SituacaoPainel, string> = {
-  Rodando: 'Rodando',
-  ParadaInterna: 'Parada interna',
-  ParadaExterna: 'Parada externa',
-  ParadaPlanejada: 'Parada planejada',
-  SemComunicacao: 'Sem comunicação',
-  SemSessao: 'Sem medição',
-}
-
-// Cor da faixa de cada máquina — as mesmas cores de situação do Overview, para quem olha de longe.
-const situacaoCor: Record<SituacaoPainel, string> = {
-  Rodando: 'bg-green-600',
-  ParadaInterna: 'bg-red-500',
-  ParadaExterna: 'bg-yellow-400',
-  ParadaPlanejada: 'bg-orange-500',
-  SemComunicacao: 'bg-amber-500',
-  SemSessao: 'bg-texto-4',
-}
-
-const situacaoTextoCor: Record<SituacaoPainel, string> = {
-  Rodando: 'text-green-700 dark:text-green-400',
-  ParadaInterna: 'text-red-600 dark:text-red-400',
-  ParadaExterna: 'text-yellow-700 dark:text-yellow-400',
-  ParadaPlanejada: 'text-orange-700 dark:text-orange-400',
-  SemComunicacao: 'text-amber-700 dark:text-amber-400',
-  SemSessao: 'text-texto-3',
-}
-
-function porcento(valor: number | null | undefined): string {
-  return valor == null ? '—' : `${valor.toFixed(1).replace('.', ',')} %`
-}
-
-function numero(valor: number): string {
-  return valor.toLocaleString('pt-BR')
-}
-
-function duracao(ms: number): string {
-  const minutos = Math.floor(ms / 60000)
-  return minutos < 60 ? `${minutos} min` : `${Math.floor(minutos / 60)}h ${minutos % 60}m`
-}
+/** De quanto em quanto tempo a tela troca de linha, quando há mais de uma medindo. */
+const TROCA_LINHA_MS = 30_000
 
 function relogio(iso: string | null): string {
   if (!iso) return '—'
   return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
+/** Linhas de todos os clientes numa lista só, com o nome do cliente junto. */
+interface LinhaNoPainel extends PainelLinha {
+  clienteNome: string
+}
+
 export default function PainelFabrica() {
   const [painel, setPainel] = useState<Painel | null>(null)
   const [erro, setErro] = useState(false)
   const [carregando, setCarregando] = useState(true)
+  // Qual linha está na tela agora (índice na lista achatada)
+  const [atual, setAtual] = useState(0)
 
   useEffect(() => {
     let ativo = true
@@ -88,124 +64,92 @@ export default function PainelFabrica() {
     }
   }, [])
 
-  const clientes = painel?.clientes ?? []
-  const umCliente = clientes.length === 1
+  const linhas: LinhaNoPainel[] = (painel?.clientes ?? [])
+    .flatMap(c => c.linhas.map(l => ({ ...l, clienteNome: c.nome })))
+
+  // Troca de linha sozinha. Só faz sentido com mais de uma medindo.
+  useEffect(() => {
+    if (linhas.length < 2) return
+    const id = setInterval(() => setAtual(i => (i + 1) % linhas.length), TROCA_LINHA_MS)
+    return () => clearInterval(id)
+  }, [linhas.length])
+
+  // Uma linha que saiu do ar (medição finalizada) não pode deixar a tela em branco.
+  const indice = linhas.length === 0 ? 0 : Math.min(atual, linhas.length - 1)
+  const linha = linhas[indice]
 
   return (
     <div className="min-h-screen bg-fundo flex flex-col">
 
-      <header className="flex items-center gap-4 px-6 py-4 border-b border-borda bg-superficie">
-        <Logo tamanho={36} />
-        <div className="flex-1 min-w-0">
-          <p className="text-lg font-medium text-texto leading-tight">Painel de produção</p>
-          <p className="text-sm text-texto-3 truncate">
-            {umCliente ? clientes[0].nome : 'Smart Line Scan'}
+      <header className="flex items-center gap-4 px-6 py-3 border-b border-borda bg-superficie">
+        <Logo tamanho={32} />
+        <div className="min-w-0">
+          <p className="text-base font-medium text-texto leading-tight">
+            {linha ? linha.linha.nome : 'Painel de produção'}
           </p>
+          <p className="text-xs text-texto-3 truncate">{linha ? linha.clienteNome : 'Smart Line Scan'}</p>
         </div>
-        <p className="text-2xl font-medium text-texto tabular-nums">{relogio(painel?.atualizadoEm ?? null)}</p>
+
+        {/* Nomes das linhas em medição: a que está na tela fica destacada */}
+        {linhas.length > 1 && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {linhas.map((l, i) => (
+              <button
+                key={l.linha.id}
+                onClick={() => setAtual(i)}
+                className={`px-2 py-1 text-[11px] transition-colors ${
+                  i === indice ? 'bg-accent-600 text-accent-fg' : 'bg-superficie-2 text-texto-2 hover:text-texto'
+                }`}
+              >
+                {l.linha.nome}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <span className="flex-1" />
+        <p className="text-xl font-medium text-texto tabular-nums">{relogio(painel?.atualizadoEm ?? null)}</p>
       </header>
 
-      <main className="flex-1 p-6 flex flex-col gap-6">
+      <main className="flex-1 p-4 flex flex-col gap-3">
         {carregando && <p className="text-sm text-texto-3">Carregando...</p>}
 
-        {!carregando && clientes.length === 0 && (
+        {!carregando && !linha && (
           <div className="flex-1 flex items-center justify-center">
             <p className="text-xl text-texto-3">Nenhuma medição em andamento</p>
           </div>
         )}
 
-        {clientes.map(cliente => (
-          <section key={cliente.id} className="flex flex-col gap-4">
-            {!umCliente && <h2 className="text-base font-medium text-texto-2">{cliente.nome}</h2>}
-            {cliente.linhas.map(linha => <CardLinha key={linha.id} linha={linha} />)}
-          </section>
-        ))}
+        {linha && (
+          <>
+            <GaugesCritica dados={linha.geral} />
+            <LinhaCard
+              linha={linha.linha}
+              filtroAtivo={false}
+              dataFiltro={null}
+              colunas={Math.max(1, linha.linha.maquinas.filter(m => m.ativo).length)}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <GraficoPrincipalMotivo dados={linha.geral} />
+              <TimelineMaquinas
+                linha={linha.linha}
+                versao={0}
+                prontas={{ sessoes: linha.sessoes, agoraMs: new Date(painel!.atualizadoEm).getTime() }}
+              />
+            </div>
+          </>
+        )}
       </main>
 
-      <footer className="flex items-center gap-4 px-6 py-3 border-t border-borda bg-superficie text-xs text-texto-3">
+      <footer className="flex items-center gap-4 px-6 py-2 border-t border-borda bg-superficie text-xs text-texto-3">
         <span>
           {erro
             ? 'Sem conexão com o servidor — tentando de novo.'
-            : `Atualiza sozinho a cada ${INTERVALO_MS / 1000} s.`}
+            : `Atualiza sozinho a cada ${INTERVALO_MS / 1000} s${linhas.length > 1 ? ` e troca de linha a cada ${TROCA_LINHA_MS / 1000} s` : ''}.`}
         </span>
         <span className="flex-1" />
         <Link to="/login" className="underline hover:text-texto-2">Entrar</Link>
       </footer>
-    </div>
-  )
-}
-
-function CardLinha({ linha }: { linha: PainelLinha }) {
-  return (
-    <div className="bg-superficie border border-borda">
-      <div className="px-4 py-3 bg-superficie-2 border-b border-borda flex items-center gap-3 flex-wrap">
-        <p className="text-base font-medium text-texto">{linha.nome}</p>
-        {linha.maquinaReferencia && (
-          <span className="text-xs text-texto-3">indicadores pela {linha.maquinaReferencia}</span>
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-px bg-borda">
-        <Indicador titulo="OEE" valor={porcento(linha.oee)} destaque />
-        <Indicador titulo="Disponibilidade" valor={porcento(linha.disponibilidade)} />
-        <Indicador titulo="Eficiência" valor={porcento(linha.performance)} />
-        <Indicador titulo="Qualidade" valor={porcento(linha.qualidade)} />
-        <Indicador titulo="Produção" valor={numero(linha.producao)} />
-        <Indicador titulo="Refugo" valor={numero(linha.refugo)} />
-        <Indicador titulo="Tempo parado" valor={`${duracao(linha.tempoParadoMs)} · ${linha.numParadas}`} />
-      </div>
-
-      <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-        {linha.maquinas.map(maquina => <CardMaquina key={maquina.id} maquina={maquina} />)}
-      </div>
-    </div>
-  )
-}
-
-function Indicador({ titulo, valor, destaque = false }: { titulo: string; valor: string; destaque?: boolean }) {
-  return (
-    <div className="bg-superficie px-3 py-3 text-center">
-      <p className={`tabular-nums text-texto ${destaque ? 'text-2xl font-medium' : 'text-xl'}`}>{valor}</p>
-      <p className="text-[11px] text-texto-3 mt-0.5">{titulo}</p>
-    </div>
-  )
-}
-
-function CardMaquina({ maquina }: { maquina: PainelMaquina }) {
-  const semComunicacao = maquina.situacao === 'SemComunicacao'
-  const minutos = maquina.semComunicacaoMinutos
-
-  return (
-    <div className="flex border border-borda bg-superficie">
-      <div className={`w-1.5 shrink-0 ${situacaoCor[maquina.situacao]}`} />
-      <div className="flex-1 min-w-0 p-3">
-        <div className="flex items-baseline gap-2">
-          <p className="text-base font-medium text-texto truncate">{maquina.nome}</p>
-          {maquina.critica && <span className="text-[10px] text-texto-3 shrink-0">crítica</span>}
-        </div>
-
-        <p className={`text-sm font-medium mt-0.5 ${situacaoTextoCor[maquina.situacao]}`}>
-          {situacaoTexto[maquina.situacao]}
-          {semComunicacao && minutos != null && ` há ${duracao(minutos * 60000)}`}
-          {!semComunicacao && maquina.situacao.startsWith('Parada') && ` · ${maquina.motivoParada ?? 'sem motivo'}`}
-        </p>
-
-        <div className="flex items-end gap-4 mt-2">
-          <Valor titulo="OEE" valor={porcento(maquina.oee)} />
-          <Valor titulo="Produção" valor={numero(maquina.producao)} />
-          <Valor titulo="Refugo" valor={numero(maquina.refugo)} />
-          <Valor titulo="Parado" valor={duracao(maquina.tempoParadoMs)} />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function Valor({ titulo, valor }: { titulo: string; valor: string }) {
-  return (
-    <div>
-      <p className="text-sm text-texto tabular-nums">{valor}</p>
-      <p className="text-[10px] text-texto-3">{titulo}</p>
     </div>
   )
 }

@@ -1,44 +1,19 @@
-// Painel de fábrica: a situação de hoje das linhas em medição neste servidor, sem login.
-// Endpoint único, só leitura e sem parâmetros (ver PainelController no backend). Linha sem
-// medição em andamento não vem; com nada rodando, a lista de clientes volta vazia.
+// Painel de fábrica: as linhas em medição deste servidor, sem login. Endpoint único, só leitura
+// e sem parâmetros (ver PainelController no backend). Devolve o mesmo que os blocos do Overview
+// consomem, para a tela pública reaproveitar os componentes em vez de ter desenho próprio.
+// Com nada em andamento, a lista de clientes volta vazia.
 import { api } from './api'
-
-export type SituacaoPainel =
-  | 'Rodando'
-  | 'ParadaInterna'
-  | 'ParadaExterna'
-  | 'ParadaPlanejada'
-  | 'SemComunicacao'
-  | 'SemSessao'
-
-export interface PainelMaquina {
-  id: string
-  nome: string
-  critica: boolean
-  emMedicao: boolean
-  situacao: SituacaoPainel
-  motivoParada: string | null
-  oee: number | null
-  producao: number
-  refugo: number
-  tempoParadoMs: number
-  numParadas: number
-  semComunicacaoMinutos: number | null
-}
+import type { LinhaDashboardDto } from './dashboardService'
+import type { SessaoDetalheDto } from './sessaoDetalheService'
+import type { Linha } from '../types'
 
 export interface PainelLinha {
-  id: string
-  nome: string
-  oee: number | null
-  disponibilidade: number
-  performance: number | null
-  qualidade: number
-  producao: number
-  refugo: number
-  tempoParadoMs: number
-  numParadas: number
-  maquinaReferencia: string | null
-  maquinas: PainelMaquina[]
+  /** O mesmo que o Overview recebe em GET clientes/{id}/linhas */
+  linha: Linha
+  /** O mesmo da visão Linha do Dashboard */
+  geral: LinhaDashboardDto
+  /** Detalhe da sessão de cada máquina medindo, na ordem da linha (linha do tempo) */
+  sessoes: SessaoDetalheDto[]
 }
 
 export interface PainelCliente {

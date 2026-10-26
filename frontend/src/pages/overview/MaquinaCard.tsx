@@ -85,7 +85,7 @@ export default function MaquinaCard({ maquina, filtroAtivo, onParadasSemMotivo, 
   return (
     <div
       onClick={onAbrir}
-      className={`h-full flex flex-col ${cardPaddedSm} cursor-pointer transition-colors hover:border-accent-400 dark:hover:border-accent-600 ${maquina.critica ? 'shadow-[inset_0_2px_0_0_var(--color-accent-600)]' : ''} ${semComunicacao ? 'ring-2 ring-inset ring-amber-400 dark:ring-amber-500' : ''}`}
+      className={`h-full flex flex-col ${cardPaddedSm} ${onAbrir ? 'cursor-pointer transition-colors hover:border-accent-400 dark:hover:border-accent-600' : ''} ${maquina.critica ? 'shadow-[inset_0_2px_0_0_var(--color-accent-600)]' : ''} ${semComunicacao ? 'ring-2 ring-inset ring-amber-400 dark:ring-amber-500' : ''}`}
     >
       {/* Topo */}
       <div className="flex items-center justify-between mb-1.5">

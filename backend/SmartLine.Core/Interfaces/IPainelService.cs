@@ -1,17 +1,16 @@
 namespace SmartLine.Core.Interfaces;
 
 /// <summary>
-/// Painel de fábrica: a situação de hoje das linhas **em medição** neste computador, para a tela
-/// que abre no navegador da rede sem login (uma TV no corredor, o PC da qualidade). Só leitura e
-/// só o dia de hoje — nada de histórico e nenhum dado de cadastro.
+/// Painel de fábrica: a tela que abre no navegador da rede sem login (uma TV no corredor, o PC
+/// da qualidade), mostrando as linhas <b>em medição</b> deste computador.
 ///
-/// Linha sem nenhuma máquina medindo fica fora: é um painel de medição, não de cadastro. Com
-/// nada em andamento, a lista volta vazia e a tela diz isso. As máquinas da linha que entrou
-/// aparecem todas, mesmo as sem medição — elas dão o contexto da linha.
+/// É uma cópia do Overview, e por isso devolve exatamente o que os blocos dele consomem — as
+/// linhas com a situação ao vivo das máquinas, a visão geral da linha e o detalhe da sessão de
+/// cada máquina (para a linha do tempo). Assim a tela pública reaproveita os mesmos componentes,
+/// sem cálculo nem desenho duplicado.
 ///
-/// Não calcula nada por conta própria: junta o que o Overview mostra ao vivo (situação de cada
-/// máquina e o motivo da parada em curso) com os indicadores da visão Linha do Dashboard, para
-/// os números do painel serem exatamente os mesmos das telas do sistema.
+/// Linha sem nenhuma máquina medindo fica fora: é painel de medição, não de cadastro. Com nada
+/// em andamento a lista volta vazia e a tela diz isso. Só leitura e só o dia de hoje.
 /// </summary>
 public interface IPainelService
 {
@@ -27,38 +26,11 @@ public record PainelClienteDto(
     IList<PainelLinhaDto> Linhas
 );
 
-/// <param name="MaquinaReferencia">Máquina de onde vêm os indicadores da linha (a crítica de pior OEE).</param>
+/// <param name="Linha">O mesmo que o Overview recebe em <c>GET clientes/{id}/linhas</c>.</param>
+/// <param name="Geral">O mesmo da visão Linha do Dashboard: indicadores da crítica e paradas somadas.</param>
+/// <param name="Sessoes">Detalhe da sessão de cada máquina que está medindo, para a linha do tempo.</param>
 public record PainelLinhaDto(
-    string Id,
-    string Nome,
-    double? Oee,
-    double Disponibilidade,
-    double? Performance,
-    double Qualidade,
-    int Producao,
-    int Refugo,
-    double TempoParadoMs,
-    int NumParadas,
-    string? MaquinaReferencia,
-    IList<PainelMaquinaDto> Maquinas
-);
-
-/// <param name="Situacao">Rodando, ParadaInterna, ParadaExterna, ParadaPlanejada, SemComunicacao ou SemSessao.</param>
-/// <param name="MotivoParada">Motivo da parada em curso; nulo rodando ou em parada ainda sem motivo.</param>
-/// <param name="AcompanhamentoId">Coleta Semi Automática em andamento; a API usa para pegar a situação do motor.</param>
-/// <param name="SemComunicacaoMinutos">Preenchido pela API: há quantos minutos o WISE não fala.</param>
-public record PainelMaquinaDto(
-    string Id,
-    string Nome,
-    bool Critica,
-    bool EmMedicao,
-    string Situacao,
-    string? MotivoParada,
-    double? Oee,
-    int Producao,
-    int Refugo,
-    double TempoParadoMs,
-    int NumParadas,
-    string? AcompanhamentoId = null,
-    int? SemComunicacaoMinutos = null
+    LinhaOverviewDto Linha,
+    LinhaDashboardDto Geral,
+    IList<SessaoDetalheDto> Sessoes
 );

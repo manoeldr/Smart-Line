@@ -7,11 +7,16 @@ public class PainelService : IPainelService
 {
     private readonly IClienteService _clienteService;
     private readonly IDashboardService _dashboardService;
+    private readonly ISessaoDetalheService _sessaoDetalheService;
 
-    public PainelService(IClienteService clienteService, IDashboardService dashboardService)
+    public PainelService(
+        IClienteService clienteService,
+        IDashboardService dashboardService,
+        ISessaoDetalheService sessaoDetalheService)
     {
         _clienteService = clienteService;
         _dashboardService = dashboardService;
+        _sessaoDetalheService = sessaoDetalheService;
     }
 
     public async Task<IList<PainelClienteDto>> ObterAsync(DateTime inicio, DateTime fim)
@@ -20,7 +25,7 @@ public class PainelService : IPainelService
 
         foreach (var cliente in (await _clienteService.GetAllAsync()).Where(c => c.Ativo))
         {
-            // Situação de agora de cada máquina (o mesmo que o Overview mostra sem filtro de data).
+            // Situação de agora de cada máquina: o mesmo que o Overview mostra sem filtro de data.
             var linhas = await _clienteService.GetLinhasAsync(Guid.Parse(cliente.Id));
             var linhasDoPainel = new List<PainelLinhaDto>();
 
@@ -28,44 +33,20 @@ public class PainelService : IPainelService
             // cadastro. Também evita consultar o Dashboard de linha parada.
             foreach (var linha in linhas.Where(l => l.Ativo && l.Maquinas.Any(m => m.SessaoAtiva)))
             {
-                // Indicadores do dia, iguais aos da visão Linha do Dashboard.
+                // Indicadores da linha, iguais aos da visão Linha do Dashboard.
                 var geral = await _dashboardService.GetLinhaGeralAsync(Guid.Parse(linha.Id), inicio, fim);
-                var resumoPorMaquina = geral.Maquinas.ToDictionary(m => m.MaquinaLinhaId);
 
-                // Todas as máquinas da linha, inclusive as sem medição: dão o contexto da linha.
-                var maquinas = linha.Maquinas.Select(m =>
+                // Linha do tempo: o detalhe da sessão em andamento de cada máquina, na ordem da
+                // linha — a mesma fonte que o Overview usa.
+                var sessoes = new List<SessaoDetalheDto>();
+                foreach (var maquina in linha.Maquinas.Where(m => m.Ativo && m.SessaoAtivaId is not null))
                 {
-                    var resumo = resumoPorMaquina.GetValueOrDefault(m.Id);
-                    return new PainelMaquinaDto(
-                        Id: m.Id,
-                        Nome: m.MaquinaNome,
-                        Critica: m.Critica,
-                        EmMedicao: m.SessaoAtiva,
-                        Situacao: m.Status,
-                        MotivoParada: m.MotivoParadaAtual,
-                        // O OEE da máquina vem do resumo da linha (mesma sessão, mesmo cálculo);
-                        // sem sessão no dia, fica indisponível em vez de 0 %.
-                        Oee: resumo?.TemSessao == true ? resumo.Oee : null,
-                        Producao: resumo?.Producao ?? 0,
-                        Refugo: resumo?.Refugo ?? 0,
-                        TempoParadoMs: resumo?.TempoParadoMs ?? 0,
-                        NumParadas: resumo?.NumParadas ?? 0,
-                        AcompanhamentoId: m.AcompanhamentoId);
-                }).ToList();
+                    if (!Guid.TryParse(maquina.SessaoAtivaId, out var sessaoId)) continue;
+                    if (await _sessaoDetalheService.GetSessaoDetalheAsync(sessaoId) is { } detalhe)
+                        sessoes.Add(detalhe);
+                }
 
-                linhasDoPainel.Add(new PainelLinhaDto(
-                    Id: linha.Id,
-                    Nome: linha.Nome,
-                    Oee: geral.Oee,
-                    Disponibilidade: geral.Disponibilidade,
-                    Performance: geral.Performance,
-                    Qualidade: geral.Qualidade,
-                    Producao: geral.Producao,
-                    Refugo: geral.RefugoTotal,
-                    TempoParadoMs: geral.TempoParadoTotalMs,
-                    NumParadas: geral.NumParadas,
-                    MaquinaReferencia: geral.MaquinaReferencia,
-                    Maquinas: maquinas));
+                linhasDoPainel.Add(new PainelLinhaDto(linha, geral, sessoes));
             }
 
             if (linhasDoPainel.Count > 0)

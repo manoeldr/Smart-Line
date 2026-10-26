@@ -2,8 +2,8 @@
 // verde onde produziu, por cima as paradas (interna, falta de produto na entrada, saída
 // acumulada, outras externas, programada) e os trechos sem comunicação (ver utils/timelineParadas).
 // Dados: o detalhe da sessão de cada máquina (em andamento, ou a do dia do filtro).
-import { useEffect, useState } from 'react'
-import { sessaoDetalheService } from '../../services/sessaoDetalheService'
+import { useEffect, useMemo, useState } from 'react'
+import { sessaoDetalheService, type SessaoDetalheDto } from '../../services/sessaoDetalheService'
 import type { Linha } from '../../types'
 import { cardPadded } from '../../styles/cards'
 import { COR_TIMELINE as COR, montarTimeline, escalaHoras, horaCurta, type TimelineSessao } from '../../utils/timelineParadas'
@@ -16,14 +16,25 @@ interface Props {
   linha: Linha
   // Muda a cada atualização do Overview (30 s): recarrega junto
   versao: number
+  // Detalhes já carregados e o instante a que eles se referem (painel de fábrica, que não pode
+  // chamar o endpoint autenticado). Quando vem preenchido, o componente não busca nada: só
+  // desenha — e usa o instante do servidor, não o relógio desta máquina.
+  prontas?: { sessoes: SessaoDetalheDto[]; agoraMs: number }
 }
 
-export default function TimelineMaquinas({ linha, versao }: Props) {
-  const [maquinas, setMaquinas] = useState<LinhaMaquina[] | null>(null)
+export default function TimelineMaquinas({ linha, versao, prontas }: Props) {
+  // Com os detalhes em mãos (painel de fábrica) é só montar; sem eles, busca um por máquina.
+  const montadas = useMemo(
+    () => prontas?.sessoes.map(d => ({ nome: d.maquinaNome, ...montarTimeline(d, prontas.agoraMs) })) ?? null,
+    [prontas])
+  const [buscadas, setBuscadas] = useState<LinhaMaquina[] | null>(null)
+  const maquinas = montadas ?? buscadas
 
   useEffect(() => {
+    if (prontas) return
     let ativo = true
     const agora = Date.now()
+
     const comSessao = [...linha.maquinas]
       .filter(m => m.ativo && (m.sessaoDia?.sessaoId || m.sessaoAtivaId))
       .sort((a, b) => a.ordem - b.ordem)
@@ -34,9 +45,9 @@ export default function TimelineMaquinas({ linha, versao }: Props) {
       } catch {
         return null
       }
-    })).then(lista => { if (ativo) setMaquinas(lista.filter((x): x is LinhaMaquina => x !== null)) })
+    })).then(lista => { if (ativo) setBuscadas(lista.filter((x): x is LinhaMaquina => x !== null)) })
     return () => { ativo = false }
-  }, [linha, versao])
+  }, [linha, versao, prontas])
 
   const { inicioEscala, fimEscala, horas } = escalaHoras(maquinas ?? [])
   const largura = Math.max(1, fimEscala - inicioEscala)

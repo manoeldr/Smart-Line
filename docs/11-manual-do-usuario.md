@@ -50,7 +50,9 @@ A tela se atualiza sozinha a cada 30 segundos.
 
 Em qualquer computador da rede do servidor — ou numa TV com navegador — digite o **endereço do servidor** na barra de endereço (ex.: `192.168.10.171:5278`) e o **Painel de produção** abre direto, sem pedir login.
 
-- Mostra **as linhas que estão sendo medidas agora**: a situação de cada máquina (rodando, parada com o motivo, sem comunicação, sem medição) e os indicadores do dia da linha (OEE, Disponibilidade, Eficiência, Qualidade, Produção, Refugo, tempo parado e número de paradas). Linha sem medição não aparece, e quando não há nenhuma medição em andamento a tela mostra só "Nenhuma medição em andamento".
+- É a **mesma tela do Overview**: indicadores da máquina crítica, cards das máquinas, principal motivo de parada e linha do tempo — só que sem login e sem poder clicar em nada.
+- Mostra **as linhas que estão sendo medidas agora**. Linha sem medição não aparece, e quando não há nenhuma medição em andamento a tela mostra só "Nenhuma medição em andamento".
+- Com mais de uma linha medindo, a tela **troca de linha sozinha a cada 30 segundos**; os nomes ficam no alto e, clicando num deles, a tela fixa naquela linha.
 - A **faixa colorida** de cada máquina segue as cores do Overview: verde rodando, vermelho parada interna, amarelo externa, laranja programada, âmbar sem comunicação, cinza sem medição.
 - Atualiza sozinho a cada 30 segundos e também quando a tela volta a ficar visível (TV que dormiu não mostra número velho).
 - É **só para olhar**: não dá para abrir histórico, relatório nem configuração por ali. Quem tem usuário entra pelo link **Entrar**, no canto de baixo.

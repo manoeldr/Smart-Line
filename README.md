@@ -101,9 +101,10 @@ Não há servidor WS Protocol no PLC: o bloco existe como vocabulário, não com
 ### Painel de fábrica (navegador da rede, sem login)
 Digitar o endereço do servidor no navegador de qualquer computador da rede (ou numa TV) abre direto o **Painel de produção**, sem login — a tela para pendurar no corredor.
 
-- Só as **linhas em medição**: linha parada não ocupa espaço, e com nada em andamento a tela diz "Nenhuma medição em andamento". As máquinas da linha que entrou aparecem todas, mesmo as sem medição, pelo contexto
-- Por máquina, a situação de agora (rodando, parada com o motivo, sem comunicação, sem medição) e, por linha, os indicadores do dia (OEE, disponibilidade, eficiência, qualidade, produção, refugo, tempo parado e paradas)
-- Faixa colorida por máquina, nas mesmas cores do Overview, para ler de longe; atualiza sozinho a cada 30 s e quando a tela volta a ficar visível
+- **É o Overview**: os mesmos quatro blocos (indicadores da máquina crítica, cards das máquinas, principal motivo de parada e linha do tempo das máquinas), montados com os mesmos componentes — o que muda no Overview chega no painel sozinho
+- Só as **linhas em medição**: linha parada não ocupa espaço, e com nada em andamento a tela diz "Nenhuma medição em andamento"
+- Com mais de uma linha medindo, **alterna sozinha a cada 30 s**, com os nomes das linhas no topo (clicar fixa numa delas) — numa TV ninguém rola a página
+- Atualiza sozinho a cada 30 s e quando a tela volta a ficar visível
 - **Só para olhar**: não leva a nenhuma outra tela. Quem tem usuário entra pelo link "Entrar", no canto
 - Quem abre pelo programa instalado (servidor ou estação) continua caindo no login: o sistema distingue o aplicativo e o `localhost` de "alguém da rede olhando a produção"
 - Atendido por um endpoint único, anônimo mas fechado por construção (`GET /api/painel`): só leitura, sem nenhum parâmetro (o dia é sempre hoje) e sem dado de cadastro — não há como pedir histórico por ali
