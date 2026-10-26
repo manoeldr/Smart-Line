@@ -154,6 +154,7 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 - Licença offline por HMAC-SHA256 do MAC, com `LicencaMiddleware` bloqueando a API inteira sem ativação ([ADR 0008](adr/0008-licenca-hmac-mac.md)).
 - Perfil Desenvolvedor reservado e com senha derivada, impossível de alterar pelo banco.
 - Validação de dono/nível em operações sensíveis nos serviços.
+- Medição em andamento presa ao computador que a iniciou (`IGuardaDeMedicao`): o aplicativo manda `X-SmartLine-Computador` em toda chamada, a sessão guarda `IniciadaNoComputador`, e produção, leitura extra, parada, foto, estender, fechar e finalizar recusam com 403 vindo de outra estação. O servidor (nome igual ao dele, conexão loopback ou IP da própria placa) opera qualquer uma; sessão sem computador gravado segue liberada.
 - O painel de fábrica (`GET /api/painel`) é anônimo **de propósito** e é o único assim fora da licença e do login: quem está na rede do servidor vê a produção de hoje, mas não alcança histórico, cadastro nem nenhuma escrita (ver a observação na seção 3.3).
 
 **Não existe (por decisão, dado o contexto de rede industrial fechada)**

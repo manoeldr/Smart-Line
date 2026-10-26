@@ -2,15 +2,18 @@
 
 public interface ISessaoService
 {
-    Task<SessaoDto?> AbrirAsync(Guid maquinaLinhaId, Guid usuarioId, AbrirSessaoRequest req);
+    /// <param name="computador">Computador em que a medição está sendo iniciada (nulo pelo navegador).</param>
+    Task<SessaoDto?> AbrirAsync(Guid maquinaLinhaId, Guid usuarioId, AbrirSessaoRequest req, string? computador = null);
     Task<bool> FecharAsync(Guid sessaoId);
     Task<SessaoDto?> GetByIdAsync(Guid sessaoId);
     Task<SessaoDto?> EstenderAsync(Guid sessaoId, DateTime novaPrevisaoTermino);
     Task<bool> FinalizarComLeituraAsync(Guid sessaoId, FinalizarSessaoRequest req);
     // Busca a sessão ativa (EmAndamento) do usuário, com tudo já preenchido — permite que a tela
     // de Medição reconstrua o estado inteiro a partir do banco (não só do localStorage do navegador),
-    // sobrevivendo a reiniciar o servidor ou trocar de dispositivo.
-    Task<SessaoAtivaDto?> GetSessaoAtivaDoUsuarioAsync(Guid usuarioId);
+    // sobrevivendo a reiniciar o servidor. Só devolve a sessão para o computador em que ela foi
+    // iniciada (ou para o servidor): é o que impede o mesmo login, aberto em outra estação, de
+    // continuar apontando a medição de lá.
+    Task<SessaoAtivaDto?> GetSessaoAtivaDoUsuarioAsync(Guid usuarioId, OrigemDoPedido origem);
 }
 
 public record SessaoDto(
@@ -26,7 +29,9 @@ public record SessaoDto(
     decimal SobreVelocidade,
     IList<string> CamposSelecionados,
     // Quem iniciou (nome do usuário), para a tabela de medições em andamento
-    string? UsuarioNome = null
+    string? UsuarioNome = null,
+    // Em que computador foi iniciada: a tabela mostra, e é lá que ela pode ser operada
+    string? IniciadaNoComputador = null
 );
 
 public record AbrirSessaoRequest(

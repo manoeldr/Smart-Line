@@ -662,6 +662,9 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Property<DateTime?>("Fim")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("IniciadaNoComputador")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("Inicio")
                         .HasColumnType("TEXT");
 

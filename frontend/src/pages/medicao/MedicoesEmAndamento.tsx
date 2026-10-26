@@ -1,5 +1,6 @@
 // Tela de Medição — tabela das máquinas da linha do topo em medição agora (Manual ou IoT):
-// máquina, modo, quem iniciou, data e hora do início, e o botão Finalizar (Administrador e
+// máquina, modo, quem iniciou, em que computador, data e hora do início, e o botão Finalizar
+// (Administrador e
 // Desenvolvedor). Manual pede a leitura final; IoT só confirma (a produção pendente é gravada
 // pelo backend). Atualiza a cada 30 s.
 import { useEffect, useState } from 'react'
@@ -17,11 +18,14 @@ import { table, tableHeadRow, tableHeadCell, tableBodyRow, tableBodyCell, tableB
 import { btnDangerSm } from '../../styles/buttons'
 import { badgeIot } from '../../styles/badges'
 import { dataHora } from '../../utils/tempo'
+import { computadorLocal } from '../../utils/desktop'
 
 interface EmAndamento {
   maquina: MaquinaLinha
   inicio: string | null
   usuarioNome: string | null
+  // Computador em que a medição foi iniciada: é lá (ou no servidor) que ela pode ser apontada
+  computador: string | null
 }
 
 interface FinalizandoState {
@@ -60,9 +64,9 @@ export default function MedicoesEmAndamento({ versao, onFinalizada }: Props) {
         const lista = await Promise.all(ativas.map(async m => {
           try {
             const s = await sessaoService.getById(m.sessaoAtivaId!)
-            return { maquina: m, inicio: s.inicio, usuarioNome: s.usuarioNome ?? null }
+            return { maquina: m, inicio: s.inicio, usuarioNome: s.usuarioNome ?? null, computador: s.iniciadaNoComputador ?? null }
           } catch {
-            return { maquina: m, inicio: null, usuarioNome: null }
+            return { maquina: m, inicio: null, usuarioNome: null, computador: null }
           }
         }))
         if (ativo) { setItens(lista); setErro(null) }
@@ -134,6 +138,7 @@ export default function MedicoesEmAndamento({ versao, onFinalizada }: Props) {
               <th className={tableHeadCell}>Máquina</th>
               <th className={tableHeadCell}>Modo</th>
               <th className={tableHeadCell}>Por</th>
+              <th className={tableHeadCell}>Computador</th>
               <th className={tableHeadCell}>Início</th>
               {podeFinalizar && <th className={tableHeadCell} />}
             </tr>
@@ -147,6 +152,12 @@ export default function MedicoesEmAndamento({ versao, onFinalizada }: Props) {
                 </td>
                 <td className={tableBodyCellMuted}>{item.maquina.acompanhamentoId ? 'IoT' : 'Manual'}</td>
                 <td className={tableBodyCellMuted}>{item.usuarioNome ?? '—'}</td>
+                <td className={tableBodyCellMuted}>
+                  {item.computador ?? '—'}
+                  {item.computador && item.computador !== computadorLocal() && (
+                    <span className="block text-[10px] text-texto-3">aponta só por lá</span>
+                  )}
+                </td>
                 <td className={tableBodyCellMuted}>{dataHora(item.inicio)}</td>
                 {podeFinalizar && (
                   <td className="py-2 pr-2 text-right">

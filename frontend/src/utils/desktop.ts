@@ -17,6 +17,8 @@ export interface SituacaoDesktop {
   porta: number
   /** Endereços deste computador na rede, para informar às estações */
   ips: string[]
+  /** Nome deste computador no Windows — identifica a estação para o servidor */
+  computador: string
 }
 
 declare global {
@@ -40,6 +42,15 @@ export function noDesktop(): boolean {
 /** Situação deste computador, ou nulo quando a tela não está no aplicativo. */
 export function situacaoDesktop(): SituacaoDesktop | null {
   return window.smartlineDesktop ?? null
+}
+
+/**
+ * Nome deste computador, quando a tela está no aplicativo instalado. Vai em toda chamada à API
+ * para o servidor saber de qual estação veio — é assim que a medição fica presa ao computador
+ * que a iniciou. No navegador comum não há como saber, e volta nulo.
+ */
+export function computadorLocal(): string | null {
+  return window.smartlineDesktop?.computador ?? null
 }
 
 /** Manda um pedido para o aplicativo. Sem aplicativo, não faz nada. */

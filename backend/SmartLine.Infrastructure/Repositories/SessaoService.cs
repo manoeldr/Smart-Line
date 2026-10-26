@@ -15,7 +15,7 @@ public class SessaoService : ISessaoService
         _context = context;
     }
 
-    public async Task<SessaoDto?> AbrirAsync(Guid maquinaLinhaId, Guid usuarioId, AbrirSessaoRequest req)
+    public async Task<SessaoDto?> AbrirAsync(Guid maquinaLinhaId, Guid usuarioId, AbrirSessaoRequest req, string? computador = null)
     {
         var sessaoExistente = await _context.Sessoes
             .AnyAsync(s => s.MaquinaLinhaId == maquinaLinhaId && s.Status == StatusSessao.EmAndamento);
@@ -36,6 +36,8 @@ public class SessaoService : ISessaoService
             PrevisaoTermino = req.PrevisaoTermino,
             TipoColeta = tipoColeta,
             CriadoEm = DateTime.UtcNow,
+            // Prende a medição ao computador que a iniciou (ver IGuardaDeMedicao).
+            IniciadaNoComputador = string.IsNullOrWhiteSpace(computador) ? null : computador.Trim(),
         };
 
         _context.Sessoes.Add(sessao);
@@ -131,7 +133,7 @@ public class SessaoService : ISessaoService
     // Busca a sessão ativa do usuário com tudo já preenchido — permite reconstruir o estado
     // da tela de Medição inteiramente a partir do banco (sobrevive a reiniciar o servidor ou
     // trocar de dispositivo, sem depender do localStorage do navegador).
-    public async Task<SessaoAtivaDto?> GetSessaoAtivaDoUsuarioAsync(Guid usuarioId)
+    public async Task<SessaoAtivaDto?> GetSessaoAtivaDoUsuarioAsync(Guid usuarioId, OrigemDoPedido origem)
     {
         var sessao = await _context.Sessoes
             .Include(s => s.MaquinaLinha).ThenInclude(ml => ml.Maquina)
@@ -147,6 +149,10 @@ public class SessaoService : ISessaoService
                                       && s.TipoColeta == TipoColeta.Manual);
 
         if (sessao is null) return null;
+
+        // A tela de Medição só se reconstrói no computador em que a medição foi iniciada (ou no
+        // servidor): é isso que impede o mesmo login, aberto noutra estação, de apontar de lá.
+        if (!origem.PodeOperar(sessao.IniciadaNoComputador)) return null;
 
         // Status atual — deriva da parada em aberto (se houver) e do tipo de motivo dela.
         // Ordena por início como blindagem extra: se por algum motivo existir mais de uma
@@ -251,7 +257,8 @@ public class SessaoService : ISessaoService
             VelocidadeNominal: s.VelocidadeNominal,
             SobreVelocidade: s.SobreVelocidade,
             CamposSelecionados: camposSelecionados,
-            UsuarioNome: usuarioNome
+            UsuarioNome: usuarioNome,
+            IniciadaNoComputador: s.IniciadaNoComputador
         );
     }
 }

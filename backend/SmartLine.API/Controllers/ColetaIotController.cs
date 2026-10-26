@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartLine.API.Autorizacao;
+using SmartLine.API.Origem;
 using SmartLine.Core.Interfaces;
 using SmartLine.Core.Iot;
 using SmartLine.Iot.Broker;
@@ -89,7 +90,9 @@ public class ColetaIotController : ControllerBase
             });
         }
 
-        var resultado = await _acompanhamentos.IniciarAsync(ObterUsuarioId(), request, cancellationToken);
+        // A coleta também fica presa ao computador que a iniciou (ver IGuardaDeMedicao).
+        var resultado = await _acompanhamentos.IniciarAsync(
+            ObterUsuarioId(), request with { Computador = this.Origem().Computador }, cancellationToken);
         if (!resultado.Sucesso)
             return BadRequest(new { mensagem = resultado.Erro });
 

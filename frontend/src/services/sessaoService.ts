@@ -14,6 +14,8 @@ export interface SessaoDto {
   camposSelecionados: string[]
   // Quem iniciou (nome), para a tabela de medições em andamento
   usuarioNome?: string | null
+  // Em que computador a medição foi iniciada: é lá (ou no servidor) que ela pode ser apontada
+  iniciadaNoComputador?: string | null
 }
 
 export interface AbrirSessaoParams {

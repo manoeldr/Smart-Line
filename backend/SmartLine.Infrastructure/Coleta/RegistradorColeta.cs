@@ -137,7 +137,9 @@ public class RegistradorColeta : IRegistradorColeta
             TipoColeta = sessao.TipoColeta,
             VelocidadeNominal = sessao.VelocidadeNominal,
             SobreVelocidade = sessao.SobreVelocidade,
-            CriadoEm = viradaUtc
+            CriadoEm = viradaUtc,
+            // O dia novo continua preso ao mesmo computador do dia que virou.
+            IniciadaNoComputador = sessao.IniciadaNoComputador
         };
         nova.Producoes.Add(new Producao { Id = Guid.NewGuid(), Quantidade = fechamento?.Quantidade ?? 0, Refugo = fechamento?.Refugo ?? 0, Hora = viradaUtc });
         _context.Sessoes.Add(nova);

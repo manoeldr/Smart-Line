@@ -65,7 +65,8 @@ public class AcompanhamentoService : IAcompanhamentoService
             acompanhamento, agora,
             request.VelocidadeNominal ?? ml.VelocidadeNominal,
             request.SobreVelocidade ?? ml.SobreVelocidade,
-            ml.MedeProducao ? request.ProducaoInicial ?? 0 : 0);
+            ml.MedeProducao ? request.ProducaoInicial ?? 0 : 0,
+            request.Computador);
         _context.Sessoes.Add(sessao);
 
         try
@@ -334,10 +335,11 @@ public class AcompanhamentoService : IAcompanhamentoService
     /// ao iniciar (0 se não informado): a produção do WISE soma a partir dela, e o OEE continua
     /// calculando última leitura menos a inicial, como no Manual.
     /// </summary>
-    internal static Sessao NovaSessao(Acompanhamento acompanhamento, DateTime inicio, decimal velocidadeNominal, decimal sobreVelocidade, int producaoInicial = 0)
+    internal static Sessao NovaSessao(Acompanhamento acompanhamento, DateTime inicio, decimal velocidadeNominal, decimal sobreVelocidade, int producaoInicial = 0, string? computador = null)
     {
         var sessao = new Sessao
         {
+            IniciadaNoComputador = string.IsNullOrWhiteSpace(computador) ? null : computador.Trim(),
             Id = Guid.NewGuid(),
             MaquinaLinhaId = acompanhamento.MaquinaLinhaId,
             UsuarioId = acompanhamento.UsuarioId,

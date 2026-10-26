@@ -1,4 +1,15 @@
+import { computadorLocal } from '../utils/desktop'
+
 const BASE_URL = '/api'
+
+// Toda chamada diz de qual computador saiu (só o aplicativo instalado sabe). O servidor usa
+// isso para deixar a medição ser apontada apenas no computador em que foi iniciada.
+const CABECALHO_COMPUTADOR = 'X-SmartLine-Computador'
+
+function cabecalhoComputador(): Record<string, string> {
+  const computador = computadorLocal()
+  return computador ? { [CABECALHO_COMPUTADOR]: computador } : {}
+}
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const token = localStorage.getItem('token')
@@ -11,6 +22,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...cabecalhoComputador(),
       ...options?.headers,
     },
   })
@@ -56,6 +68,7 @@ export async function fetchAutenticado(url: string, options?: RequestInit): Prom
     ...options,
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...cabecalhoComputador(),
       ...options?.headers,
     },
   })

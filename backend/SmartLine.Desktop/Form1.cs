@@ -299,6 +299,9 @@ public partial class Form1 : Form
         endereco = _enderecoServidor,
         porta = PortaPadrao,
         ips = IpsDaRede(),
+        // Nome do computador: vai em toda chamada à API (cabeçalho X-SmartLine-Computador) e é
+        // o que prende a medição ao PC em que ela foi iniciada.
+        computador = Environment.MachineName,
     });
 
     // Placas que não são rede de verdade: máquinas virtuais, WSL/Hyper-V, VPNs e afins. Mostrar

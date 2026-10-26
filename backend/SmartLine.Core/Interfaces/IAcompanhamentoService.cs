@@ -68,7 +68,9 @@ public record IniciarAcompanhamentoRequest(
     decimal? VelocidadeNominal,
     decimal? SobreVelocidade,
     IList<CanalMedicaoRequest> Canais,
-    int? ProducaoInicial = null);
+    int? ProducaoInicial = null,
+    // Computador em que a coleta está sendo iniciada (ver IGuardaDeMedicao); nulo pelo navegador
+    string? Computador = null);
 
 /// <param name="Multiplicador">Garrafas por pulso; ignorado (1) nos sensores de estado.</param>
 public record CanalMedicaoRequest(CanalWise Canal, int Multiplicador = 1);

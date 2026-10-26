@@ -23,6 +23,11 @@ public class Sessao
     // Nulo em sessões anteriores a este campo e enquanto a sessão está em andamento.
     public MotivoFechamentoSessao? MotivoFechamento { get; set; }
 
+    // Nome do computador em que a medição foi iniciada (o aplicativo informa). A medição só é
+    // operada de lá ou do servidor — ver IGuardaDeMedicao. Nulo em sessões antigas e nas
+    // iniciadas por um navegador, que não tem como dizer em que máquina está.
+    public string? IniciadaNoComputador { get; set; }
+
     // Navegação
     public MaquinaLinha MaquinaLinha { get; set; } = null!;
     public Usuario Usuario { get; set; } = null!;

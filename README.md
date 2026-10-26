@@ -166,6 +166,12 @@ Só o nível Desenvolvedor vê o item "Desenvolvedor" no menu, em qualquer insta
 - **Licença**: gera a chave de licença e a **senha do Desenvolvedor** de um MAC, como o `SmartLine.LicenseGenerator`, e mostra as placas de rede deste computador. Vale também no pacote instalado, para o suporte ativar outra máquina do cliente ali mesmo — quem protege é o nível Desenvolvedor, cuja senha deriva do segredo da licença e do MAC daquele computador. Na mesma aba, o **caderninho de instalações**: uma lista dos computadores atendidos (identificação, MAC, observações) com a chave e a senha de cada um à mão, para copiar. **Só o MAC é guardado** — chave e senha são derivadas dele a cada listagem, então não há senha no banco e perder esse banco não perde senha nenhuma.
 - **Simulador de WISE**: os mesmos WISE simulados do console, ligados por dentro do backend — formulário com máquinas, pulsos por minuto (um pulso por unidade; o multiplicador é o da medição), paradas e quedas automáticas; cada máquina com os comandos como botões (rodando, falta, mínimo, saída, caixas, sem causa, sem energia, sem rede, reiniciar, automático/manual). Os IPs simulados (`127.0.0.21`…) aparecem em Dispositivos IoT como aparelhos reais.
 
+### Medição presa ao computador
+- A medição em andamento pertence ao usuário **e ao computador** em que foi iniciada: o mesmo login aberto em outra estação **vê** a medição (Overview, Dashboard, lista de medições em andamento), mas não lança leitura, não registra parada e não finaliza — evita duas pessoas apontando a mesma linha
+- O **computador servidor** é exceção e opera qualquer medição: é dele que a supervisão resolve o que ficou aberto. Vale também para um navegador aberto no próprio servidor e para o ambiente de desenvolvimento
+- Quem identifica a estação é o aplicativo instalado, pelo nome do computador no Windows, mandado em toda chamada (`X-SmartLine-Computador`). A lista de medições em andamento mostra a coluna **Computador**
+- Sessão iniciada antes desta regra (sem computador gravado) segue operável de qualquer lugar; na virada da meia-noite o dia novo herda o computador do anterior
+
 ### Usabilidade
 - O F5 mantém o que estava aberto: modais, abas, item em edição (pela URL), tema escuro e posição da rolagem
 - Gráficos sem área de seleção nem moldura de foco ao clicar

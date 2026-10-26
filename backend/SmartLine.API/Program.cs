@@ -46,6 +46,7 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IPainelService, PainelService>();
 builder.Services.AddScoped<IUsuariosPadraoService, UsuariosPadraoService>();
 builder.Services.AddScoped<IInstalacoesRegistradasService, InstalacoesRegistradasService>();
+builder.Services.AddScoped<IGuardaDeMedicao, GuardaDeMedicao>();
 builder.Services.AddScoped<ISessaoDetalheService, SessaoDetalheService>();
 builder.Services.AddScoped<IExportImportService, ExportImportService>();
 builder.Services.AddSingleton<IModeloRelatorioService, ModeloRelatorioService>();

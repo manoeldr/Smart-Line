@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SmartLine.API.Origem;
 using SmartLine.Core.Interfaces;
 using System.Security.Claims;
 
@@ -11,11 +12,17 @@ namespace SmartLine.API.Controllers;
 public class SessaoController : ControllerBase
 {
     private readonly ISessaoService _sessaoService;
+    private readonly IGuardaDeMedicao _guarda;
 
-    public SessaoController(ISessaoService sessaoService)
+    public SessaoController(ISessaoService sessaoService, IGuardaDeMedicao guarda)
     {
         _sessaoService = sessaoService;
+        _guarda = guarda;
     }
+
+    /// <summary>A medição só é operada no computador em que foi iniciada (ou no servidor).</summary>
+    private ObjectResult DeOutroComputador(MedicaoDeOutroComputadorException e) =>
+        StatusCode(StatusCodes.Status403Forbidden, new { mensagem = e.Message });
 
     [HttpPost]
     public async Task<IActionResult> Abrir([FromBody] AbrirSessaoHttpRequest request)
@@ -30,7 +37,9 @@ public class SessaoController : ControllerBase
                 request.PrevisaoTermino,
                 request.TipoColeta,
                 request.CampoMaquinaIds ?? new List<Guid>()
-            )
+            ),
+            // Prende a medição a este computador (ver IGuardaDeMedicao)
+            this.Origem().Computador
         );
         if (resultado is null)
             return Conflict(new { mensagem = "Já existe uma sessão ativa para esta máquina." });
@@ -40,6 +49,9 @@ public class SessaoController : ControllerBase
     [HttpPatch("{id}/fechar")]
     public async Task<IActionResult> Fechar(Guid id)
     {
+        try { await _guarda.GarantirPodeOperarAsync(id, this.Origem()); }
+        catch (MedicaoDeOutroComputadorException e) { return DeOutroComputador(e); }
+
         var sucesso = await _sessaoService.FecharAsync(id);
         if (!sucesso) return NotFound();
         return NoContent();
@@ -57,7 +69,9 @@ public class SessaoController : ControllerBase
     public async Task<IActionResult> GetSessaoAtivaDoUsuario()
     {
         var usuarioId = ObterUsuarioId();
-        var sessao = await _sessaoService.GetSessaoAtivaDoUsuarioAsync(usuarioId);
+        // Só devolve para o computador em que a medição foi iniciada (ou para o servidor): é o
+        // que impede o mesmo login, aberto noutra estação, de continuar apontando de lá.
+        var sessao = await _sessaoService.GetSessaoAtivaDoUsuarioAsync(usuarioId, this.Origem());
         if (sessao is null) return NotFound();
         return Ok(sessao);
     }
@@ -65,6 +79,9 @@ public class SessaoController : ControllerBase
     [HttpPatch("{id}/estender")]
     public async Task<IActionResult> Estender(Guid id, [FromBody] EstenderSessaoRequest request)
     {
+        try { await _guarda.GarantirPodeOperarAsync(id, this.Origem()); }
+        catch (MedicaoDeOutroComputadorException e) { return DeOutroComputador(e); }
+
         var resultado = await _sessaoService.EstenderAsync(id, request.PrevisaoTermino);
         if (resultado is null) return NotFound();
         return Ok(resultado);
@@ -86,6 +103,14 @@ public class SessaoController : ControllerBase
             || nivel == "Desenvolvedor";
 
         if (!ehDonoOuAdmin) return Forbid();
+
+        // Administrador e Desenvolvedor finalizam de qualquer computador (é como a supervisão
+        // resolve medição esquecida aberta); o dono finaliza no computador em que iniciou.
+        if (nivel != "Administrador" && nivel != "Desenvolvedor")
+        {
+            try { await _guarda.GarantirPodeOperarAsync(id, this.Origem()); }
+            catch (MedicaoDeOutroComputadorException e) { return DeOutroComputador(e); }
+        }
 
         var sucesso = await _sessaoService.FinalizarComLeituraAsync(
             id,

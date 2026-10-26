@@ -60,6 +60,12 @@ Em qualquer computador da rede do servidor — ou numa TV com navegador — digi
 
 Você acompanha a máquina presencialmente e registra o que acontece.
 
+> **A medição fica no computador em que foi iniciada.** Se você entrar com o mesmo usuário em
+> outro computador, vai **ver** a medição (no Overview e na lista de medições em andamento), mas
+> não vai conseguir lançar leitura, registrar parada nem finalizar — isso evita duas pessoas
+> apontando a mesma linha. Pelo computador servidor dá para operar qualquer medição. A coluna
+> **Computador**, na lista de medições em andamento, mostra onde cada uma foi iniciada.
+
 **Iniciar**
 1. Menu **Medição** → escolha a **máquina** da linha.
 2. **Configurar medição**: forma de medição, **velocidade nominal** (unidades por hora), **sobre velocidade (%)**, **produção até então** (o número que o contador da máquina mostra agora), quais **campos extras** você vai anotar (temperatura, pressão…) e a **previsão de término**.
