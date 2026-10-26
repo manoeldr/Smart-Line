@@ -1,0 +1,166 @@
+# 3. API e segurança
+
+> Parte da [documentação do Smart Line Scan](README.md). Controllers em `backend/SmartLine.API/Controllers`; políticas em `Autorizacao/Politicas.cs`.
+
+## 3.1 Convenções
+
+- Base: `http://<servidor>:5278/api`. Em desenvolvimento o Vite (`:5173`) faz proxy de `/api` para `:5278`.
+- JSON com enums como **texto** (`JsonStringEnumConverter`): `"TipoColeta": "SemiAutomatico"`.
+- Datas em ISO 8601 **UTC** com sufixo `Z`.
+- Autenticação por `Authorization: Bearer <jwt>`. Erros: `401` sem token ou com token inválido (o frontend volta para o login), `403` sem permissão ou sem licença, `400` validação, `404` não encontrado.
+- Swagger em `/swagger` apenas em Development.
+- Toda rota `/api/*` exceto `/api/licenca/*` passa pelo `LicencaMiddleware`: sem licença ativa responde `403 {"mensagem":"Sistema não licenciado para esta máquina."}`. Arquivos estáticos (o frontend) são servidos mesmo sem licença, para a tela de ativação carregar.
+
+## 3.2 Autenticação e autorização
+
+### Login e token
+
+`POST /api/auth/login` `{ login, senha }` → `{ token, usuario }`. O token (`AuthService`) carrega as claims `sub` (id), `nome`, `nivel`, `clienteId` e expira em `JWT_EXPIRES_HOURS` (padrão **8 h**), assinado com `JWT_SECRET` (HS256, mínimo 32 caracteres). O frontend guarda o token em `localStorage` e, ao receber `401`, grava a URL atual em `sessionStorage` e redireciona para `/login?expirou=1`.
+
+Senhas de usuários comuns são BCrypt. O usuário de nível **Desenvolvedor** ignora o hash: a senha aceita é `ILicencaService.GerarSenhaDesenvolvedor(mac)` para qualquer placa física do computador onde o **backend** roda ([ADR 0009](adr/0009-senha-desenvolvedor-derivada.md)).
+
+### Níveis e políticas
+
+| Política | Níveis | Uso |
+|---|---|---|
+| *(sem política, só `[Authorize]`)* | todos, inclusive Cliente | Leitura: Overview, Dashboard, detalhe, relatório |
+| `Operacao` | Administrador, Desenvolvedor, Auditor | Iniciar/finalizar coleta, classificar paradas, criar motivos, editar regras e textos das entradas |
+| `AdministradorOuDesenvolvedor` | Administrador, Desenvolvedor | Usuários, cadastro/ping/entradas dos WISE, exportar/importar, folha timbrada |
+| `Desenvolvedor` | Desenvolvedor | `api/dev/*` (logs, coleta, simulador, licença), apagar folha timbrada |
+
+O perfil **Desenvolvedor é reservado**: `ConfiguracaoService` lança `PerfilReservadoException` (→ 403) se um Administrador tentar ver, editar, desativar ou atribuir esse nível. Regras de negócio adicionais (por exemplo, só o dono ou Admin/Desenvolvedor finaliza uma sessão Manual de outro usuário) ficam nos serviços, não nas políticas.
+
+## 3.3 Endpoints
+
+Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `Operacao` · `AD` = `AdministradorOuDesenvolvedor` · `Dev` = `Desenvolvedor` · `—` = anônimo.
+
+### Licença e autenticação
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `GET /api/licenca/status` | — | `{ ativa, macAddress }`. Também usado pela estação para testar o servidor. |
+| `POST /api/licenca/ativar` | — | `{ chave }` — aceita se bater com qualquer placa física do PC. |
+| `POST /api/auth/login` | — | Login. |
+
+### Painel de fábrica (sem login)
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `GET /api/painel` | — | Situação de agora das linhas **em medição** e os indicadores do dia, para a tela de TV (`pages/painel`). |
+
+Único endpoint de negócio anônimo, e fechado por construção: **só GET**, **sem nenhum parâmetro** (o dia é sempre hoje, pelo relógio do servidor) e devolve apenas nome de cliente, linha e máquina, situação e números do dia — e só das linhas com alguma máquina medindo agora (sem medição, devolve lista vazia). Não há como pedir outro dia, outro cliente ou dado de cadastro por aqui. `PainelService` não calcula nada próprio: junta `IClienteService.GetLinhasAsync` (situação ao vivo, como o Overview) com `IDashboardService.GetLinhaGeralAsync` (indicadores, como a visão Linha), e o controller troca a situação por `SemComunicacao` quando o motor diz que o WISE calou. A licença continua valendo — o `LicencaMiddleware` bloqueia tudo em `/api` numa máquina não licenciada.
+
+### Clientes, linhas e Overview
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `GET /api/clientes` | * | Todos os clientes (o frontend restringe a troca de cliente a Administrador/Desenvolvedor; Cliente e Auditor ficam no seu). |
+| `GET /api/clientes/{id}` | * | Detalhe. |
+| `GET /api/clientes/{id}/datas-com-sessao?linhaId=` | * | Dias com sessão (bolinhas dos calendários). |
+| `GET /api/clientes/{id}/linhas?data=yyyy-MM-dd` | * | Linhas com máquinas e situação ao vivo; com `data`, a **sessão daquele dia** por máquina (`SessaoDia`). Base do Overview. |
+
+### Configurações (CRUD)
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `GET/POST /api/configuracao/usuarios`, `PUT/DELETE …/usuarios/{id}` | AD | Usuários (Desenvolvedores invisíveis ao Administrador). |
+| `GET/POST /api/configuracao/clientes`, `PUT/DELETE …/clientes/{id}` | * | Clientes. A restrição "Auditor só mexe em linhas" é feita na tela, não no backend. |
+| `GET/POST /api/configuracao/linhas`, `PUT/DELETE …/linhas/{id}` | * | Linhas. |
+| `GET/POST /api/configuracao/maquinas`, `PUT/DELETE …/maquinas/{id}` | * | Máquinas do catálogo. |
+| `GET/POST /api/configuracao/maquinas/{maquinaId}/campos`, `PUT/DELETE /api/configuracao/campos/{id}` | * | Campos extras. |
+| `GET/POST /api/configuracao/linhas/{linhaId}/maquinas` | * | Máquinas da linha (`MaquinaLinha`). |
+| `PUT/DELETE /api/configuracao/linhas/{linhaId}/maquinas/{maquinaLinhaId}` | * | Editar (velocidade, crítica, mede produção, Z — recarrega a coleta em andamento) / remover. |
+| `PATCH /api/configuracao/linhas/{linhaId}/maquinas/reordenar` | * | Ordem por drag-and-drop. |
+| `GET /api/maquinas/{id}/motivos-parada` | * | Motivos da máquina. |
+| `POST /api/maquinas/{id}/motivos-parada`, `DELETE /api/maquinas/motivos-parada/{motivoId}` | Op | Criar/remover motivo (nome limitado a 28 caracteres). |
+| `GET /api/configuracao/modelo-relatorio`, `GET …/imagem` | * | Folha timbrada e margens. |
+| `POST /api/configuracao/modelo-relatorio`, `PUT …/margens` | AD | Enviar imagem / margens. |
+| `DELETE /api/configuracao/modelo-relatorio` | Dev | Remover folha timbrada. |
+
+### Medição Manual
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `POST /api/sessoes` | * | Inicia sessão (velocidades, campos extras, produção até então, previsão de término). |
+| `GET /api/sessoes/{id}` | * | Sessão com produções, paradas e leituras. |
+| `GET /api/sessoes/ativa-do-usuario` | * | Sessão Manual em andamento do usuário logado — reconstrói a tela após F5/reinício. |
+| `PATCH /api/sessoes/{id}/estender` | * | Nova previsão de término. |
+| `PATCH /api/sessoes/{id}/fechar` | * | Encerra sem leitura final (interno). |
+| `PATCH /api/sessoes/{id}/finalizar` | * (dono, Admin ou Dev) | Finaliza com leitura final. |
+| `POST /api/producoes` | * | Leitura de produção/refugo (valor do contador). |
+| `POST /api/leituras-extra` | * | Valores dos campos extras. |
+| `POST /api/paradas` | * | Abre parada (motivo opcional). |
+| `PATCH /api/paradas/{id}/fechar` | * | Fecha a parada (motivo, se faltava). |
+| `POST /api/paradas/{id}/foto` (multipart) | * | Grava a foto em `ImagesStopReason/…` e salva `FotoPath`. |
+| `GET /api/paradas/foto/{*caminho}` | * | Devolve a imagem. |
+
+### Coleta Semi Automática (IoT)
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `GET /api/coleta-iot/canais` | * | Mapa fixo S1–S8 (tipo, função, descrição). |
+| `GET /api/coleta-iot` | * | Coletas em andamento (com situação ao vivo). |
+| `GET /api/coleta-iot/maquina/{maquinaLinhaId}` | * | Situação ao vivo de uma máquina (bloco da coleta). |
+| `POST /api/coleta-iot/iniciar` | Op | Inicia acompanhamento (`IniciarAcompanhamentoRequest`): `maquinaLinhaId`, `enderecoIpWise`, `velocidadeNominal`, `sobreVelocidade`, `canais[] {canal, multiplicador}` (contadores e sensores marcados), `producaoInicial`. Tenta zerar os contadores do WISE por HTTP; devolve `avisoContadores` se não conseguir. |
+| `POST /api/coleta-iot/{acompanhamentoId}/finalizar` | Op | Grava a produção pendente e encerra. |
+| `GET /api/coleta-iot/paradas/pendentes?maquinaLinhaId=&linhaId=&clienteId=&desde=&ate=&limite=200` | * | Paradas de coleta automática sem motivo. |
+| `PUT /api/coleta-iot/paradas/{paradaId}/motivo` | Op | Classifica/reclassifica (gera histórico). |
+| `GET /api/coleta-iot/paradas/{paradaId}/historico` | * | Histórico de classificação. |
+| `GET /api/dispositivos-iot` | Op | WISE cadastrados + conectados sem cadastro, com situação (conectado/desconectado/em uso). |
+| `POST /api/dispositivos-iot`, `PUT/DELETE …/{id}` | AD | Cadastro (ping antes de adicionar; não remove/altera IP em uso). |
+| `GET /api/dispositivos-iot/entradas?ip=` | AD | Valores ao vivo dos 8 canais (Validar entradas). |
+| `POST /api/dispositivos-iot/ping` | AD | "WISE conectado"/"desconectado". |
+| `GET /api/dispositivos-iot/status` | AD | Situação do broker. |
+| `GET /api/maquinas/{maquinaId}/entradas-wise` | * | Textos das entradas da máquina. |
+| `PUT …/entradas-wise`, `POST …/entradas-wise/restaurar-padrao` | Op | Editar/restaurar textos. |
+| `GET /api/regras-classificacao/catalogo/{maquinaId}` | * | Regras padrão da máquina. |
+| `PUT …/catalogo/{maquinaId}`, `POST …/catalogo/{maquinaId}/restaurar-padrao` | Op | Salvar/restaurar — recarrega a coleta em andamento. |
+| `GET /api/regras-classificacao/maquina-linha/{maquinaLinhaId}` | * | Regras efetivas da máquina da linha (personalizadas ou herdadas). |
+| `PUT …/maquina-linha/{id}`, `DELETE …/maquina-linha/{id}` | Op | Personalizar / remover personalização. |
+
+### Dashboard, detalhe e relatórios
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `GET /api/dashboard/linhas/{linhaId}?inicio=&fim=` | * | Visão Máquinas: um card por máquina com os números exatos de uma sessão. O switch "Só em medição" filtra na tela. |
+| `GET /api/dashboard/linhas/{linhaId}/geral?inicio=&fim=` | * | Visão Linha: indicadores da máquina crítica, somas, paradas por hora/motivo por máquina. Também alimenta os gauges do Overview. |
+| `GET /api/maquinas-linha/{maquinaLinhaId}/ultima-sessao-detalhe` | * | Detalhe da sessão ativa ou da última. |
+| `GET /api/sessoes/{sessaoId}/detalhe` | * | Detalhe de uma sessão específica (`SessaoDetalheDto`: OEE, fatias de tempo, produção por hora, linha do tempo, trechos sem comunicação, `IntervaloMedioExternasMs`). |
+| `POST /api/relatorios/pdf` | * | Gera o PDF da tela de Relatórios no servidor (Edge/Chrome headless) a partir de `{ linhaId, data, produto, responsavelCliente, blocos }`. |
+
+### Exportação e importação
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `POST /api/export-import/exportar` | AD | `.zip` com `dados.json` + fotos, por categoria. |
+| `POST /api/export-import/previa` (multipart) | AD | Contagem por categoria antes de importar. |
+| `POST /api/export-import/importar` (multipart) | AD | Upsert por Id. |
+
+### Área do Desenvolvedor
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `GET /api/dev/logs?depoisDe=&nivel=&texto=&maximo=` | Dev | Últimas 2.000 linhas do log em memória (só o que é novo). |
+| `GET /api/dev/wises` | Dev | Todo WISE visto pelo broker desde a subida. |
+| `GET /api/dev/simulador`, `POST …/ligar`, `POST …/desligar`, `POST …/maquinas/{n}/comando` | Dev | Simulador de WISE dentro do backend (`n = 0` = todas). |
+| `GET /api/dev/licenca`, `POST /api/dev/licenca/gerar` | Dev | Placas de rede deste PC; chave + senha do Desenvolvedor para um MAC. |
+| `GET /api/dev/licenca/instalacoes`, `POST …`, `DELETE …/{id}` | Dev | Caderninho de instalações do suporte: identificação + MAC. A chave e a senha vão na listagem **derivadas do MAC** (`InstalacoesRegistradasService`), nunca gravadas. MAC normalizado e único por registro (`MacAddress`, em `Core/Licenciamento`). |
+
+## 3.4 Segurança — o que existe e o que não existe
+
+**Existe**
+
+- JWT com expiração; BCrypt para senhas; políticas por nível no backend (não só na tela).
+- Licença offline por HMAC-SHA256 do MAC, com `LicencaMiddleware` bloqueando a API inteira sem ativação ([ADR 0008](adr/0008-licenca-hmac-mac.md)).
+- Perfil Desenvolvedor reservado e com senha derivada, impossível de alterar pelo banco.
+- Validação de dono/nível em operações sensíveis nos serviços.
+- O painel de fábrica (`GET /api/painel`) é anônimo **de propósito** e é o único assim fora da licença e do login: quem está na rede do servidor vê a produção de hoje, mas não alcança histórico, cadastro nem nenhuma escrita (ver a observação na seção 3.3).
+
+**Não existe (por decisão, dado o contexto de rede industrial fechada)**
+
+- HTTPS: a API é HTTP puro na porta 5278 (`app.UseHttpsRedirection()` está no pipeline, mas nenhum endpoint HTTPS é configurado em produção). Uma exposição fora da LAN exigiria um proxy reverso com TLS.
+- CORS: o frontend é servido pelo mesmo processo. Por isso a aba Servidor usa a ponte do WebView2 para testar outro servidor.
+- Autenticação no broker MQTT (o WISE publica sem usuário/senha) e no acesso HTTP ao WISE (credenciais únicas da instalação no `.env`).
+- Rate limiting, auditoria de login, bloqueio por tentativas.
+
+**Segredos**: `JWT_SECRET`, `WISE_HTTP_SENHA` no `.env` (fora do git). O segredo da licença está **embutido no código** (`LicencaService.Segredo` e `LicenseGenerator`); o binário .NET descompila com facilidade — ver riscos em [10. Roadmap](10-roadmap-e-decisoes-em-aberto.md).

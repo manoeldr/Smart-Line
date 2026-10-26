@@ -1,0 +1,160 @@
+# 11. Manual do usuário — Smart Line Scan
+
+> Parte da [documentação do Smart Line Scan](README.md). Escrito para quem **usa** o sistema no dia a dia: auditores, supervisores, administradores e o cliente final. Sem termos técnicos; o que é de instalação e suporte está em [8](08-build-publicacao-e-instalacao.md) e [9](09-operacao-e-manutencao.md).
+
+## 11.1 O que o sistema faz
+
+O Smart Line Scan acompanha as máquinas de uma linha de produção e mostra, em tempo real e no histórico:
+
+- **quanto a máquina produziu** e quanto foi refugo;
+- **quando e por que parou** (motivo interno, externo ou programado);
+- os indicadores de eficiência: **OEE**, **Disponibilidade**, **Performance (Eficiência)** e **Qualidade**, além de **MTTR** e **MTBF**;
+- um **relatório em PDF** pronto para o cliente.
+
+Os dados entram de duas formas: **Manual** (um auditor registra na tela) ou **IoT** (um aparelho na máquina conta sozinho).
+
+## 11.2 Entrar
+
+1. Abra o **Smart Line Scan** pelo ícone (engrenagem preta) ou pelo endereço que o responsável passou.
+2. Informe **login e senha**. O acesso dura 8 horas; depois disso o sistema pede o login de novo e volta para onde você estava.
+3. Se aparecer uma tela de **ativação** pedindo uma chave, o computador ainda não foi liberado: fale com o suporte.
+
+### Níveis de acesso
+| Nível | Pode |
+|---|---|
+| **Cliente** | Ver Overview, Dashboard, detalhe das máquinas e gerar relatórios |
+| **Auditor** | Tudo do Cliente + fazer medições, classificar paradas, criar motivos, configurar linhas e máquinas |
+| **Administrador** | Tudo do Auditor + usuários, clientes, aparelhos IoT, exportar/importar, servidor |
+| **Desenvolvedor** | Suporte técnico (não é um nível para uso normal) |
+
+## 11.3 A barra do topo
+
+- **Cliente · Linha**: o botão mostra o cliente e a linha que você está vendo. Clique para trocar. Overview e Medição mostram só essa linha.
+- **Data**: por padrão é **hoje, ao vivo**. Clique para ver outro dia — os dias que tiveram medição aparecem com uma bolinha. Overview, Dashboard e Relatórios usam esse dia.
+- **Tema claro/escuro** e o **menu** (recolhível pela engrenagem).
+
+## 11.4 Overview — a linha agora
+
+A tela inicial. Para a linha escolhida:
+
+- **Indicadores da linha** (meias-luas): OEE, Disponibilidade, Performance e Qualidade da **máquina crítica** (a que limita a linha), mais Produção e Refugo.
+- **Cards das máquinas**, na ordem da linha. Cada um mostra a situação: **Rodando**, **Parada** (com o motivo), **Pausada**, ou os dados da **última medição** quando não há medição em andamento. Etiquetas **Crítica** e **IoT**. Nas máquinas IoT: "N paradas sem classificação" e o botão **Finalizar** (para quem pode).
+- Card com **borda amarela**: o aparelho da máquina parou de se comunicar ("Sem comunicação há X min"). O tempo sem comunicação **não** entra no OEE.
+- **Principal motivo de parada interna por máquina** e a **Linha do tempo das máquinas** (barra verde = rodando; vermelho = parada interna; amarelo = externa; roxo = programada; cinza = sem comunicação).
+- Botão **Paradas sem classificação**: lista das paradas automáticas que ainda não têm motivo, para classificar direto da lista.
+- Clique no card para abrir o **detalhe da máquina**.
+
+A tela se atualiza sozinha a cada 30 segundos.
+
+## 11.5 Painel de produção (sem login, para TV)
+
+Em qualquer computador da rede do servidor — ou numa TV com navegador — digite o **endereço do servidor** na barra de endereço (ex.: `192.168.10.171:5278`) e o **Painel de produção** abre direto, sem pedir login.
+
+- Mostra **as linhas que estão sendo medidas agora**: a situação de cada máquina (rodando, parada com o motivo, sem comunicação, sem medição) e os indicadores do dia da linha (OEE, Disponibilidade, Eficiência, Qualidade, Produção, Refugo, tempo parado e número de paradas). Linha sem medição não aparece, e quando não há nenhuma medição em andamento a tela mostra só "Nenhuma medição em andamento".
+- A **faixa colorida** de cada máquina segue as cores do Overview: verde rodando, vermelho parada interna, amarelo externa, laranja programada, âmbar sem comunicação, cinza sem medição.
+- Atualiza sozinho a cada 30 segundos e também quando a tela volta a ficar visível (TV que dormiu não mostra número velho).
+- É **só para olhar**: não dá para abrir histórico, relatório nem configuração por ali. Quem tem usuário entra pelo link **Entrar**, no canto de baixo.
+- Quem abre o sistema pelo programa instalado (no servidor ou numa estação) continua caindo no login, como sempre.
+
+## 11.6 Medição Manual (Auditor)
+
+Você acompanha a máquina presencialmente e registra o que acontece.
+
+**Iniciar**
+1. Menu **Medição** → escolha a **máquina** da linha.
+2. **Configurar medição**: forma de medição, **velocidade nominal** (unidades por hora), **sobre velocidade (%)**, **produção até então** (o número que o contador da máquina mostra agora), quais **campos extras** você vai anotar (temperatura, pressão…) e a **previsão de término**.
+3. **Iniciar medição**.
+
+**Durante a medição**
+- O cronômetro mostra o tempo total e o **tempo parado**.
+- **Marcha** / **Parada**: ao clicar em Parada a máquina fica parada; ao voltar para Marcha o sistema pergunta o **motivo** (escolha da lista ou cadastre um novo ali mesmo — até 28 caracteres). Enquanto estiver parada, **Tirar foto** registra uma foto da parada pela câmera ou por arquivo.
+- **Pausar**: parada programada (refeição, troca de turno), com o motivo compartilhado entre as máquinas da linha.
+- **Leituras**: a cada hora, informe a **produção** (o número do contador, não a diferença), o **refugo** e os campos extras, e clique em **Salvar**.
+- Se você sair da tela, trocar de computador ou o sistema reiniciar, a medição **continua de onde parou** — inclusive o tempo da parada atual.
+- Cinco minutos antes da **previsão de término** aparece um aviso em qualquer tela: **estender** ou **finalizar**.
+
+**Finalizar**
+- **Finalizar medição** → informe a **leitura final** (produção, refugo e campos extras). Pronto: a sessão vai para o histórico.
+- Um Administrador pode finalizar a medição de outro usuário pelo card do Overview.
+
+## 11.7 Medição IoT (aparelho na máquina)
+
+Nas máquinas com aparelho instalado, ninguém precisa ficar na frente dela.
+
+**Iniciar coleta**
+1. Menu **Medição** → escolha a máquina (etiqueta IoT).
+2. Escolha o **aparelho** da lista (só os **conectados** e **livres** podem ser escolhidos).
+3. Informe a **produção até então** (o contador da máquina agora).
+4. Confira os **contadores** (produção e refugo) e, se a máquina conta caixas, o **multiplicador** (unidades por caixa). Ligue ou desligue os **sensores** que existem naquela máquina.
+5. **Iniciar coleta**. O sistema zera os contadores do aparelho; se não conseguir, avisa em amarelo — a medição funciona do mesmo jeito.
+
+**O que acontece sozinho**
+- A produção é gravada a cada 5 minutos.
+- Quando o contador para de andar por um tempo (configurável, padrão 1 minuto), o sistema registra uma **parada** e tenta descobrir o motivo pelos sensores (falta de garrafas na entrada, acúmulo na saída…). Se nenhum sensor explica, a parada fica **sem classificação** e alguém escolhe o motivo depois (Overview → Paradas sem classificação, ou na linha do tempo da máquina). O motivo dado pela pessoa não é trocado pelo sensor.
+- À **meia-noite** o dia é fechado e um novo começa, sem ninguém fazer nada. O OEE é por dia.
+- Se o aparelho ficar sem comunicação, o card fica com borda amarela; quando voltar, a produção feita no período aparece em **cinza** nos gráficos e **não** conta para o OEE.
+
+**Finalizar coleta**: pelo card do Overview ou no detalhe da máquina → **Finalizar coleta**. O aparelho fica livre para outra máquina.
+
+## 11.8 Detalhe da máquina
+
+Abre ao clicar no card (Overview, Dashboard ou tabela da linha). Mostra a medição em andamento ou a do dia escolhido:
+
+- **Indicadores**: OEE, Eficiência, Disponibilidade, Qualidade, tempos rodando/parado, produção, refugo, MTTR e MTBF. **"—"** significa indisponível: a máquina não tem contador, ou a medição acabou de começar (ainda não há duas leituras), ou não houve medição no dia. Não é zero.
+- **Gráficos**: Produção por hora (cada barra é a produção daquela hora; linha vermelha tracejada = velocidade nominal; hora atual tracejada), Paradas por hora, Paradas por motivo.
+- **Linha do tempo**: cada marcha, parada (com motivo, início, fim e duração) e trecho sem comunicação. Em cada parada: **Editar motivo** e **Histórico** (quem classificou e quando); foto, se houver.
+- Nas máquinas IoT, um bloco retrátil mostra a coleta **ao vivo**: aparelho, situação, sensores (chip amarelo = sensor indicando a causa de parada).
+
+## 11.9 Dashboard
+
+Escolha a linha. O dia é o do filtro do topo.
+
+- **Visão Máquinas**: um card por máquina com os números exatos da medição (a em andamento, "ao vivo", ou a última do dia).
+- **Visão Linha**: OEE, Disponibilidade, Eficiência, Qualidade e Produção da **máquina crítica**; Refugo, tempo parado e número de paradas **somados** de todas; produção por hora da crítica; paradas por hora e por motivo com uma cor por máquina (clique no nome na legenda para esconder/mostrar); tabela das máquinas (clique abre o detalhe).
+- **Só em medição**: mostra só as máquinas que estão medindo agora (só em "hoje").
+- Atualiza sozinho a cada 5 minutos.
+
+## 11.10 Relatórios (PDF para o cliente)
+
+1. Menu **Relatórios** → escolha a **linha** (o dia é o do topo).
+2. Preencha **Produto** e **Responsável do cliente** (o sistema lembra os últimos usados).
+3. Em **Conteúdo**, ligue ou desligue blocos: indicadores, produção por hora, paradas por motivo, paradas por hora, linha do tempo (vem desligada).
+4. Confira o relatório **na própria tela**, já em folhas A4: dados da medição, resumo geral e indicadores da linha; depois uma seção por máquina.
+5. **Exportar PDF**: no programa instalado o arquivo é salvo direto (só a janela "Salvar como"); pelo navegador o PDF é gerado pelo servidor. **Enviar por e-mail** abre o Outlook com o PDF anexado.
+
+Se a empresa tiver **folha timbrada**, o Administrador a cadastra em Configurações → Relatório e ela sai de fundo em todas as páginas.
+
+## 11.11 Configurações (Administrador / Auditor)
+
+| Aba | Para quê |
+|---|---|
+| **Usuários** | Criar e editar usuários, nível, cliente e e-mail; desativar. |
+| **Clientes** | Clientes (nome, estado) e, dentro de cada um, as **Linhas**: quais máquinas, em que ordem (arraste), velocidade nominal, sobre velocidade, se é **crítica**, se **mede produção**, modo (Manual/IoT), tempo para detectar parada e regras de classificação específicas daquela linha. |
+| **Máquinas** | Catálogo de máquinas: nome, fabricante, **campos extras** da coleta Manual, **motivos de parada** (interno/externo/programado) e, na aba IoT, os nomes dos sensores e as **regras** padrão que dão motivo às paradas automáticas. |
+| **Dispositivos IoT** | Cadastrar os aparelhos (endereço e nome), ver quais estão conectados, **Validar entradas** (ver os 8 sinais ao vivo) e **Ping** ("conectado"/"desconectado"). Um aparelho em uso numa medição não pode ser removido. |
+| **Relatório** | Folha timbrada (imagem) e margens do conteúdo. |
+| **Exportar/Importar** | Levar e trazer cadastros e medições entre computadores, num arquivo `.zip`. A importação mostra uma prévia e não duplica o que já existe. |
+| **Servidor** | Em cada computador, escolher se ele é **o servidor** da planta ou se **se conecta** a um servidor (informando o endereço e testando). O botão **Liberar agora** abre as portas necessárias no Windows (pede confirmação). Só funciona no programa instalado, não pelo navegador. |
+
+Em todos os formulários, nada é gravado até clicar em **Salvar**. Exclusões pedem confirmação.
+
+### Regras de classificação (IoT), em palavras simples
+Uma regra diz: "se este sensor estiver **ativo** (ou **normal**) — e, se quiser, a parada já durar X segundos — então o motivo é tal". As regras são testadas na ordem; a primeira que bate decide. As quatro regras padrão são externas: falta de garrafas na entrada, abaixo do acúmulo mínimo, acúmulo na saída de garrafas, acúmulo na saída de caixas/pallets. Se na sua máquina um sensor "acusa" quando está em 0, troque a condição para **Sensor normal**. Alterações valem na hora, inclusive para medições em andamento.
+
+## 11.12 Dicas rápidas
+
+- **F5 não perde nada**: a tela volta com o mesmo modal, aba e item abertos.
+- **Cores das paradas** em todo lugar: vermelho interna, amarelo externa, roxo programada, cinza sem comunicação.
+- **Produção** é sempre o número do contador da máquina (a última leitura), nunca uma soma.
+- **"—"** nos indicadores = não dá para calcular ainda, não é zero.
+- Esqueceu de classificar uma parada? Overview → **Paradas sem classificação**.
+- O aparelho IoT não precisa ser "zerado" à mão; o sistema conta a diferença.
+
+## 11.13 Quando chamar o suporte
+
+- Tela de ativação pedindo chave.
+- "Servidor não encontrado" ao abrir uma estação, ou aparelho IoT "desconectado" que não volta.
+- Produção com número absurdo (multiplicador errado).
+- Mensagens de erro em vermelho que se repetem.
+
+Para o suporte, tenha à mão: o que você estava fazendo, a máquina e a hora. O responsável técnico consegue ver o registro do sistema na área de Desenvolvedor.
