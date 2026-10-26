@@ -40,31 +40,60 @@ function Numero({ rotulo, valor }: { rotulo: string; valor: string }) {
   )
 }
 
-export default function GaugesCritica({ dados }: { dados: LinhaDashboardDto | null | undefined }) {
+/**
+ * Indicadores de uma máquina, no lugar dos da linha. O painel de fábrica usa quando a máquina
+ * crítica não está sendo medida: aí não há uma "a" máquina de referência, e ele mostra uma de
+ * cada vez entre as que estão medindo.
+ */
+export interface MaquinaNosGauges {
+  nome: string
+  oee: number | null
+  disponibilidade: number
+  performance: number | null
+  qualidade: number
+  producao: number
+  refugo: number
+  /** "2 de 3", quando há mais de uma máquina no rodízio */
+  posicao?: string
+}
+
+interface Props {
+  dados: LinhaDashboardDto | null | undefined
+  maquina?: MaquinaNosGauges
+}
+
+export default function GaugesCritica({ dados, maquina }: Props) {
   const referencia = dados?.maquinas.find(m => m.referencia)
+  // Com uma máquina no rodízio, os gauges são dela; senão, são os da linha (pela crítica).
+  const valores = maquina ?? (dados && referencia
+    ? { ...dados, nome: referencia.nome, refugo: referencia.refugo, posicao: undefined }
+    : null)
+
   return (
     <div className={cardPadded}>
       <div className="flex items-baseline justify-between mb-2">
         <p className="text-sm font-medium text-texto">
-          Máquina crítica{referencia ? <span className="text-texto-2 font-normal"> · {referencia.nome}</span> : ''}
+          {maquina ? 'Máquina em medição' : 'Máquina crítica'}
+          {valores ? <span className="text-texto-2 font-normal"> · {valores.nome}</span> : ''}
         </p>
-        {dados && !dados.referenciaCritica && referencia && (
+        {maquina?.posicao && <p className="text-[10px] text-texto-3">{maquina.posicao} · a crítica não está em medição</p>}
+        {!maquina && dados && !dados.referenciaCritica && referencia && (
           <p className="text-[10px] text-texto-3">crítica sem medição: indicadores da {referencia.nome}</p>
         )}
       </div>
       {dados === undefined ? (
         <div className="h-32 flex items-center justify-center text-xs text-texto-3">Carregando...</div>
-      ) : !dados || !referencia ? (
+      ) : !valores ? (
         <div className="h-32 flex items-center justify-center text-xs text-texto-3">Nenhuma máquina em medição</div>
       ) : (
         <div className="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-3 items-center">
-          <Gauge rotulo="OEE" valor={dados.oee} />
-          <Gauge rotulo="Disponibilidade" valor={dados.disponibilidade} />
-          <Gauge rotulo="Performance" valor={dados.performance} />
-          <Gauge rotulo="Qualidade" valor={dados.qualidade} />
+          <Gauge rotulo="OEE" valor={valores.oee} />
+          <Gauge rotulo="Disponibilidade" valor={valores.disponibilidade} />
+          <Gauge rotulo="Performance" valor={valores.performance} />
+          <Gauge rotulo="Qualidade" valor={valores.qualidade} />
           <div className="flex flex-col gap-2 min-w-28">
-            <Numero rotulo="Produção" valor={dados.producao.toLocaleString('pt-BR')} />
-            <Numero rotulo="Refugo" valor={referencia.refugo.toLocaleString('pt-BR')} />
+            <Numero rotulo="Produção" valor={valores.producao.toLocaleString('pt-BR')} />
+            <Numero rotulo="Refugo" valor={valores.refugo.toLocaleString('pt-BR')} />
           </div>
         </div>
       )}
