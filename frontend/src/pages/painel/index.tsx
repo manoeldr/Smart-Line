@@ -15,14 +15,13 @@ import LinhaCard from '../overview/LinhaCard'
 import GaugesCritica from '../overview/GaugesCritica'
 import GraficoPrincipalMotivo from '../overview/GraficoPrincipalMotivo'
 import TimelineMaquinas from '../overview/TimelineMaquinas'
+import { useRodizioDeMaquinas } from '../overview/useRodizioDeMaquinas'
 import { painelService, type Painel, type PainelLinha } from '../../services/painelService'
 
 /** De quanto em quanto tempo os dados são buscados de novo — o mesmo do Overview. */
 const INTERVALO_MS = 30_000
 /** De quanto em quanto tempo a tela troca de linha, quando há mais de uma medindo. */
 const TROCA_LINHA_MS = 30_000
-/** Troca da máquina nos gauges, quando a crítica da linha não está sendo medida. */
-const TROCA_MAQUINA_MS = 30_000
 
 function relogio(iso: string | null): string {
   if (!iso) return '—'
@@ -40,9 +39,6 @@ export default function PainelFabrica() {
   const [carregando, setCarregando] = useState(true)
   // Qual linha está na tela agora (índice na lista achatada)
   const [atual, setAtual] = useState(0)
-  // Qual máquina está nos gauges, quando a crítica da linha não está sendo medida. Guarda
-  // junto a linha a que o rodízio se refere: trocar de linha recomeça do começo.
-  const [rodizio, setRodizio] = useState({ linha: 0, maquina: 0 })
 
   useEffect(() => {
     let ativo = true
@@ -83,21 +79,9 @@ export default function PainelFabrica() {
   const indice = linhas.length === 0 ? 0 : Math.min(atual, linhas.length - 1)
   const linha = linhas[indice]
 
-  // Sem a máquina crítica em medição não existe "a" máquina de referência da linha: em vez de
-  // fixar na de pior OEE, os gauges passam por uma máquina medindo de cada vez.
-  const rodiziarMaquinas = !!linha && !linha.geral.referenciaCritica && linha.sessoes.length > 0
-  const maquinaNosGauges = rodizio.linha === indice ? rodizio.maquina : 0
-  const sessaoNosGauges = rodiziarMaquinas
-    ? linha.sessoes[maquinaNosGauges % linha.sessoes.length]
-    : undefined
-
-  useEffect(() => {
-    if (!rodiziarMaquinas) return
-    const id = setInterval(
-      () => setRodizio(r => ({ linha: indice, maquina: r.linha === indice ? r.maquina + 1 : 0 })),
-      TROCA_MAQUINA_MS)
-    return () => clearInterval(id)
-  }, [rodiziarMaquinas, indice])
+  // Sem a máquina crítica em medição, as meias-luas passam por uma máquina de cada vez — o
+  // mesmo rodízio do Overview.
+  const maquinaNosGauges = useRodizioDeMaquinas(linha?.geral, linha?.sessoes ?? null, linha?.linha.id)
 
   return (
     <div className="min-h-screen bg-fundo flex flex-col">
@@ -143,21 +127,7 @@ export default function PainelFabrica() {
 
         {linha && (
           <>
-            <GaugesCritica
-              dados={linha.geral}
-              maquina={sessaoNosGauges && {
-                nome: sessaoNosGauges.maquinaNome,
-                oee: sessaoNosGauges.oee,
-                disponibilidade: sessaoNosGauges.disponibilidade,
-                performance: sessaoNosGauges.eficiencia,
-                qualidade: sessaoNosGauges.qualidade,
-                producao: sessaoNosGauges.producao,
-                refugo: sessaoNosGauges.refugo,
-                posicao: linha.sessoes.length > 1
-                  ? `${(maquinaNosGauges % linha.sessoes.length) + 1} de ${linha.sessoes.length}`
-                  : undefined,
-              }}
-            />
+            <GaugesCritica dados={linha.geral} maquina={maquinaNosGauges} />
             <LinhaCard
               linha={linha.linha}
               filtroAtivo={false}
@@ -166,11 +136,7 @@ export default function PainelFabrica() {
             />
             <div className="grid grid-cols-2 gap-3">
               <GraficoPrincipalMotivo dados={linha.geral} />
-              <TimelineMaquinas
-                linha={linha.linha}
-                versao={0}
-                prontas={{ sessoes: linha.sessoes, agoraMs: new Date(painel!.atualizadoEm).getTime() }}
-              />
+              <TimelineMaquinas sessoes={linha.sessoes} agoraMs={new Date(painel!.atualizadoEm).getTime()} />
             </div>
           </>
         )}

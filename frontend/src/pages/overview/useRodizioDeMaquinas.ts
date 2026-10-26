@@ -1,0 +1,50 @@
+// Quando a máquina crítica da linha não está sendo medida, não existe "a" máquina de
+// referência: fixar as meias-luas na de pior OEE diz pouco. Nesse caso elas passam por uma
+// máquina de cada vez, trocando sozinhas — no Overview e no painel de fábrica, igual.
+//
+// Com a crítica em medição, devolve indefinido e os blocos voltam aos indicadores da linha.
+import { useEffect, useState } from 'react'
+import type { LinhaDashboardDto } from '../../services/dashboardService'
+import type { SessaoDetalheDto } from '../../services/sessaoDetalheService'
+import type { MaquinaNosGauges } from './GaugesCritica'
+
+/** De quanto em quanto tempo troca a máquina mostrada. */
+export const TROCA_MAQUINA_MS = 30_000
+
+/**
+ * @param chaveDaLinha identifica a linha na tela: trocar de linha recomeça o rodízio do começo.
+ */
+export function useRodizioDeMaquinas(
+  geral: LinhaDashboardDto | null | undefined,
+  sessoes: SessaoDetalheDto[] | null,
+  chaveDaLinha: string | undefined,
+): MaquinaNosGauges | undefined {
+  const chave = chaveDaLinha ?? ''
+  const emRodizio = !!geral && !geral.referenciaCritica && !!sessoes && sessoes.length > 0
+  const [rodizio, setRodizio] = useState({ chave: '', indice: 0 })
+
+  useEffect(() => {
+    if (!emRodizio) return
+    const id = setInterval(
+      () => setRodizio(r => ({ chave, indice: r.chave === chave ? r.indice + 1 : 0 })),
+      TROCA_MAQUINA_MS)
+    return () => clearInterval(id)
+  }, [emRodizio, chave])
+
+  if (!emRodizio) return undefined
+
+  // Rodízio de outra linha (acabou de trocar) começa do zero, sem esperar o próximo intervalo.
+  const indice = (rodizio.chave === chave ? rodizio.indice : 0) % sessoes.length
+  const sessao = sessoes[indice]
+
+  return {
+    nome: sessao.maquinaNome,
+    oee: sessao.oee,
+    disponibilidade: sessao.disponibilidade,
+    performance: sessao.eficiencia,
+    qualidade: sessao.qualidade,
+    producao: sessao.producao,
+    refugo: sessao.refugo,
+    posicao: sessoes.length > 1 ? `${indice + 1} de ${sessoes.length}` : undefined,
+  }
+}

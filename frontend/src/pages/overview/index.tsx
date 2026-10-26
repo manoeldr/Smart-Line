@@ -13,6 +13,8 @@ import GraficoPrincipalMotivo from './GraficoPrincipalMotivo'
 import TimelineMaquinas from './TimelineMaquinas'
 import GaugesCritica from './GaugesCritica'
 import { useLinhaGeral } from './useLinhaGeral'
+import { useSessoesDaLinha } from './useSessoesDaLinha'
+import { useRodizioDeMaquinas } from './useRodizioDeMaquinas'
 import MaquinaDetalheModal from '../../modals/MaquinaDetalheModal'
 import ParadasSemMotivoModal from '../../modals/ParadasSemMotivoModal'
 import { useParametroUrl } from '../../hooks/useParametroUrl'
@@ -78,6 +80,10 @@ export default function Overview() {
   const colunas = Math.max(1, ...linhasVisiveis.map(l => l.maquinas.length))
   // Visão geral da linha na tela (motivos e indicadores da crítica), atualizada com os cards
   const linhaGeral = useLinhaGeral(linhasVisiveis[0]?.id ?? '', dataFiltro, versaoAtualizacao)
+  // Detalhe da sessão de cada máquina: alimenta a linha do tempo e, sem a crítica em medição,
+  // o rodízio das meias-luas. Uma busca só para os dois blocos.
+  const sessoesDaLinha = useSessoesDaLinha(linhasVisiveis[0], versaoAtualizacao)
+  const maquinaNosGauges = useRodizioDeMaquinas(linhaGeral, sessoesDaLinha.sessoes, linhasVisiveis[0]?.id)
 
   if (!clienteId) {
     return (
@@ -109,7 +115,7 @@ export default function Overview() {
 
   return (
     <div className="p-4 flex flex-col gap-3">
-      {linhasVisiveis[0] && <GaugesCritica dados={linhaGeral} />}
+      {linhasVisiveis[0] && <GaugesCritica dados={linhaGeral} maquina={maquinaNosGauges} />}
       {linhas.length === 0 ? (
         <div className="flex items-center justify-center h-48 text-sm text-texto-3">
           Nenhuma linha cadastrada
@@ -132,7 +138,7 @@ export default function Overview() {
         <>
           <div className="grid grid-cols-2 gap-3">
             <GraficoPrincipalMotivo dados={linhaGeral} />
-            <TimelineMaquinas linha={linhasVisiveis[0]} versao={versaoAtualizacao} />
+            <TimelineMaquinas sessoes={sessoesDaLinha.sessoes} agoraMs={sessoesDaLinha.agoraMs} />
           </div>
         </>
       )}

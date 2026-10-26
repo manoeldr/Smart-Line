@@ -1,53 +1,26 @@
-// Overview: linha do tempo das máquinas da linha, uma barra por máquina na escala de horas —
-// verde onde produziu, por cima as paradas (interna, falta de produto na entrada, saída
-// acumulada, outras externas, programada) e os trechos sem comunicação (ver utils/timelineParadas).
-// Dados: o detalhe da sessão de cada máquina (em andamento, ou a do dia do filtro).
-import { useEffect, useMemo, useState } from 'react'
-import { sessaoDetalheService, type SessaoDetalheDto } from '../../services/sessaoDetalheService'
-import type { Linha } from '../../types'
+// Linha do tempo das máquinas da linha, uma barra por máquina na escala de horas — verde onde
+// produziu, por cima as paradas (interna, falta de produto na entrada, saída acumulada, outras
+// externas, programada) e os trechos sem comunicação (ver utils/timelineParadas).
+//
+// Só desenha: o detalhe da sessão de cada máquina vem de fora — no Overview pelo
+// useSessoesDaLinha (que os outros blocos também usam), no painel de fábrica pelo endpoint
+// público. Assim os dados são buscados uma vez só por tela.
+import { useMemo } from 'react'
+import type { SessaoDetalheDto } from '../../services/sessaoDetalheService'
 import { cardPadded } from '../../styles/cards'
-import { COR_TIMELINE as COR, montarTimeline, escalaHoras, horaCurta, type TimelineSessao } from '../../utils/timelineParadas'
-
-interface LinhaMaquina extends TimelineSessao {
-  nome: string
-}
+import { COR_TIMELINE as COR, montarTimeline, escalaHoras, horaCurta } from '../../utils/timelineParadas'
 
 interface Props {
-  linha: Linha
-  // Muda a cada atualização do Overview (30 s): recarrega junto
-  versao: number
-  // Detalhes já carregados e o instante a que eles se referem (painel de fábrica, que não pode
-  // chamar o endpoint autenticado). Quando vem preenchido, o componente não busca nada: só
-  // desenha — e usa o instante do servidor, não o relógio desta máquina.
-  prontas?: { sessoes: SessaoDetalheDto[]; agoraMs: number }
+  /** Uma por máquina com sessão, na ordem da linha. Nulo = ainda carregando. */
+  sessoes: SessaoDetalheDto[] | null
+  /** Instante a que os dados se referem (a parada em curso conta até aqui). */
+  agoraMs: number
 }
 
-export default function TimelineMaquinas({ linha, versao, prontas }: Props) {
-  // Com os detalhes em mãos (painel de fábrica) é só montar; sem eles, busca um por máquina.
-  const montadas = useMemo(
-    () => prontas?.sessoes.map(d => ({ nome: d.maquinaNome, ...montarTimeline(d, prontas.agoraMs) })) ?? null,
-    [prontas])
-  const [buscadas, setBuscadas] = useState<LinhaMaquina[] | null>(null)
-  const maquinas = montadas ?? buscadas
-
-  useEffect(() => {
-    if (prontas) return
-    let ativo = true
-    const agora = Date.now()
-
-    const comSessao = [...linha.maquinas]
-      .filter(m => m.ativo && (m.sessaoDia?.sessaoId || m.sessaoAtivaId))
-      .sort((a, b) => a.ordem - b.ordem)
-    Promise.all(comSessao.map(async m => {
-      const sessaoId = m.sessaoDia?.sessaoId ?? m.sessaoAtivaId!
-      try {
-        return { nome: m.maquinaNome, ...montarTimeline(await sessaoDetalheService.getSessaoDetalhe(sessaoId), agora) }
-      } catch {
-        return null
-      }
-    })).then(lista => { if (ativo) setBuscadas(lista.filter((x): x is LinhaMaquina => x !== null)) })
-    return () => { ativo = false }
-  }, [linha, versao, prontas])
+export default function TimelineMaquinas({ sessoes, agoraMs }: Props) {
+  const maquinas = useMemo(
+    () => sessoes?.map(d => ({ nome: d.maquinaNome, ...montarTimeline(d, agoraMs) })) ?? null,
+    [sessoes, agoraMs])
 
   const { inicioEscala, fimEscala, horas } = escalaHoras(maquinas ?? [])
   const largura = Math.max(1, fimEscala - inicioEscala)

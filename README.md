@@ -94,6 +94,7 @@ Não há servidor WS Protocol no PLC: o bloco existe como vocabulário, não com
 - Cards sempre do mesmo tamanho, em todas as linhas
 - Quando não há sessão ativa, mostra os dados da última sessão finalizada (com indicação visual diferenciada)
 - Máquina em coleta Semi Automática: etiquetas **Crítica** e **IoT**, situação da coleta (rodando, parada com o motivo, sem comunicação, aguardando o WISE), "N paradas sem classificação" e botão de finalizar
+- **Sem a máquina crítica em medição**, as meias-luas não ficam presas na de pior OEE: passam por uma máquina medindo de cada vez, a cada 30 s, dizendo qual é ("2 de 3"). O mesmo no painel de fábrica
 - Botão **Paradas sem classificação**: lista das paradas das coletas automáticas ainda sem motivo, com filtros e classificação direto da lista
 - Atualização automática e silenciosa a cada 30 segundos
 - Filtro por data no topo, com **bolinha azul nos dias que tiveram sessão**
@@ -104,7 +105,7 @@ Digitar o endereço do servidor no navegador de qualquer computador da rede (ou 
 - **É o Overview**: os mesmos quatro blocos (indicadores da máquina crítica, cards das máquinas, principal motivo de parada e linha do tempo das máquinas), montados com os mesmos componentes — o que muda no Overview chega no painel sozinho
 - Só as **linhas em medição**: linha parada não ocupa espaço, e com nada em andamento a tela diz "Nenhuma medição em andamento"
 - Com mais de uma linha medindo, **alterna sozinha a cada 30 s**, com os nomes das linhas no topo (clicar fixa numa delas) — numa TV ninguém rola a página
-- **Sem a máquina crítica em medição**, os indicadores não ficam presos na de pior OEE: passam por uma máquina medindo de cada vez, também a cada 30 s, dizendo qual é ("2 de 3")
+- **Sem a máquina crítica em medição**, os indicadores passam por uma máquina medindo de cada vez, a cada 30 s — igual ao Overview
 - Atualiza sozinho a cada 30 s e quando a tela volta a ficar visível
 - **Só para olhar**: não leva a nenhuma outra tela. Quem tem usuário entra pelo link "Entrar", no canto
 - Quem abre pelo programa instalado (servidor ou estação) continua caindo no login: o sistema distingue o aplicativo e o `localhost` de "alguém da rede olhando a produção"
