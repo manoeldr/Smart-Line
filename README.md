@@ -6,6 +6,12 @@ SmartLine permite que indústrias acompanhem em tempo real o desempenho de suas 
 
 ---
 
+## Documentação
+
+A documentação completa está em [`docs/`](docs/README.md): [arquitetura](docs/01-visao-geral-e-arquitetura.md), [modelo de dados](docs/02-modelo-de-dominio-e-dados.md), [API e segurança](docs/03-api-e-seguranca.md), [frontend](docs/04-frontend.md), [coleta IoT](docs/05-coleta-iot-semi-automatico.md), [cálculo de OEE](docs/06-calculo-de-oee.md), [ambiente de desenvolvimento](docs/07-ambiente-de-desenvolvimento.md), [build e instalação](docs/08-build-publicacao-e-instalacao.md), [operação e manutenção](docs/09-operacao-e-manutencao.md), [roadmap e decisões](docs/10-roadmap-e-decisoes-em-aberto.md), [manual do usuário](docs/11-manual-do-usuario.md) e os [registros de decisão (ADR)](docs/adr/README.md).
+
+---
+
 ## Modos de Medição
 
 SmartLine suporta três modos de coleta de dados, adaptáveis à realidade de cada planta industrial:
@@ -92,6 +98,16 @@ Não há servidor WS Protocol no PLC: o bloco existe como vocabulário, não com
 - Atualização automática e silenciosa a cada 30 segundos
 - Filtro por data no topo, com **bolinha azul nos dias que tiveram sessão**
 
+### Painel de fábrica (navegador da rede, sem login)
+Digitar o endereço do servidor no navegador de qualquer computador da rede (ou numa TV) abre direto o **Painel de produção**, sem login — a tela para pendurar no corredor.
+
+- Só as **linhas em medição**: linha parada não ocupa espaço, e com nada em andamento a tela diz "Nenhuma medição em andamento". As máquinas da linha que entrou aparecem todas, mesmo as sem medição, pelo contexto
+- Por máquina, a situação de agora (rodando, parada com o motivo, sem comunicação, sem medição) e, por linha, os indicadores do dia (OEE, disponibilidade, eficiência, qualidade, produção, refugo, tempo parado e paradas)
+- Faixa colorida por máquina, nas mesmas cores do Overview, para ler de longe; atualiza sozinho a cada 30 s e quando a tela volta a ficar visível
+- **Só para olhar**: não leva a nenhuma outra tela. Quem tem usuário entra pelo link "Entrar", no canto
+- Quem abre pelo programa instalado (servidor ou estação) continua caindo no login: o sistema distingue o aplicativo e o `localhost` de "alguém da rede olhando a produção"
+- Atendido por um endpoint único, anônimo mas fechado por construção (`GET /api/painel`): só leitura, sem nenhum parâmetro (o dia é sempre hoje) e sem dado de cadastro — não há como pedir histórico por ali
+
 ### Dashboard
 - Seleção de linha; o dia é o do **filtro de data do topo** (sem filtro = hoje, ao vivo), o mesmo do Overview e dos Relatórios
 - **Só em medição**: mostra só as máquinas com sessão em andamento (lembrado no navegador; só aparece em hoje). Na visão Linha, os indicadores da linha continuam os da linha inteira; o filtro vale para a tabela e os gráficos por máquina
@@ -147,7 +163,7 @@ Não há servidor WS Protocol no PLC: o bloco existe como vocabulário, não com
 Só o nível Desenvolvedor vê o item "Desenvolvedor" no menu, em qualquer instalação:
 - **Logs**: as últimas 2.000 linhas do log do backend desde que ele subiu, dentro do sistema, sem terminal — filtro por nível (tudo, avisos e erros, só erros) e por texto, atualização sozinha a cada 2 s, exceções abertas ao clicar. Somem ao reiniciar o backend.
 - **Coleta**: situação do broker MQTT (porta, WISE conectados, mensagens processadas, descartadas e perdidas) e cada coleta Semi Automática em andamento como o motor a vê: WISE e conexão, situação, parada aberta, última mensagem, sessão, sensores e contadores brutos. Embaixo, todo WISE que publicou no broker desde que o backend subiu (cadastrado ou não, conectado ou não, identificação, tópico, mensagens, última) — se o IP está aqui, rede e MQTT estão certos.
-- **Licença**: gera a chave de licença e a **senha do Desenvolvedor** de um MAC, como o `SmartLine.LicenseGenerator`, e mostra as placas de rede deste computador. Vale também no pacote instalado, para o suporte ativar outra máquina do cliente ali mesmo — quem protege é o nível Desenvolvedor, cuja senha deriva do segredo da licença e do MAC daquele computador.
+- **Licença**: gera a chave de licença e a **senha do Desenvolvedor** de um MAC, como o `SmartLine.LicenseGenerator`, e mostra as placas de rede deste computador. Vale também no pacote instalado, para o suporte ativar outra máquina do cliente ali mesmo — quem protege é o nível Desenvolvedor, cuja senha deriva do segredo da licença e do MAC daquele computador. Na mesma aba, o **caderninho de instalações**: uma lista dos computadores atendidos (identificação, MAC, observações) com a chave e a senha de cada um à mão, para copiar. **Só o MAC é guardado** — chave e senha são derivadas dele a cada listagem, então não há senha no banco e perder esse banco não perde senha nenhuma.
 - **Simulador de WISE**: os mesmos WISE simulados do console, ligados por dentro do backend — formulário com máquinas, pulsos por minuto (um pulso por unidade; o multiplicador é o da medição), paradas e quedas automáticas; cada máquina com os comandos como botões (rodando, falta, mínimo, saída, caixas, sem causa, sem energia, sem rede, reiniciar, automático/manual). Os IPs simulados (`127.0.0.21`…) aparecem em Dispositivos IoT como aparelhos reais.
 
 ### Usabilidade
@@ -246,14 +262,16 @@ dotnet run --project SmartLine.API/SmartLine.API.csproj
 
 O backend estará disponível em `http://localhost:5278`, com o broker MQTT na porta 1883.
 
-### 4. (Opcional) Popule um usuário administrador
+### 4. Usuários da primeira entrada
 
-O projeto `backend/Seed` cria o usuário admin (login `admin`, senha `admin123`) usando o próprio Entity Framework Core — nunca insira dados via SQL bruto diretamente no banco, o formato de GUID gerado pelo EF Core é incompatível com texto puro:
+O backend garante na subida, em qualquer instalação (inclusive no `.exe` distribuído), os dois usuários sem os quais ninguém entra num banco novo:
 
-```bash
-cd backend/Seed
-dotnet run
-```
+| Usuário | Login | Senha |
+|---|---|---|
+| **Administrador** | `admin` | `admin123` — **troque na primeira entrada** (Configurações → Usuários) |
+| **Desenvolvedor** | `desenvolvedor` | derivada do segredo da licença + MAC do computador; não fica no banco (ver Área do Desenvolvedor → Licença) |
+
+O Administrador só é criado quando **não existe nenhum** — então quem já cadastrou os seus não ganha um a mais, e um banco que ficou sem administrador recupera o acesso na próxima subida, sem mexer no banco. Enquanto a senha de fábrica não for trocada, o backend avisa no log a cada início. O projeto `backend/Seed` ficou só como utilitário de desenvolvimento (tem o caminho do banco no código) e não é mais necessário.
 
 Clientes, Linhas e Máquinas devem ser cadastrados pela própria interface (Configurações), o que garante o formato de dados correto.
 
@@ -334,6 +352,8 @@ Pra distribuir, crie um atalho apontando direto pro `SmartLine.Desktop.exe`.
 **Um servidor e várias estações:** o PC servidor roda com o `servidor.txt` **vazio** — ele sobe o backend escutando em `0.0.0.0:5278` (todas as interfaces) e também usa o sistema. Cada estação recebe a mesma pasta, mas com o IP do servidor no `servidor.txt` (`192.168.10.171` ou `192.168.10.171:5278`): a estação não sobe backend nenhum, só abre a tela do servidor.
 
 **Pela tela (sem editar arquivo):** em **Configurações → Servidor**, cada computador escolhe entre *"Utilizar esse PC como servidor"* e *"Conectar-se a um servidor"* (com o endereço), e o botão **Liberar agora** cria as regras de firewall do servidor (5278, 1883 e ping) com uma confirmação do Windows. Salvar reinicia o programa.
+
+Quem só quer **olhar** a produção não precisa de estação nem de login: basta abrir o endereço do servidor no navegador, que cai no painel de fábrica (ver Funcionalidades → Painel de fábrica).
 
 A aba grava o `servidor.txt` **do computador onde o programa está aberto**, não do servidor: o pedido vai pela ponte do WebView2 (`utils/desktop.ts` ↔ `Form1.WebView_WebMessageReceived`), nunca pela API — numa estação a tela vem do servidor, e uma chamada de API configuraria o servidor. Por isso a aba só funciona dentro do `.exe`; aberta pelo navegador, ela avisa isso. O servidor mostra nela o próprio endereço na rede, que é o que as estações devem informar.
 
@@ -439,6 +459,9 @@ No Semi Automático, cadastrar WISE, validar entradas e ping são do Administrad
 - **Bancada com o WISE-4051 real (13/10)**: tópico e JSON no formato esperado, contadores e sensores lidos, zerar por HTTP funcionando, perda e retorno de comunicação; guia de configuração do WISE neste README
 - **Relatório em PDF para o cliente**: tela de Relatórios com folha A4 na tela, blocos liga/desliga, folha timbrada, exportação pelo servidor e envio por e-mail
 - **Modo Semi Automático (IoT) finalizado (23/10)**: fatias de tempo do OEE num cálculo só, MTBF/MTTR por parada interna, OEE indisponível em vez de 0 % (e a referência da visão Linha saindo só de máquinas com OEE calculável), Área do Desenvolvedor completa no pacote instalado, backend escutando a rede e a aba Configurações → Servidor, onde cada computador escolhe ser servidor ou estação e libera o firewall sozinho
+
+- **Painel de fábrica (26/10)**: tela de TV sem login no endereço do servidor, com as linhas em medição ao vivo, servida por um endpoint anônimo só de leitura
+- **Primeira entrada e caderninho do suporte (26/10)**: Administrador e Desenvolvedor garantidos na subida do backend (instalação nova já tem com quem entrar) e a lista de instalações atendidas na aba Licença, com chave e senha derivadas do MAC
 
 ### Próximo
 - [ ] Modo Automático: classificação de estado, processamento de leituras, reconexão, serviço de coleta e telas

@@ -29,6 +29,9 @@ export default function AbaUsuarios() {
   // Usuário em edição na URL (?editar=) para o F5 reabrir o modal.
   const [, setEditarId] = useParametroUrl('editar')
   const [form, setForm] = useState({ nome: '', login: '', senha: '', nivel: 'Auditor', clienteId: '', email: '' })
+  // Auditor e Cliente trabalham dentro de um cliente: é dele que saem as linhas que eles veem.
+  // O backend recusa sem isso (ClienteObrigatorioException); aqui o campo já pede.
+  const precisaDeCliente = form.nivel === 'Auditor' || form.nivel === 'Cliente'
   const [salvando, setSalvando] = useState(false)
 
   // Confirmação de desativação (substitui o confirm() nativo do navegador)
@@ -207,16 +210,21 @@ export default function AbaUsuarios() {
                 </select>
               </div>
               <div>
-                <label className={label}>Cliente (opcional)</label>
+                <label className={label}>Cliente{precisaDeCliente ? ' *' : ' (opcional)'}</label>
                 <select value={form.clienteId} onChange={e => setForm(f => ({ ...f, clienteId: e.target.value }))} className={inputBase}>
-                  <option value="">Nenhum</option>
+                  <option value="">{precisaDeCliente ? 'Escolha o cliente' : 'Nenhum'}</option>
                   {clientes.filter(c => c.ativo).map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </select>
+                {precisaDeCliente && (
+                  <p className="text-[10px] text-texto-3 mt-1">
+                    {form.nivel === 'Auditor' ? 'O Auditor' : 'O usuário Cliente'} enxerga só as linhas deste cliente.
+                  </p>
+                )}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={fecharModal} className={btnSecondarySm}>Cancelar</button>
-              <button onClick={salvar} disabled={!form.nome || !form.login || (!editando && !form.senha && form.nivel !== 'Desenvolvedor') || salvando} className={btnPrimary}>
+              <button onClick={salvar} disabled={!form.nome || !form.login || (!editando && !form.senha && form.nivel !== 'Desenvolvedor') || (precisaDeCliente && !form.clienteId) || salvando} className={btnPrimary}>
                 {salvando ? 'Salvando...' : 'Salvar'}
               </button>
             </div>

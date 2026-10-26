@@ -17,6 +17,7 @@ public class SmartLineDbContext : DbContext
     public DbSet<MotivoParada> MotivosParada => Set<MotivoParada>();
     public DbSet<TipoMedicao> TiposMedicao => Set<TipoMedicao>();
     public DbSet<Licenca> Licencas => Set<Licenca>();
+    public DbSet<InstalacaoRegistrada> InstalacoesRegistradas => Set<InstalacaoRegistrada>();
 
     // Tenant
     public DbSet<Cliente> Clientes => Set<Cliente>();
@@ -46,6 +47,15 @@ public class SmartLineDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SmartLineDbContext).Assembly);
+
+        // Caderninho de instalações do suporte: um registro por computador, pelo MAC.
+        modelBuilder.Entity<InstalacaoRegistrada>(e =>
+        {
+            e.Property(i => i.Identificacao).HasMaxLength(200).IsRequired();
+            e.Property(i => i.MacAddress).HasMaxLength(12).IsRequired();
+            e.Property(i => i.Observacoes).HasMaxLength(1000);
+            e.HasIndex(i => i.MacAddress).IsUnique();
+        });
 
         // SQLite não guarda informação de fuso horário nas colunas de data/hora — ao ler de volta,
         // o EF Core marca o DateTime como "Unspecified", o que faz o JSON ir sem o sufixo "Z" e o

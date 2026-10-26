@@ -19,6 +19,28 @@ public class ConfiguracaoService : IConfiguracaoService
     }
 
     // ── Usuários ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Cliente do usuário, conferido pelo nível: Auditor e Cliente só existem dentro de um
+    /// cliente (é dele que saem as linhas que eles enxergam); Administrador e Desenvolvedor
+    /// podem ficar sem, porque atendem todos.
+    /// </summary>
+    private async Task<Guid?> ClienteDoUsuarioAsync(NivelUsuario nivel, string? clienteId)
+    {
+        var id = Guid.TryParse(clienteId, out var informado) ? informado : (Guid?)null;
+        var precisaDeCliente = nivel is NivelUsuario.Auditor or NivelUsuario.Cliente;
+
+        if (id is null)
+        {
+            if (precisaDeCliente) throw new ClienteObrigatorioException(nivel.ToString());
+            return null;
+        }
+
+        if (!await _context.Clientes.AnyAsync(c => c.Id == id))
+            throw new ClienteObrigatorioException(nivel.ToString());
+
+        return id;
+    }
     public async Task<IList<UsuarioConfDto>> GetUsuariosAsync(bool chamadorDesenvolvedor) =>
         await _context.Usuarios
             .Include(u => u.Cliente)
@@ -47,7 +69,7 @@ public class ConfiguracaoService : IConfiguracaoService
             // Desenvolvedor não tem senha no banco (entra com a senha derivada do segredo da licença).
             SenhaHash = nivel == NivelUsuario.Desenvolvedor ? "(senha derivada do segredo; não fica no banco)" : BCrypt.Net.BCrypt.HashPassword(req.Senha),
             Nivel = nivel,
-            ClienteId = req.ClienteId is not null ? Guid.Parse(req.ClienteId) : null,
+            ClienteId = await ClienteDoUsuarioAsync(nivel, req.ClienteId),
             Email = LimparEmail(req.Email),
             Ativo = true,
         };
@@ -68,11 +90,14 @@ public class ConfiguracaoService : IConfiguracaoService
         // Nem mexer num Desenvolvedor, nem promover alguém (inclusive a si mesmo) a Desenvolvedor.
         if (!chamadorDesenvolvedor && (usuario.Nivel == NivelUsuario.Desenvolvedor || novoNivel == NivelUsuario.Desenvolvedor))
             throw new PerfilReservadoException();
+        // Confere o cliente antes de mexer no usuário: recusa não pode deixar metade alterada.
+        var cliente = await ClienteDoUsuarioAsync(novoNivel, req.ClienteId);
+
         usuario.Nome = req.Nome;
         usuario.Login = req.Login;
         usuario.Nivel = novoNivel;
         usuario.Ativo = req.Ativo;
-        usuario.ClienteId = req.ClienteId is not null ? Guid.Parse(req.ClienteId) : null;
+        usuario.ClienteId = cliente;
         usuario.Email = LimparEmail(req.Email);
         if (!string.IsNullOrWhiteSpace(req.Senha) && novoNivel != NivelUsuario.Desenvolvedor)
             usuario.SenhaHash = BCrypt.Net.BCrypt.HashPassword(req.Senha);

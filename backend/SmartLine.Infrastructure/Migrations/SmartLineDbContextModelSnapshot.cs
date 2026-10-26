@@ -100,6 +100,37 @@ namespace SmartLine.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartLine.Core.Entities.Global.InstalacaoRegistrada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Identificacao")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MacAddress")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Observacoes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MacAddress")
+                        .IsUnique();
+
+                    b.ToTable("InstalacoesRegistradas");
+                });
+
             modelBuilder.Entity("SmartLine.Core.Entities.Global.Licenca", b =>
                 {
                     b.Property<Guid>("Id")

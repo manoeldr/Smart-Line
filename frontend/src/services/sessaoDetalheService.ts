@@ -62,8 +62,10 @@ export interface SessaoDetalheDto {
   status: string
   velocidadeNominal: number
   sobreVelocidade: number
-  oee: number
-  eficiencia: number
+  // Nulos enquanto a sessão não tem a segunda leitura de produção: sem duas leituras não há
+  // produção real para comparar com a esperada, e um OEE 0 % mentiria (ver OeeService).
+  oee: number | null
+  eficiencia: number | null
   disponibilidade: number
   qualidade: number
   tempoRodandoMs: number

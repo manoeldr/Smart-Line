@@ -87,6 +87,25 @@ export interface ChaveGeradaDto {
   senhaDesenvolvedor: string
 }
 
+// Uma instalação no caderninho do suporte (Desenvolvedor → Licença). Só identificação e MAC
+// ficam guardados: chave e senha vêm derivadas do MAC a cada listagem.
+export interface InstalacaoRegistradaDto {
+  id: string
+  identificacao: string
+  macAddress: string
+  observacoes: string | null
+  chave: string
+  senhaDesenvolvedor: string
+  criadoEm: string
+}
+
+export interface SalvarInstalacaoRequest {
+  id?: string
+  identificacao: string
+  macAddress: string
+  observacoes?: string | null
+}
+
 // Um IP que publicou no broker desde que o backend subiu (Desenvolvedor → Coleta)
 export interface WiseVistoDto {
   enderecoIp: string
@@ -117,4 +136,8 @@ export const desenvolvedorService = {
 
   licenca: () => api.get<SituacaoLicencaDevDto>('/dev/licenca'),
   gerarChave: (macAddress: string) => api.post<ChaveGeradaDto>('/dev/licenca/gerar', { macAddress }),
+  instalacoes: () => api.get<InstalacaoRegistradaDto[]>('/dev/licenca/instalacoes'),
+  salvarInstalacao: (req: SalvarInstalacaoRequest) =>
+    api.post<InstalacaoRegistradaDto>('/dev/licenca/instalacoes', req),
+  removerInstalacao: (id: string) => api.delete<void>(`/dev/licenca/instalacoes/${id}`),
 }

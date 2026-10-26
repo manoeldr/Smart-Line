@@ -45,6 +45,17 @@ public class PerfilReservadoException : Exception
     public PerfilReservadoException() : base("O perfil Desenvolvedor só pode ser alterado por um Desenvolvedor.") { }
 }
 
+/// <summary>
+/// Auditor e Cliente existem para trabalhar dentro de um cliente: é o cliente deles que decide
+/// quais linhas eles enxergam. Sem esse vínculo o usuário entraria sem linha nenhuma (ou, pior,
+/// no último cliente que aquele computador usou).
+/// </summary>
+public class ClienteObrigatorioException : Exception
+{
+    public ClienteObrigatorioException(string nivel)
+        : base($"Usuário do tipo {nivel} precisa estar ligado a um cliente.") { }
+}
+
 public record UsuarioConfDto(string Id, string Nome, string Login, string Nivel, bool Ativo, string? ClienteId, string? ClienteNome, string? Email = null);
 public record ClienteConfDto(string Id, string Nome, string? Estado, bool Ativo);
 public record LinhaConfDto(string Id, string Nome, string ClienteId, string ClienteNome, bool Ativo);

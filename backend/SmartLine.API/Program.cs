@@ -43,6 +43,9 @@ builder.Services.AddScoped<IProducaoService, ProducaoService>();
 builder.Services.AddScoped<ILeituraExtraService, LeituraExtraService>();
 builder.Services.AddScoped<ILinhaMaquinaService, LinhaMaquinaService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IPainelService, PainelService>();
+builder.Services.AddScoped<IUsuariosPadraoService, UsuariosPadraoService>();
+builder.Services.AddScoped<IInstalacoesRegistradasService, InstalacoesRegistradasService>();
 builder.Services.AddScoped<ISessaoDetalheService, SessaoDetalheService>();
 builder.Services.AddScoped<IExportImportService, ExportImportService>();
 builder.Services.AddSingleton<IModeloRelatorioService, ModeloRelatorioService>();
@@ -145,25 +148,31 @@ using (var scope = app.Services.CreateScope())
     var regrasPadrao = scope.ServiceProvider.GetRequiredService<IRegrasPadraoService>();
     await regrasPadrao.GarantirParaTodasAsync();
 
-    // WISE simulados (IP 127.0.0.x) só existem enquanto o simulador da Área do Desenvolvedor
-    // está ligado; um que tenha sobrado no cadastro (backend derrubado com ele ligado) sai aqui.
-    // Um WISE real nunca tem endereço de loopback.
-    // Sempre existe um usuário "desenvolvedor". A senha dele não fica no banco: é derivada do
-    // segredo da licença e do MAC deste computador (ILicencaService.GerarSenhaDesenvolvedor), então
-    // nem Administrador nem quem edita o banco consegue trocá-la.
-    if (!await db.Usuarios.AnyAsync(u => u.Nivel == SmartLine.Core.Enums.NivelUsuario.Desenvolvedor))
+    // Os usuários que toda instalação precisa ter: o Administrador do primeiro login e o
+    // Desenvolvedor do suporte. Instalação nova (o banco do pacote nasce vazio) já abre com os
+    // dois; nada é mexido no que já existe.
+    var usuariosPadrao = scope.ServiceProvider.GetRequiredService<IUsuariosPadraoService>();
+    var usuarios = await usuariosPadrao.GarantirAsync();
+
+    if (usuarios.AdministradorCriado)
     {
-        db.Usuarios.Add(new SmartLine.Core.Entities.Tenant.Usuario
-        {
-            Id = Guid.NewGuid(),
-            Nome = "Desenvolvedor",
-            Login = "desenvolvedor",
-            SenhaHash = "(senha derivada do segredo; não fica no banco)",
-            Nivel = SmartLine.Core.Enums.NivelUsuario.Desenvolvedor,
-            Ativo = true,
-        });
-        await db.SaveChangesAsync();
+        app.Logger.LogWarning(
+            "Administrador inicial criado: login {Login}, senha {Senha}. Troque a senha em Configurações → Usuários.",
+            AdministradorInicial.Login, AdministradorInicial.Senha);
     }
+    if (usuarios.AdministradorComSenhaPadrao)
+    {
+        app.Logger.LogWarning(
+            "O Administrador deste computador ainda está com a senha inicial ({Senha}). Troque em Configurações → Usuários.",
+            AdministradorInicial.Senha);
+    }
+    if (usuarios.SemAdministrador)
+    {
+        app.Logger.LogWarning(
+            "Não há nenhum Administrador e o login \"{Login}\" já está em uso por outro usuário: entre como Desenvolvedor e crie um Administrador.",
+            AdministradorInicial.Login);
+    }
+
     if (app.Environment.IsDevelopment())
     {
         // Em desenvolvimento, a senha do Desenvolvedor desta máquina vai para o log (console e aba Logs).
@@ -172,6 +181,9 @@ using (var scope = app.Services.CreateScope())
             licenca.ObterMacAddress(), licenca.GerarSenhaDesenvolvedor(licenca.ObterMacAddress()));
     }
 
+    // WISE simulados (IP 127.0.0.x) só existem enquanto o simulador da Área do Desenvolvedor
+    // está ligado; um que tenha sobrado no cadastro (backend derrubado com ele ligado) sai aqui.
+    // Um WISE real nunca tem endereço de loopback.
     var simuladosSobrando = await db.Wises.Where(w => w.EnderecoIp.StartsWith("127.")).ToListAsync();
     if (simuladosSobrando.Count > 0)
     {

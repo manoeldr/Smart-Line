@@ -28,6 +28,12 @@ interface Props {
   onColetaFinalizada?: () => void
 }
 
+// OEE e Eficiência ficam indisponíveis enquanto a sessão não tem a segunda leitura de produção
+// (ver OeeService): aí vale um traço, não 0 % nem "null%".
+function porcentoOuTraco(valor: number | null) {
+  return valor === null ? '—' : `${valor}%`
+}
+
 function formatarHoras(ms: number) {
   const horas = Math.floor(ms / 3600000)
   const minutos = Math.floor((ms % 3600000) / 60000)
@@ -333,8 +339,8 @@ export default function MaquinaDetalheModal({ open, maquinaLinhaId, sessaoId = n
             <div className="px-5 pt-4 flex-shrink-0">
               {/* Grid de métricas */}
               <div className="grid grid-cols-5 gap-2 mb-6">
-                <MetricaCard label="OEE" valor={`${dados.oee}%`} destaque />
-                <MetricaCard label="Eficiência" valor={`${dados.eficiencia}%`} />
+                <MetricaCard label="OEE" valor={porcentoOuTraco(dados.oee)} destaque={dados.oee !== null} />
+                <MetricaCard label="Eficiência" valor={porcentoOuTraco(dados.eficiencia)} />
                 <MetricaCard label="Disponibilidade" valor={`${dados.disponibilidade}%`} />
                 <MetricaCard label="Qualidade" valor={`${dados.qualidade}%`} />
                 <MetricaCard label="Tempo Rodando" valor={formatarHoras(dados.tempoRodandoMs)} />

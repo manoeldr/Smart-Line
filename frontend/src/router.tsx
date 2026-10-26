@@ -10,7 +10,19 @@ import Dashboard from './pages/dashboard'
 import Ativacao from './pages/ativacao'
 import Desenvolvedor from './pages/desenvolvedor'
 import Relatorios from './pages/relatorios'
+import PainelFabrica from './pages/painel'
 import { licencaService } from './services/licencaService'
+import { noDesktop } from './utils/desktop'
+
+// Quem abriu a tela digitando o endereço do servidor no navegador cai no painel de fábrica,
+// sem login. Dentro do aplicativo (o servidor e as estações) e no localhost (o próprio servidor
+// e o npm run dev) o sistema abre normal, no login — é o que distingue "alguém da rede olhando a
+// produção" de "alguém operando o sistema".
+function deveAbrirNoPainel(): boolean {
+  if (noDesktop()) return false
+  const maquina = window.location.hostname
+  return maquina !== 'localhost' && maquina !== '127.0.0.1' && maquina !== '[::1]' && maquina !== '::1'
+}
 
 // Área da tela, para a cor de destaque (ver index.css): Configurações em cinza, Área do
 // Desenvolvedor em vermelho, o resto (operacional, login, ativação) em preto.
@@ -60,8 +72,15 @@ export default function Router() {
     return <Ativacao macAddress={macAddress} onAtivado={verificarLicenca} />
   }
 
+  // Endereço do servidor digitado no navegador: o painel é a tela inicial. As outras rotas
+  // seguem acessíveis para quem entrar pelo link "Entrar" do painel.
+  if (pathname === '/' && deveAbrirNoPainel()) {
+    return <Navigate to="/painel" replace />
+  }
+
   return (
     <Routes>
+      <Route path="/painel" element={<PainelFabrica />} />
       <Route path="/login" element={<Login />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<Layout />}>

@@ -36,6 +36,7 @@ public class ConfiguracaoController : ControllerBase
     {
         try { return Ok(await _service.CriarUsuarioAsync(req, ChamadorDesenvolvedor)); }
         catch (PerfilReservadoException e) { return Reservado(e); }
+        catch (ClienteObrigatorioException e) { return BadRequest(new { mensagem = e.Message }); }
     }
 
     [HttpPut("usuarios/{id}")]
@@ -44,6 +45,7 @@ public class ConfiguracaoController : ControllerBase
     {
         try { return Ok(await _service.EditarUsuarioAsync(id, req, ChamadorDesenvolvedor)); }
         catch (PerfilReservadoException e) { return Reservado(e); }
+        catch (ClienteObrigatorioException e) { return BadRequest(new { mensagem = e.Message }); }
     }
 
     [HttpDelete("usuarios/{id}")]
