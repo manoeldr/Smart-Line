@@ -384,6 +384,8 @@ Pra distribuir, crie um atalho apontando direto pro `SmartLine.Desktop.exe`.
 
 Quem só quer **olhar** a produção não precisa de estação nem de login: basta abrir o endereço do servidor no navegador, que cai no painel de fábrica (ver Funcionalidades → Painel de fábrica).
 
+De preferência o servidor deve ficar conectado ao roteador **por cabo**, com IP fixo. No primeiro teste em campo (27/10) o que impedia as estações de chegar ao servidor não era o sistema (porta 5278 aberta, `Test-NetConnection` em `True`), e sim a instabilidade dos clientes para se conectar ao Wi‑Fi — vale conferir a rede antes do programa (ver docs/08, 8.3).
+
 A aba grava o `servidor.txt` **do computador onde o programa está aberto**, não do servidor: o pedido vai pela ponte do WebView2 (`utils/desktop.ts` ↔ `Form1.WebView_WebMessageReceived`), nunca pela API — numa estação a tela vem do servidor, e uma chamada de API configuraria o servidor. Por isso a aba só funciona dentro do `.exe`; aberta pelo navegador, ela avisa isso. O servidor mostra nela o próprio endereço na rede, que é o que as estações devem informar.
 
 > **Firewall na mão:** o que o botão faz, em PowerShell como administrador (o PC que recebe os WISE precisa da 1883; o que atende estações, da 5278):

@@ -168,7 +168,7 @@ Uma regra diz: "se este sensor estiver **ativo** (ou **normal**) — e, se quise
 ## 11.13 Quando chamar o suporte
 
 - Tela de ativação pedindo chave.
-- "Servidor não encontrado" ao abrir uma estação, ou aparelho IoT "desconectado" que não volta.
+- "Servidor não encontrado" ao abrir uma estação, ou aparelho IoT "desconectado" que não volta. Antes de chamar, confira a rede: de preferência o servidor deve ficar conectado ao roteador por cabo, e uma estação no Wi‑Fi que oscila perde o servidor mesmo com tudo certo no programa (a medição continua e os dados vão quando a conexão voltar).
 - Produção com número absurdo (multiplicador errado).
 - Mensagens de erro em vermelho que se repetem.
 

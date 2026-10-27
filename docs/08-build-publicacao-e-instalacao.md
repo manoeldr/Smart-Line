@@ -51,7 +51,8 @@ Os passos equivalentes estão no README da raiz ("Build de produção"). Resumo:
 3. Entrar como **`admin` / `admin123`** — o backend cria esse Administrador na primeira subida de qualquer instalação (só quando não existe nenhum) — e **trocar a senha** em Configurações → Usuários, onde também se cadastram os usuários do cliente. Enquanto a senha de fábrica continuar, o log avisa a cada início. O `desenvolvedor` (senha gerada junto com a chave) também já existe, para o suporte.
 4. Configurações → Servidor → "Utilizar esse PC como servidor" e **Liberar agora** (firewall: 5278 API, 1883 MQTT, ping — uma confirmação do Windows). A aba mostra o endereço na rede que as estações vão usar.
 5. Fixar o **IP** do servidor (reserva DHCP no roteador ou IP estático). Faixa usada na Sanmartin: `192.168.10.x` (bancada: PC `192.168.10.171`, WISE `192.168.10.100`).
-6. Cadastrar clientes, linhas, máquinas; em IoT, cadastrar os WISE (Configurações → Dispositivos IoT) e configurar cada aparelho conforme o [manual do WISE](Manual-Configuracao-WISE-4051.docx).
+6. **Rede**: de preferência o servidor deve ficar conectado ao roteador **por cabo**. Em campo (27/10), estações e navegador não alcançavam o servidor mesmo com a porta 5278 aberta (`Test-NetConnection` respondendo `True`) — a causa era a instabilidade dos clientes para se conectar ao Wi‑Fi, não o sistema. Para conferir a rede antes de culpar o programa: no servidor, `http://localhost:5278` abre o painel; noutro PC, `Test-NetConnection <ip-do-servidor> -Port 5278`.
+7. Cadastrar clientes, linhas, máquinas; em IoT, cadastrar os WISE (Configurações → Dispositivos IoT) e configurar cada aparelho conforme o [manual do WISE](Manual-Configuracao-WISE-4051.docx).
 
 ### Estações
 1. Mesma pasta do pacote. Abrir e, em Configurações → Servidor, "Conectar-se a um servidor" com o endereço (ou editar `servidor.txt` com `192.168.10.171` / `192.168.10.171:5278`). Salvar reinicia o programa.
