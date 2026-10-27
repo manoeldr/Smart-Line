@@ -71,6 +71,16 @@ export default function ClienteSelectorModal({ open, onClose, onSelect, clientes
     onSelect(cliente)
   }
 
+  // Escolher pela caixa (nome, ou estado com um cliente só) já seleciona o cliente: não precisa
+  // clicar nele de novo na lista antes de ir para a linha.
+  function escolherPelaCaixa(nomeEscolhido: string, estadoEscolhido: string) {
+    const candidatos = clientes.filter(c =>
+      (nomeEscolhido === '' || c.nome === nomeEscolhido) &&
+      (estadoEscolhido === '' || c.estado === estadoEscolhido)
+    )
+    if (candidatos.length === 1 && candidatos[0].id !== clienteAtualId) onSelect(candidatos[0])
+  }
+
   function handleSelectLinha(id: string) {
     onSelectLinha(id)
     onClose()
@@ -101,7 +111,7 @@ export default function ClienteSelectorModal({ open, onClose, onSelect, clientes
         <div className="flex gap-2 mb-3">
           <select
             value={nome}
-            onChange={e => { setNome(e.target.value); setEstado('') }}
+            onChange={e => { setNome(e.target.value); setEstado(''); escolherPelaCaixa(e.target.value, '') }}
             // min-w-0: um nome de cliente comprido não pode empurrar o Estado para fora do modal
             className="flex-1 min-w-0 h-8 px-2 rounded border border-borda-forte bg-campo text-xs text-texto focus:outline-none focus:ring-2 focus:ring-accent-500"
           >
@@ -113,7 +123,7 @@ export default function ClienteSelectorModal({ open, onClose, onSelect, clientes
 
           <select
             value={estado}
-            onChange={e => { setEstado(e.target.value); setNome('') }}
+            onChange={e => { setEstado(e.target.value); setNome(''); escolherPelaCaixa('', e.target.value) }}
             className="w-24 flex-shrink-0 h-8 px-2 rounded border border-borda-forte bg-campo text-xs text-texto focus:outline-none focus:ring-2 focus:ring-accent-500"
           >
             <option value="">Estado</option>
