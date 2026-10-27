@@ -8,7 +8,7 @@
 // guardam o espaço mesmo quando não aparecem, e a faixa da crítica é desenhada por dentro.
 import type { MaquinaLinha } from '../../types'
 import { badgeCritica, badgeIot, dotColorByStatus } from '../../styles/badges'
-import { cardPaddedSm } from '../../styles/cards'
+import { cardPadded } from '../../styles/cards'
 
 interface Props {
   maquina: MaquinaLinha
@@ -85,23 +85,23 @@ export default function MaquinaCard({ maquina, filtroAtivo, onParadasSemMotivo, 
   return (
     <div
       onClick={onAbrir}
-      className={`h-full flex flex-col ${cardPaddedSm} ${onAbrir ? 'cursor-pointer transition-colors hover:border-accent-400 dark:hover:border-accent-600' : ''} ${maquina.critica ? 'shadow-[inset_0_2px_0_0_var(--color-accent-600)]' : ''} ${semComunicacao ? 'ring-2 ring-inset ring-amber-400 dark:ring-amber-500' : ''}`}
+      className={`h-full flex flex-col ${cardPadded} ${onAbrir ? 'cursor-pointer transition-colors hover:border-accent-400 dark:hover:border-accent-600' : ''} ${maquina.critica ? 'shadow-[inset_0_2px_0_0_var(--color-accent-600)]' : ''} ${semComunicacao ? 'ring-2 ring-inset ring-amber-400 dark:ring-amber-500' : ''}`}
     >
       {/* Topo */}
-      <div className="flex items-center justify-between mb-1.5">
-        <div className={`w-2 h-2 rounded-full flex-shrink-0 ${dotClass}`} />
+      <div className="flex items-center justify-between mb-2">
+        <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${dotClass}`} />
         <div className="flex items-center gap-1">
           {maquina.critica && <span className={badgeCritica}>Crítica</span>}
           {iot && <span className={badgeIot} title="Coleta IoT (WISE)">IoT</span>}
         </div>
       </div>
       {/* Nome */}
-      <p className="text-xs font-medium text-texto truncate mb-0.5">
+      <p className="text-sm font-medium text-texto truncate mb-0.5">
         {maquina.maquinaNome}
       </p>
       {/* Status: última sessão (finalizada) prevalece sobre o status ao vivo */}
       {!filtroAtivo && (
-        <p className={`text-[10px] mb-2 truncate ${semComunicacao ? 'text-amber-600 dark:text-amber-400' : 'text-texto-3'}`}>
+        <p className={`text-xs mb-2.5 truncate ${semComunicacao ? 'text-amber-600 dark:text-amber-400' : 'text-texto-3'}`}>
           {temHistorico
             ? `última sessão: ${formatarUltimaSessao(maquina.ultimaSessaoFim!)}`
             : iot
@@ -111,21 +111,21 @@ export default function MaquinaCard({ maquina, filtroAtivo, onParadasSemMotivo, 
       )}
       {/* Filtro por data: a sessão daquele dia (início e fim) */}
       {filtroAtivo && (
-        <p className="text-[10px] text-texto-3 mb-2 truncate">
+        <p className="text-xs text-texto-3 mb-2.5 truncate">
           {maquina.sessaoDia
             ? `sessão ${hora(maquina.sessaoDia.inicio)} – ${maquina.sessaoDia.fim ? hora(maquina.sessaoDia.fim) : 'em andamento'}`
             : 'sem sessão neste dia'}
         </p>
       )}
       {/* OEE */}
-      <p className={`text-base font-medium ${oeeColor}`}>
+      <p className={`text-2xl font-medium leading-tight ${oeeColor}`}>
         {maquina.oee !== null ? `${maquina.oee}%` : '—'}
       </p>
-      <p className="text-[10px] text-texto-3">OEE</p>
+      <p className="text-xs text-texto-3">OEE</p>
 
       {/* Filtro por data: os números da sessão daquele dia */}
       {filtroAtivo && maquina.sessaoDia && (
-        <div className="grid grid-cols-2 gap-x-2 gap-y-1 mt-2 pt-2 border-t border-borda-suave text-[10px]">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 pt-3 border-t border-borda-suave text-xs">
           <Numero rotulo="Produção" valor={maquina.sessaoDia.producao.toLocaleString('pt-BR')} />
           <Numero rotulo="Refugo" valor={maquina.sessaoDia.refugo.toLocaleString('pt-BR')} />
           <Numero rotulo="Rodando" valor={formatarHoras(maquina.sessaoDia.tempoRodandoMs)} />
@@ -136,12 +136,12 @@ export default function MaquinaCard({ maquina, filtroAtivo, onParadasSemMotivo, 
       {/* Paradas da coleta IoT ainda sem motivo: botão que abre a classificação já nesta máquina
           (o espaço fica reservado para os cards terem o mesmo tamanho) */}
       {!filtroAtivo && (
-        <div className="mt-auto pt-2">
+        <div className="mt-auto pt-3">
           <button
             onClick={(e) => { e.stopPropagation(); onParadasSemMotivo?.() }}
             disabled={semMotivo === 0 || !onParadasSemMotivo}
             tabIndex={semMotivo > 0 ? undefined : -1}
-            className={`w-full text-[10px] text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 py-1 hover:bg-amber-100 dark:hover:bg-amber-900 transition-colors ${semMotivo > 0 ? '' : 'invisible'}`}
+            className={`w-full text-xs text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 py-1.5 hover:bg-amber-100 dark:hover:bg-amber-900 transition-colors ${semMotivo > 0 ? '' : 'invisible'}`}
           >
             {semMotivo > 1 ? `${semMotivo} paradas sem classificação` : '1 parada sem classificação'}
           </button>

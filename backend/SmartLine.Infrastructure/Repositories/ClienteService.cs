@@ -118,7 +118,9 @@ public class ClienteService : IClienteService
 
                 if (sessaoParaOee is not null)
                 {
-                    var resultadoOee = _oeeService.Calcular(sessaoParaOee, ml.VelocidadeNominal, ml.MedeProducao,
+                    // A velocidade é a da sessão (a escolhida ao iniciar), como no Dashboard e no
+                    // detalhe: a do cadastro pode ter mudado depois e o card discordaria das outras telas.
+                    var resultadoOee = _oeeService.Calcular(sessaoParaOee, sessaoParaOee.VelocidadeNominal, ml.MedeProducao,
                         await _context.PeriodosSemComunicacaoAsync(sessaoParaOee));
                     oee = resultadoOee.Oee;
                 }
@@ -195,7 +197,7 @@ public class ClienteService : IClienteService
                 SessaoDoDiaDto? sessaoDia = null;
                 if (sessao is not null)
                 {
-                    var r = _oeeService.Calcular(sessao, ml.VelocidadeNominal, ml.MedeProducao,
+                    var r = _oeeService.Calcular(sessao, sessao.VelocidadeNominal, ml.MedeProducao,
                         await _context.PeriodosSemComunicacaoAsync(sessao));
                     oee = r.Oee;
                     sessaoDia = new SessaoDoDiaDto(

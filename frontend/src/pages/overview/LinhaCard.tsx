@@ -37,16 +37,16 @@ export default function LinhaCard({ linha, filtroAtivo, dataFiltro, onParadasSem
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--color-accent-600)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
           </svg>
-          <span className="text-xs font-medium text-texto">{linha.nome}</span>
+          <span className="text-sm font-medium text-texto">{linha.nome}</span>
         </div>
-        <span className="text-[10px] text-texto-3">{badgeText}</span>
+        <span className="text-xs text-texto-3">{badgeText}</span>
       </div>
 
       {/* Fluxo de máquinas — sempre, mesmo sem sessão (cada card mostra sua situação) */}
       {linha.maquinas.length === 0 ? (
         <div className="px-4 py-5 text-xs text-texto-3">Nenhuma máquina nesta linha</div>
       ) : (
-        <div className="p-3 flex items-stretch w-full gap-2">
+        <div className="p-4 flex items-stretch w-full gap-2">
           {[...linha.maquinas]
             .sort((a, b) => a.ordem - b.ordem)
             .map((maquina, index) => (
