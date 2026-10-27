@@ -1,4 +1,5 @@
 import { api } from './api'
+import { gravarOuGuardar } from './fila'
 
 export interface SessaoDto {
   id: string
@@ -67,20 +68,21 @@ export const sessaoService = {
     api.post<SessaoDto>('/sessoes', params),
 
   fechar: (sessaoId: string) =>
-    api.patch<void>(`/sessoes/${sessaoId}/fechar`),
+    gravarOuGuardar<void>({ descricao: 'medição encerrada', metodo: 'patch', caminho: `/sessoes/${sessaoId}/fechar` }, () => undefined),
 
   getById: (sessaoId: string) =>
     api.get<SessaoDto>(`/sessoes/${sessaoId}`),
 
+  // Sem servidor, entram na fila (ver fila.ts): o estender devolve a sessão "como se" estendida.
   estender: (sessaoId: string, previsaoTermino: string) =>
-    api.patch<SessaoDto>(`/sessoes/${sessaoId}/estender`, { previsaoTermino }),
+    gravarOuGuardar<SessaoDto>(
+      { descricao: 'previsão de término estendida', metodo: 'patch', caminho: `/sessoes/${sessaoId}/estender`, corpo: { previsaoTermino } },
+      () => ({ id: sessaoId, previsaoTermino } as SessaoDto)),
 
   finalizar: (sessaoId: string, producaoFinal: number, refugoFinal: number, extras: FinalizarExtra[]) =>
-    api.patch<void>(`/sessoes/${sessaoId}/finalizar`, {
-      producaoFinal,
-      refugoFinal,
-      extras,
-    }),
+    gravarOuGuardar<void>(
+      { descricao: 'medição finalizada', metodo: 'patch', caminho: `/sessoes/${sessaoId}/finalizar`, corpo: { producaoFinal, refugoFinal, extras } },
+      () => undefined),
 
   // Retorna null (não erro) se o usuário não tiver sessão ativa — trata o 404 como resultado normal
   getSessaoAtivaDoUsuario: async (): Promise<SessaoAtivaDto | null> => {

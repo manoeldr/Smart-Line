@@ -178,6 +178,13 @@ Só o nível Desenvolvedor vê o item "Desenvolvedor" no menu, em qualquer insta
 - Quem identifica a estação é o aplicativo instalado, pelo nome do computador no Windows, mandado em toda chamada (`X-SmartLine-Computador`). A lista de medições em andamento mostra a coluna **Computador**
 - Sessão iniciada antes desta regra (sem computador gravado) segue operável de qualquer lugar; na virada da meia-noite o dia novo herda o computador do anterior
 
+### Estação sem servidor (gravações guardadas)
+- Toda gravação da medição Manual — leitura, campo extra, abrir/fechar parada, pausa, estender, finalizar — tenta ir ao servidor; se falhar **por rede** (servidor fora, cabo solto), entra numa **fila no próprio computador** (`localStorage` do aplicativo) e a tela segue como se tivesse gravado. Recusa de verdade do servidor (400, 403 de outro computador…) não entra na fila: aparece como erro, como sempre
+- Toda gravação já leva o próprio horário, então chegar mais tarde não muda a medição. A fila é enviada **na ordem** e para na primeira falha; parada aberta sem servidor nasce com id local e o fechamento é reescrito com o id de verdade no reenvio
+- Um **pulso a cada 10 s** (`GET /api/licenca/status`) alimenta o status na barra do topo e, quando o servidor volta, dispara o reenvio — inclusive de uma fila que sobrou de uma sessão anterior
+- Na **barra do topo**: estação mostra o tempo inteiro "Servidor conectado" / "Sem conexão com o servidor há X"; em qualquer modo, "N registros aguardando" quando há fila. Clicar abre a lista; um item que o servidor recusou fica marcado ali, com **Tentar de novo** e **Descartar** (a fila não envia nada fora de ordem)
+- Fora da fila: a **foto da parada** (arquivo grande para o `localStorage`; sem servidor, a tela pede para tirar de novo quando voltar) e **iniciar uma medição** (a sessão nasce no servidor). A tela da estação vem do servidor: sem ele, a tela já aberta continua, mas não dá para recarregar
+
 ### Usabilidade
 - O F5 mantém o que estava aberto: modais, abas, item em edição (pela URL), tema escuro e posição da rolagem
 - Gráficos sem área de seleção nem moldura de foco ao clicar

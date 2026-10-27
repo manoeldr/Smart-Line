@@ -15,6 +15,8 @@ import PausarMedicaoModal from '../../modals/PausarMedicaoModal'
 import LeituraFinalModal from '../../modals/LeituraFinalModal'
 import { metricaBox, metricaValor, metricaLabel } from '../../styles/cards'
 import { inputDisabled } from '../../styles/inputs'
+import { useConexaoServidor } from '../../services/conexaoServidor'
+import { useFila } from '../../services/fila'
 
 interface Props {
   maquina: MaquinaLinha
@@ -45,6 +47,8 @@ interface EstadoSalvo {
 }
 
 export default function TelaMedicao({ maquina, linha, sessao, leiturasIniciais, onFinalizar }: Props) {
+  const conexao = useConexaoServidor()
+  const fila = useFila()
   const horaInicio = useMemo(() => new Date(sessao.inicio), [sessao.inicio])
   const horaInicioStr = useMemo(() =>
     horaInicio.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
@@ -252,9 +256,9 @@ export default function TelaMedicao({ maquina, linha, sessao, leiturasIniciais, 
     try {
       await paradaService.uploadFoto(paradaAtiva.id, arquivo)
       setFotoEnviada(true)
-    } catch {
+    } catch (e) {
       console.error('Erro ao enviar foto')
-      alert('Erro ao enviar a foto. Tente novamente.')
+      alert(e instanceof Error && e.message ? e.message : 'Erro ao enviar a foto. Tente novamente.')
     } finally {
       setEnviandoFoto(false)
     }
@@ -330,6 +334,17 @@ export default function TelaMedicao({ maquina, linha, sessao, leiturasIniciais, 
 
   return (
     <div className="flex flex-col h-full">
+
+      {/* Sem servidor: as gravações ficam guardadas aqui e vão quando ele voltar (ver fila.ts) */}
+      {(conexao.conectado === false || fila.length > 0) && (
+        <div className={`px-6 py-2 text-xs border-b ${conexao.conectado === false
+          ? 'bg-red-50 dark:bg-red-950 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400'
+          : 'bg-amber-50 dark:bg-amber-950 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400'}`}>
+          {conexao.conectado === false
+            ? 'Sem conexão com o servidor. Pode continuar: leituras e paradas ficam guardadas neste computador e são enviadas quando ele voltar.'
+            : `${fila.length === 1 ? '1 registro aguardando' : `${fila.length} registros aguardando`} envio ao servidor.`}
+        </div>
+      )}
 
       {/* Cabeçalho */}
       <div className="bg-superficie border-b border-borda px-6 py-3 flex items-center justify-between">

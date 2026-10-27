@@ -87,6 +87,16 @@ export const api = {
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body: body ? JSON.stringify(body) : undefined }),
 }
 
+// A chamada falhou por REDE (servidor fora, cabo solto, proxy caído), e não por recusa do
+// servidor? O fetch rejeita com TypeError quando nem chega lá; 502/503/504 são o caminho fora
+// do ar; AbortError é o tempo limite. É isso que a fila de gravações guarda para depois.
+export function ehFalhaDeRede(e: unknown): boolean {
+  if (e instanceof TypeError) return true
+  if (e instanceof DOMException && e.name === 'AbortError') return true
+  if (e instanceof Error && /^Erro 50[234]$/.test(e.message)) return true
+  return false
+}
+
 // Texto para mostrar ao usuário a partir de um erro da API. O backend devolve
 // recusas como { "mensagem": "..." }; o request acima joga esse corpo cru no Error.
 export function mensagemErro(e: unknown, padrao: string): string {

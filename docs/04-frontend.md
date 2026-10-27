@@ -77,9 +77,17 @@ Produção por hora: barra no **início** da hora (14:00 = 14:00–14:59), hora 
 
 Dentro do `.exe`, o `Form1` injeta `window.smartlineDesktop` (modo cliente, endereço, porta, IPs locais) antes da página carregar e escuta `window.chrome.webview.postMessage`. O helper expõe `noDesktop()`, `situacaoDesktop()`, `pedirAoDesktop(msg)` e `ouvirDesktop(cb)`. Mensagens: `exportarPdf` → `pdfExportado`; `enviarEmail` → `emailAberto`/`emailErro`; `testarServidor` → `servidorTestado`; `salvarServidor` → `servidorSalvo` (reinicia o app); `liberarFirewall` → `firewallResultado`; `atualizar` → `atualizacaoAndamento`/`atualizacaoErro` (baixa a release e reinicia). `window.smartlineDesktop` traz também `computador` e `versao`; `AvisoAtualizacao` (barra do topo, Administrador/Desenvolvedor) compara a `versao` local com a release e abre `AtualizacaoModal`. Fora do `.exe` as telas que dependem disso avisam (Servidor) ou caem no caminho do navegador (PDF pelo servidor).
 
+## 4.6-A Fila de gravações e pulso com o servidor
+
+`services/conexaoServidor.ts`: pulso de 10 s em `GET /api/licenca/status` (tempo limite 5 s), `useConexaoServidor()`, `marcarSemConexao()` (uma chamada que falhou por rede derruba o status na hora) e `quandoReconectar(f)`. Ligado em `Layout` por `iniciarPulso()`.
+
+`services/fila.ts`: `gravarOuGuardar(item, otimista)` tenta a chamada; se `ehFalhaDeRede(e)` (`TypeError` do fetch, `AbortError`, 502/503/504 — `api.ts`), guarda em `smartline.fila` e devolve `otimista()`. Com algo já na fila, toda gravação nova entra atrás (ordem). `reenviarFila()` (no reconectar) envia um a um; `criaIdLocal` + `smartline.fila.ids` traduzem ids `local-…` de paradas; recusa do servidor marca `erro` no item e para (resolve-se no `StatusServidor`: `tentarDeNovo`, `descartarDaFila`). Serviços que passam por ela: `paradaService.abrir/fechar`, `producaoService.registrar`, `leituraExtraService.registrar`, `sessaoService.estender/fechar/finalizar`. Fora: `uploadFoto` (traduz o id; com id ainda local, erro explicando) e `sessaoService.abrir`.
+
+`components/layout/StatusServidor.tsx`: indicador na barra do topo (sempre na estação; no servidor só com fila) e a lista da fila. `TelaMedicao` mostra uma faixa quando está sem conexão ou com fila.
+
 ## 4.7 Chaves de armazenamento do navegador
 
-`token`, `clienteId` (localStorage); `smartline.tema`, `smartline.menu.recolhido`, `smartline.ultimoCliente`, `smartline.ultimaLinha.<id>`, `smartline.dashboard.{visao,graficoProducao,graficoParadas,maquinasOcultas,soEmMedicao}`, `smartline.painelColetaIot.aberto`, `smartline.relatorio.blocos`, `smartline.relatorio.<listas>`, `smartline.dev.simulador`, `smartline.rolagem` (sessionStorage), `smartline.voltarAposLogin` (sessionStorage).
+`token`, `clienteId` (localStorage); `smartline.fila` e `smartline.fila.ids` (gravações aguardando o servidor e a tradução dos ids locais); `smartline.tema`, `smartline.menu.recolhido`, `smartline.ultimoCliente`, `smartline.ultimaLinha.<id>`, `smartline.dashboard.{visao,graficoProducao,graficoParadas,maquinasOcultas,soEmMedicao}`, `smartline.painelColetaIot.aberto`, `smartline.relatorio.blocos`, `smartline.relatorio.<listas>`, `smartline.dev.simulador`, `smartline.rolagem` (sessionStorage), `smartline.voltarAposLogin` (sessionStorage).
 
 ## 4.8 Checagens
 

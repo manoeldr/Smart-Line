@@ -10,9 +10,12 @@ import { linhaService } from '../../services/linhaService'
 import { useAuth } from '../../contexts/AuthContext'
 import type { Cliente, Linha } from '../../types'
 import { useManterRolagem } from '../../hooks/useManterRolagem'
+import { iniciarPulso } from '../../services/conexaoServidor'
 
 export default function Layout() {
   const { usuario, clienteId, setClienteId, linhaId, setLinhaId } = useAuth()
+  // Pulso com o servidor: status na barra do topo e reenvio da fila quando ele voltar
+  useEffect(() => iniciarPulso(), [])
   const superAdmin = usuario?.nivel === 'Administrador' || usuario?.nivel === 'Desenvolvedor'
   // Linhas do cliente atual, para o seletor do topo
   const [linhas, setLinhas] = useState<Linha[]>([])

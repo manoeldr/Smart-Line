@@ -1,4 +1,4 @@
-import { api } from './api'
+import { gravarOuGuardar } from './fila'
 
 export interface ProducaoDto {
   id: string
@@ -9,11 +9,14 @@ export interface ProducaoDto {
 }
 
 export const producaoService = {
-  registrar: (sessaoId: string, quantidade: number, refugo: number, hora: Date) =>
-    api.post<ProducaoDto>('/producoes', {
-      sessaoId,
-      quantidade,
-      refugo,
-      hora: hora.toISOString(),
-    }),
+  // Sem servidor, entra na fila e volta uma leitura "como se" gravada (ver fila.ts).
+  registrar: (sessaoId: string, quantidade: number, refugo: number, hora: Date) => {
+    const horaIso = hora.toISOString()
+    return gravarOuGuardar<ProducaoDto>(
+      {
+        descricao: `leitura ${hora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
+        metodo: 'post', caminho: '/producoes', corpo: { sessaoId, quantidade, refugo, hora: horaIso },
+      },
+      () => ({ id: `local-${horaIso}`, sessaoId, quantidade, refugo, hora: horaIso }))
+  },
 }

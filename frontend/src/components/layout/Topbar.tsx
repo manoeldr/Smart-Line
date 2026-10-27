@@ -3,6 +3,7 @@ import { useTheme } from '../../contexts/ThemeContext'
 import { useAuth } from '../../contexts/AuthContext'
 import type { RefObject } from 'react'
 import AvisoAtualizacao from './AvisoAtualizacao'
+import StatusServidor from './StatusServidor'
 
 interface TopbarProps {
   titulo: string
@@ -87,6 +88,7 @@ export default function Topbar({
             : new Date().toLocaleDateString('pt-BR') + ' · ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
         </span>
 
+        <StatusServidor />
         <AvisoAtualizacao />
 
         <button
