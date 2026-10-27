@@ -183,6 +183,12 @@ Só o nível Desenvolvedor vê o item "Desenvolvedor" no menu, em qualquer insta
 - Gráficos sem área de seleção nem moldura de foco ao clicar
 - Textos das telas sem termos técnicos para o usuário administrador
 
+### Atualização automática (GitHub Releases)
+- O backend consulta a **última release** de um repositório público só de pacotes (`ATUALIZACAO_REPOSITORIO`, padrão `manoeldr/smartline-atualizacoes`) — sem código-fonte, então o download não precisa de senha. Cache de 3 h; sem internet, simplesmente não avisa
+- **Administrador e Desenvolvedor** veem um botão **Atualizar** na barra do topo quando há versão mais nova que a **deste computador**; o modal mostra as notas da release e, no servidor, **quantas máquinas estão medindo** (a coleta para por alguns segundos durante o reinício e esse tempo entra como sem comunicação)
+- Quem baixa e troca os arquivos é o **aplicativo do computador em que a pessoa está** (ponte do WebView2) — numa estação, pela API atualizaríamos o servidor em vez dela. O script espera o programa fechar, guarda a versão anterior em `versao-anterior\`, copia a nova e reabre; **não toca** em `.env`, `servidor.txt`, banco nem fotos. Se falhar, volta a anterior e avisa na próxima abertura (`atualizacao.log`)
+- A versão vive num lugar só, `backend/Directory.Build.props`: carimba os `.exe`, nomeia o zip (`SmartLine-vX.Y.Z.zip`) e é o que se compara com a tag da release (`vX.Y.Z`)
+
 ### Licenciamento
 - Cada instalação é ativada por uma chave amarrada ao MAC address da máquina
 - Detecção de MAC estável — prioriza Ethernet físico, ignora adaptadores virtuais (VMware, Hyper-V, VirtualBox, VPN) por prefixo de fabricante (OUI)
@@ -261,6 +267,10 @@ WISE_HTTP_SENHA=00000000
 RELATORIO_URL_BASE=http://localhost:5173  # de onde o servidor abre a tela para gerar o PDF; em
                                           # produção é o próprio backend (deixe em branco)
 NAVEGADOR_PDF=                            # caminho do Edge/Chrome, se a busca automática falhar
+
+# Atualização automática (opcionais)
+ATUALIZACAO_REPOSITORIO=manoeldr/smartline-atualizacoes  # repositório PÚBLICO só com os pacotes (releases)
+ATUALIZACAO_HABILITADA=true                               # false desliga a verificação
 ```
 
 ### 3. Inicie o backend

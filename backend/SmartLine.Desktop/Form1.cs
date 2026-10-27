@@ -1,4 +1,6 @@
 ﻿using System.Diagnostics;
+using System.IO.Compression;
+using System.Text;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -41,6 +43,7 @@ public partial class Form1 : Form
     {
         try
         {
+            AvisarSeAtualizacaoFalhou();
             LerConfiguracaoServidor();
 
             if (!_modoCliente)
@@ -156,7 +159,9 @@ public partial class Form1 : Form
     //     que consulta, não a página);
     //   { "tipo": "salvarServidor", "modo": "servidor"|"cliente", "endereco" } — grava o
     //     servidor.txt DESTE computador e reinicia o aplicativo;
-    //   { "tipo": "liberarFirewall" } — cria as regras de entrada do Windows (pede elevação).
+    //   { "tipo": "liberarFirewall" } — cria as regras de entrada do Windows (pede elevação);
+    //   { "tipo": "atualizar", "url", "versao" } — baixa o pacote da release, troca os arquivos
+    //     deste computador e reabre o programa (ver AtualizarAsync).
     private async void WebView_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         try
@@ -177,6 +182,9 @@ public partial class Form1 : Form
                     return;
                 case "liberarFirewall":
                     await LiberarFirewallAsync();
+                    return;
+                case "atualizar":
+                    await AtualizarAsync(Campo("url"), Campo("versao"));
                     return;
             }
 
@@ -302,6 +310,9 @@ public partial class Form1 : Form
         // Nome do computador: vai em toda chamada à API (cabeçalho X-SmartLine-Computador) e é
         // o que prende a medição ao PC em que ela foi iniciada.
         computador = Environment.MachineName,
+        // Versão DESTE computador: numa estação ela pode ser diferente da do servidor, e é a
+        // dela que a tela compara com a última publicada.
+        versao = VersaoDoAplicativo(),
     });
 
     // Placas que não são rede de verdade: máquinas virtuais, WSL/Hyper-V, VPNs e afins. Mostrar
@@ -486,6 +497,170 @@ public partial class Form1 : Form
     private static string Regra(string nome, string filtro) =>
         $"netsh advfirewall firewall delete rule name=\"{nome}\" >nul 2>&1" + Environment.NewLine +
         $"netsh advfirewall firewall add rule name=\"{nome}\" dir=in action=allow {filtro} >nul || exit /b 1";
+
+    // ── Atualização pela release do GitHub ─────────────────────────────────────────────
+    // Quem baixa e troca os arquivos é este programa, no computador em que a pessoa está: a
+    // tela só avisa e pergunta (numa estação, a tela vem do servidor — pela API atualizaríamos
+    // o servidor em vez da estação).
+
+    /// <summary>
+    /// A troca de arquivos da última atualização falhou? O script não tem tela: ele deixa o
+    /// motivo num arquivo, e quem avisa é o programa quando abre (uma vez só).
+    /// </summary>
+    private static void AvisarSeAtualizacaoFalhou()
+    {
+        var aviso = Path.Combine(AppContext.BaseDirectory, "atualizacao-falhou.txt");
+        if (!File.Exists(aviso)) return;
+
+        var motivo = "";
+        try { motivo = File.ReadAllText(aviso).Trim(); } catch { /* o aviso é o que importa */ }
+
+        MessageBox.Show(
+            $"A última atualização não foi concluída e o sistema voltou para a versão anterior.\n\n{motivo}\n\n" +
+            "Veja o arquivo atualizacao.log na pasta do programa.",
+            "Atualização", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+        try { File.Delete(aviso); } catch { /* na próxima abertura avisa de novo */ }
+    }
+
+    /// <summary>Versão deste executável ("1.1.0"), a mesma que o pacote publica.</summary>
+    private static string VersaoDoAplicativo()
+    {
+        var v = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
+        return v is null ? "1.0.0" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+    }
+
+    /// <summary>Só baixamos de onde as releases ficam: HTTPS e domínio do GitHub.</summary>
+    private static bool EnderecoConfiavel(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var endereco)
+        && endereco.Scheme == Uri.UriSchemeHttps
+        && (endereco.Host.EndsWith(".github.com", StringComparison.OrdinalIgnoreCase)
+            || endereco.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+            || endereco.Host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase));
+
+    private async Task AtualizarAsync(string url, string versao)
+    {
+        if (!EnderecoConfiavel(url))
+        {
+            Responder(new { tipo = "atualizacaoErro", mensagem = "O endereço da atualização não é do GitHub. Nada foi baixado." });
+            return;
+        }
+
+        var pastaTemporaria = Path.Combine(Path.GetTempPath(), "SmartLineScan", "atualizacao");
+        var arquivoZip = Path.Combine(pastaTemporaria, "pacote.zip");
+        var pastaNova = Path.Combine(pastaTemporaria, "novo");
+
+        try
+        {
+            Responder(new { tipo = "atualizacaoAndamento", mensagem = "Baixando a atualização..." });
+
+            Directory.CreateDirectory(pastaTemporaria);
+            if (Directory.Exists(pastaNova)) Directory.Delete(pastaNova, true);
+
+            using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
+            await using (var origem = await http.GetStreamAsync(url))
+            await using (var destino = File.Create(arquivoZip))
+            {
+                await origem.CopyToAsync(destino);
+            }
+
+            Responder(new { tipo = "atualizacaoAndamento", mensagem = "Preparando os arquivos..." });
+            ZipFile.ExtractToDirectory(arquivoZip, pastaNova);
+
+            // Confere que é mesmo o pacote do Smart Line Scan antes de trocar qualquer coisa.
+            if (!File.Exists(Path.Combine(pastaNova, "SmartLine.Desktop.exe"))
+                || !File.Exists(Path.Combine(pastaNova, "SmartLine.API.exe")))
+            {
+                Responder(new { tipo = "atualizacaoErro", mensagem = "O pacote baixado não parece ser o do Smart Line Scan. Nada foi alterado." });
+                return;
+            }
+
+            var script = Path.Combine(pastaTemporaria, "atualizar.ps1");
+            File.WriteAllText(script, ScriptDeAtualizacao(pastaNova, AppContext.BaseDirectory, versao), new UTF8Encoding(true));
+
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{script}\" -ProcessoId {Environment.ProcessId}",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+
+            Responder(new { tipo = "atualizacaoAndamento", mensagem = "Atualizando. O Smart Line Scan vai fechar e abrir de novo." });
+            // Dá tempo de a tela mostrar o aviso antes de fechar; o script espera este processo sair.
+            var saida = new System.Windows.Forms.Timer { Interval = 2000 };
+            saida.Tick += (_, _) => { saida.Stop(); Application.Exit(); };
+            saida.Start();
+        }
+        catch (Exception ex)
+        {
+            Responder(new { tipo = "atualizacaoErro", mensagem = $"Não foi possível atualizar: {ex.Message}" });
+        }
+    }
+
+    /// <summary>
+    /// O script que troca os arquivos. Precisa rodar fora do programa, porque ele substitui o
+    /// próprio .exe: espera este processo fechar, guarda a versão anterior, copia a nova por
+    /// cima e reabre. O que é desta instalação (.env, servidor.txt, banco e fotos) não é tocado;
+    /// se algo falhar no meio, devolve a versão anterior.
+    /// </summary>
+    private static string ScriptDeAtualizacao(string pastaNova, string destino, string versao) => $$"""
+        param([int]$ProcessoId)
+        $ErrorActionPreference = 'Stop'
+        $novo = '{{pastaNova.Replace("'", "''")}}'
+        $destino = '{{destino.TrimEnd('\\').Replace("'", "''")}}'
+        $registro = Join-Path $destino 'atualizacao.log'
+        # O que é desta instalação e não vem no pacote
+        $manter = @('.env', 'servidor.txt', 'smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'atualizacao.log')
+
+        function Anotar($texto) {
+            Add-Content $registro "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $texto"
+        }
+
+        Anotar 'Atualizando para a versao {{versao}}'
+
+        # 1. Espera o programa fechar (ate 60 s) e garante que nada ficou rodando
+        for ($i = 0; $i -lt 120; $i++) {
+            if (-not (Get-Process -Id $ProcessoId -ErrorAction SilentlyContinue)) { break }
+            Start-Sleep -Milliseconds 500
+        }
+        Get-Process -Name 'SmartLine.API', 'SmartLine.Desktop' -ErrorAction SilentlyContinue | Stop-Process -Force
+        Start-Sleep -Seconds 2
+
+        # 2. Troca os arquivos, guardando a versao anterior
+        $anterior = Join-Path $destino 'versao-anterior'
+        Remove-Item $anterior -Recurse -Force -ErrorAction SilentlyContinue
+        New-Item $anterior -ItemType Directory | Out-Null
+        $trocados = @()
+        try {
+            # foreach (e nao ForEach-Object): dentro do pipeline a lista do que ja foi trocado
+            # ficaria num escopo proprio e a restauracao nao teria o que devolver.
+            foreach ($item in Get-ChildItem $novo -Force) {
+                if ($manter -contains $item.Name) { continue }
+                $alvo = Join-Path $destino $item.Name
+                if (Test-Path $alvo) {
+                    Move-Item $alvo (Join-Path $anterior $item.Name) -Force
+                    $trocados += $item.Name
+                }
+                Copy-Item $item.FullName $alvo -Recurse -Force
+            }
+            Anotar 'Arquivos trocados com sucesso'
+        }
+        catch {
+            Anotar "FALHOU: $($_.Exception.Message) - voltando a versao anterior"
+            foreach ($nome in $trocados) {
+                $alvo = Join-Path $destino $nome
+                Remove-Item $alvo -Recurse -Force -ErrorAction SilentlyContinue
+                Move-Item (Join-Path $anterior $nome) $alvo -Force -ErrorAction SilentlyContinue
+            }
+            Set-Content (Join-Path $destino 'atualizacao-falhou.txt') $_.Exception.Message
+        }
+
+        # 3. Abre de novo e limpa o que baixou (sem apagar a pasta deste script, que esta rodando)
+        Start-Process (Join-Path $destino 'SmartLine.Desktop.exe') -WorkingDirectory $destino
+        Remove-Item $novo -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item (Join-Path (Split-Path $novo -Parent) 'pacote.zip') -Force -ErrorAction SilentlyContinue
+        """;
 
     // Encerra o backend junto quando a janela fecha — evita processo fantasma rodando.
     // Não faz nada em modo cliente, já que não há backend local pra encerrar.

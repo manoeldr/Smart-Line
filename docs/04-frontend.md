@@ -75,7 +75,7 @@ Produção por hora: barra no **início** da hora (14:00 = 14:00–14:59), hora 
 
 ## 4.6 Ponte com o desktop (`utils/desktop.ts`)
 
-Dentro do `.exe`, o `Form1` injeta `window.smartlineDesktop` (modo cliente, endereço, porta, IPs locais) antes da página carregar e escuta `window.chrome.webview.postMessage`. O helper expõe `noDesktop()`, `situacaoDesktop()`, `pedirAoDesktop(msg)` e `ouvirDesktop(cb)`. Mensagens: `exportarPdf` → `pdfExportado`; `enviarEmail` → `emailAberto`/`emailErro`; `testarServidor` → `servidorTestado`; `salvarServidor` → `servidorSalvo` (reinicia o app); `liberarFirewall` → `firewallResultado`. Fora do `.exe` as telas que dependem disso avisam (Servidor) ou caem no caminho do navegador (PDF pelo servidor).
+Dentro do `.exe`, o `Form1` injeta `window.smartlineDesktop` (modo cliente, endereço, porta, IPs locais) antes da página carregar e escuta `window.chrome.webview.postMessage`. O helper expõe `noDesktop()`, `situacaoDesktop()`, `pedirAoDesktop(msg)` e `ouvirDesktop(cb)`. Mensagens: `exportarPdf` → `pdfExportado`; `enviarEmail` → `emailAberto`/`emailErro`; `testarServidor` → `servidorTestado`; `salvarServidor` → `servidorSalvo` (reinicia o app); `liberarFirewall` → `firewallResultado`; `atualizar` → `atualizacaoAndamento`/`atualizacaoErro` (baixa a release e reinicia). `window.smartlineDesktop` traz também `computador` e `versao`; `AvisoAtualizacao` (barra do topo, Administrador/Desenvolvedor) compara a `versao` local com a release e abre `AtualizacaoModal`. Fora do `.exe` as telas que dependem disso avisam (Servidor) ou caem no caminho do navegador (PDF pelo servidor).
 
 ## 4.7 Chaves de armazenamento do navegador
 

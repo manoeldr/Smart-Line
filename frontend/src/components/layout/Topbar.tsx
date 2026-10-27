@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useTheme } from '../../contexts/ThemeContext'
 import { useAuth } from '../../contexts/AuthContext'
 import type { RefObject } from 'react'
+import AvisoAtualizacao from './AvisoAtualizacao'
 
 interface TopbarProps {
   titulo: string
@@ -85,6 +86,8 @@ export default function Topbar({
             ? `${dataFiltro.split('-').reverse().join('/')} · histórico`
             : new Date().toLocaleDateString('pt-BR') + ' · ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
         </span>
+
+        <AvisoAtualizacao />
 
         <button
           ref={filtroRef}

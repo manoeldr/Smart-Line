@@ -136,6 +136,12 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 | `POST /api/export-import/previa` (multipart) | AD | Contagem por categoria antes de importar. |
 | `POST /api/export-import/importar` (multipart) | AD | Upsert por Id. |
 
+### Atualização
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `GET /api/atualizacao?forcar=` | AD | Última release do repositório de atualizações (`AtualizacaoService`, cache de 3 h, singleton) + `maquinasMedindo`. Só consulta: a troca de arquivos é do aplicativo local (ponte `atualizar` → `atualizacaoAndamento`/`atualizacaoErro`), que só aceita URL HTTPS do GitHub e confere que o zip tem os dois `.exe` antes de trocar qualquer coisa. |
+
 ### Área do Desenvolvedor
 
 | Método e rota | Quem | O que faz |

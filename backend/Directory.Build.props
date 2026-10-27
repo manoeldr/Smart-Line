@@ -1,0 +1,15 @@
+<Project>
+
+  <!--
+    Versão do pacote inteiro (API, Desktop e o resto): é esta que vai carimbada nos
+    executáveis, que nomeia o .zip da publicação e que o sistema compara com a última release
+    do GitHub para avisar que há atualização. Subir de versão = mexer só aqui.
+
+    Começa em 1.1.0 porque as instalações que já estão em campo foram publicadas sem versão
+    nenhuma, e o .NET carimba 1.0.0 nesse caso: 1.0.0 não seria "mais novo" que elas.
+  -->
+  <PropertyGroup>
+    <Version>1.1.0</Version>
+  </PropertyGroup>
+
+</Project>

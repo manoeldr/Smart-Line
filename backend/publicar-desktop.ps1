@@ -7,6 +7,12 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot        # D:\Smart Line
+
+# Versão do pacote: sai do backend\Directory.Build.props, o único lugar onde ela é definida.
+# É a mesma que vai carimbada nos .exe e que o sistema compara com a última release do GitHub.
+$versao = ([xml](Get-Content (Join-Path $PSScriptRoot 'Directory.Build.props'))).Project.PropertyGroup.Version
+if (-not $versao) { throw 'Não achei <Version> em backend\Directory.Build.props' }
+$versao = $versao.Trim()
 $backend = $PSScriptRoot
 $frontend = Join-Path $raiz 'frontend'
 $wwwroot = Join-Path $backend 'SmartLine.API\wwwroot'
@@ -87,11 +93,21 @@ else { Write-Warning 'Sem .env: crie backend\publish-desktop\.env com JWT_SECRET
 if ($Zip) {
     # O zip é o pacote para o cliente: vai SEM o banco e sem as fotos desta instalação (o cliente
     # ativa a licença e cadastra o dele; o .env vai, mas a senha do WISE é ajustada lá).
-    $arquivoZip = Join-Path $raiz 'SmartLine-Pacote-SelfContained.zip'
+    # O nome leva a versão: é esse arquivo que vira o anexo da release no GitHub, e é por ele
+    # que as instalações em campo se atualizam sozinhas.
+    $arquivoZip = Join-Path $raiz "SmartLine-v$versao.zip"
     Remove-Item $arquivoZip -Force -ErrorAction SilentlyContinue
-    $itens = Get-ChildItem $destino -Force | Where-Object { $_.Name -notlike 'smartline.db*' -and $_.Name -ne 'ImagesStopReason' }
+    # Fora do pacote: banco e fotos (são desta instalação) e os arquivos de atualização.
+    $itens = Get-ChildItem $destino -Force | Where-Object {
+        $_.Name -notlike 'smartline.db*' -and $_.Name -ne 'ImagesStopReason' -and
+        $_.Name -ne 'versao-anterior' -and $_.Name -ne 'atualizacao.log' -and $_.Name -ne 'atualizacao-falhou.txt'
+    }
     Compress-Archive -Path $itens.FullName -DestinationPath $arquivoZip
     Write-Host "Zip: $arquivoZip (sem banco e sem fotos)" -ForegroundColor Green
+    Write-Host ''
+    Write-Host 'Para as instalacoes em campo se atualizarem, publique este zip como release:' -ForegroundColor Cyan
+    Write-Host "  https://github.com/manoeldr/smartline-atualizacoes/releases/new" -ForegroundColor Cyan
+    Write-Host "  tag v$versao  ·  anexe o $([IO.Path]::GetFileName($arquivoZip))  ·  descreva o que mudou" -ForegroundColor Cyan
 }
-Write-Host "Pacote pronto em $destino" -ForegroundColor Green
+Write-Host "Pacote pronto em $destino (versao $versao)" -ForegroundColor Green
 Write-Host 'Atalho de distribuição: SmartLine.Desktop.exe (precisa do WebView2 Runtime no PC).'

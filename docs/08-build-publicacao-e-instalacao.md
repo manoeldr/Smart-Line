@@ -66,6 +66,17 @@ New-NetFirewallRule -DisplayName "Smart Line Scan - Ping" -Direction Inbound -Pr
 
 ## 8.4 Atualizar uma instalação existente
 
+### Pelo sistema (GitHub Releases)
+
+1. Suba a versão em `backend/Directory.Build.props` (`<Version>1.2.0</Version>`) e publique com `.\publicar-desktop.ps1 -Zip`: sai `SmartLine-v1.2.0.zip` na raiz.
+2. Em `https://github.com/manoeldr/smartline-atualizacoes/releases/new`: tag `v1.2.0`, anexe o zip, escreva o que mudou (é o texto que aparece no aviso).
+3. Nas instalações com internet, Administrador/Desenvolvedor veem **Atualizar** na barra do topo em até 3 h (ou ao reabrir). Cada computador atualiza a si mesmo — o servidor primeiro, depois as estações, se quiser mantê-las na mesma versão.
+4. A troca: `%TEMP%\SmartLineScan\atualizacao\atualizar.ps1` espera o programa fechar, guarda a versão anterior em `versao-anterior\`, copia a nova e reabre. `.env`, `servidor.txt`, `smartline.db*` e `ImagesStopReason/` não são tocados. Se falhar, restaura e deixa `atualizacao-falhou.txt` (o programa avisa ao abrir) e `atualizacao.log`.
+
+Sem internet, ou com `ATUALIZACAO_HABILITADA=false`, o aviso nunca aparece e vale o caminho manual abaixo.
+
+### Na mão
+
 1. Fechar o Smart Line Scan no servidor (o script faz isso quando publica no próprio PC; num cliente, feche a janela e confira no Gerenciador de Tarefas se `SmartLine.API` saiu).
 2. **Backup** do banco e das fotos ([9. Operação](09-operacao-e-manutencao.md#92-backup-e-restauração)).
 3. Substituir `SmartLine.Desktop.exe`, `SmartLine.API.exe` e `wwwroot/`. **Não** sobrescrever `.env`, `servidor.txt`, `smartline.db*` nem `ImagesStopReason/` (o zip do `-Zip` já não os traz).
@@ -74,7 +85,7 @@ New-NetFirewallRule -DisplayName "Smart Line Scan - Ping" -Direction Inbound -Pr
 
 ## 8.5 Versões e compatibilidade
 
-- Não há número de versão exposto na tela; a referência é o commit/data. Sugestão para o roadmap: `AssemblyInformationalVersion` mostrada na aba Licença.
+- A versão é a de `backend/Directory.Build.props`, carimbada nos `.exe` (`Assembly.GetEntryAssembly().GetName().Version`) e comparada com a tag da release (`vX.Y.Z`, só três partes). Começou em 1.1.0 porque as instalações anteriores, sem versão, carregam 1.0.0.
 - Estação e servidor de versões diferentes funcionam enquanto o frontend vem do servidor; o `.exe` da estação só importa para as mensagens da ponte (`exportarPdf`, `salvarServidor`…).
 - Banco: migrations só andam para frente; voltar de versão exige restaurar o backup do banco.
 

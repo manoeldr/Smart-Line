@@ -47,6 +47,9 @@ builder.Services.AddScoped<IPainelService, PainelService>();
 builder.Services.AddScoped<IUsuariosPadraoService, UsuariosPadraoService>();
 builder.Services.AddScoped<IInstalacoesRegistradasService, InstalacoesRegistradasService>();
 builder.Services.AddScoped<IGuardaDeMedicao, GuardaDeMedicao>();
+// Atualização: um só para o backend inteiro, porque guarda em cache o que o GitHub respondeu.
+builder.Services.AddSingleton(SmartLine.Infrastructure.Atualizacao.OpcoesAtualizacao.DoAmbiente());
+builder.Services.AddSingleton<IAtualizacaoService, SmartLine.Infrastructure.Atualizacao.AtualizacaoService>();
 builder.Services.AddScoped<ISessaoDetalheService, SessaoDetalheService>();
 builder.Services.AddScoped<IExportImportService, ExportImportService>();
 builder.Services.AddSingleton<IModeloRelatorioService, ModeloRelatorioService>();

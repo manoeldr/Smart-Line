@@ -19,6 +19,8 @@ export interface SituacaoDesktop {
   ips: string[]
   /** Nome deste computador no Windows — identifica a estação para o servidor */
   computador: string
+  /** Versão do programa neste computador ("1.1.0"), para comparar com a última publicada */
+  versao: string
 }
 
 declare global {
