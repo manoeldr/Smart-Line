@@ -1,9 +1,28 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTheme } from '../../contexts/ThemeContext'
 import { useAuth } from '../../contexts/AuthContext'
 import type { RefObject } from 'react'
 import AvisoAtualizacao from './AvisoAtualizacao'
 import StatusServidor from './StatusServidor'
+import { situacaoDesktop } from '../../utils/desktop'
+import { atualizacaoService } from '../../services/atualizacaoService'
+
+/**
+ * Versão em que este sistema está: no aplicativo instalado é a do próprio .exe (numa estação,
+ * a dela, não a do servidor); no navegador é a do servidor que respondeu.
+ */
+function useVersaoDoSistema(): string | null {
+  const [versao, setVersao] = useState<string | null>(() => situacaoDesktop()?.versao ?? null)
+  useEffect(() => {
+    if (versao) return
+    let ativo = true
+    atualizacaoService.versaoDoServidor()
+      .then(r => { if (ativo) setVersao(r.versao) })
+      .catch(() => { /* sem versão: só não mostra */ })
+    return () => { ativo = false }
+  }, [versao])
+  return versao
+}
 
 interface TopbarProps {
   titulo: string
@@ -29,6 +48,7 @@ export default function Topbar({
 }: TopbarProps) {
   const { theme, toggleTheme } = useTheme()
   const { usuario } = useAuth()
+  const versao = useVersaoDoSistema()
   const filtroRef = useRef<HTMLButtonElement>(null)
 
   const nivelLabel: Record<string, string> = {
@@ -68,12 +88,18 @@ export default function Topbar({
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
           </svg>
-          <span>{usuario?.nome ?? 'Usuário'}</span>
-          {usuario?.nivel && (
-            <span className="text-[10px] bg-accent-50 dark:bg-accent-950 text-accent-600 dark:text-accent-400 px-1.5 py-0.5 rounded font-medium">
-              {nivelLabel[usuario.nivel] ?? usuario.nivel}
-            </span>
-          )}
+          <div className="flex flex-col leading-tight">
+            <div className="flex items-center gap-2">
+              <span>{usuario?.nome ?? 'Usuário'}</span>
+              {usuario?.nivel && (
+                <span className="text-[10px] bg-accent-50 dark:bg-accent-950 text-accent-600 dark:text-accent-400 px-1.5 py-0.5 rounded font-medium">
+                  {nivelLabel[usuario.nivel] ?? usuario.nivel}
+                </span>
+              )}
+            </div>
+            {/* Versão em que este computador está (no navegador, a do servidor) */}
+            {versao && <span className="text-[10px] text-texto-3">versão {versao}</span>}
+          </div>
         </div>
 
         <div className="w-px h-5 bg-superficie-3 mx-1" />

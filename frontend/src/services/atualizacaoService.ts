@@ -23,6 +23,8 @@ export interface AtualizacaoDto {
 
 export const atualizacaoService = {
   verificar: (forcar = false) => api.get<AtualizacaoDto>(`/atualizacao${forcar ? '?forcar=true' : ''}`),
+  /** Versão do servidor (para quem está no navegador; no aplicativo a versão vem da ponte) */
+  versaoDoServidor: () => api.get<{ versao: string }>('/versao'),
 }
 
 /** "1.2.3" → [1, 2, 3]; o que não for número vira 0. */
