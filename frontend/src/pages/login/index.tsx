@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { authService } from '../../services/authService'
-import { CHAVE_VOLTAR_APOS_LOGIN } from '../../services/api'
+import { CHAVE_VOLTAR_APOS_LOGIN, ehFalhaDeRede } from '../../services/api'
 import { btnPrimary } from '../../styles/buttons'
 import { inputMdFull, label } from '../../styles/inputs'
 import Logo from '../../components/Logo'
@@ -32,7 +32,8 @@ export default function Login() {
       } catch { /* sem armazenamento */ }
       navigate(voltar && voltar.startsWith('/') && !voltar.startsWith('/login') ? voltar : '/overview', { replace: true })
     } catch (err: unknown) {
-      setErro(err instanceof Error ? err.message : 'Erro ao fazer login')
+      // A resposta do servidor é técnica; para quem está entrando basta saber o que houve.
+      setErro(ehFalhaDeRede(err) ? 'Não foi possível conectar ao servidor' : 'Usuário ou senha incorretos')
     } finally {
       setLoading(false)
     }
