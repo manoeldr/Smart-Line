@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
+import { useVersaoDoSistema } from '../../hooks/useVersaoDoSistema'
 import Logo from '../Logo'
 
 const CHAVE_RECOLHIDA = 'smartline.menu.recolhido'
@@ -29,6 +30,7 @@ function navLinkClass(recolhida: boolean) {
 
 export default function Sidebar() {
   const { usuario, logout } = useAuth()
+  const versao = useVersaoDoSistema()
   const navigate = useNavigate()
   const nivel = usuario?.nivel ?? ''
   const temConfiguracao = ['Administrador', 'Desenvolvedor', 'Auditor'].includes(nivel)
@@ -140,7 +142,7 @@ export default function Sidebar() {
         <div className={`flex items-center gap-2 py-2 min-h-[47px] rounded-lg ${recolhida ? 'justify-center px-0' : 'px-3'}`}>
           <div
             className="w-7 h-7 rounded-full bg-accent-600 flex items-center justify-center text-accent-fg text-xs font-medium flex-shrink-0"
-            title={recolhida ? `${usuario?.nome ?? 'Usuário'} · ${usuario?.nivel ?? '—'}` : undefined}
+            title={recolhida ? `${usuario?.nome ?? 'Usuário'} · ${usuario?.nivel ?? '—'}${versao ? ` · versão ${versao}` : ''}` : undefined}
           >
             {usuario?.nome?.slice(0, 2).toUpperCase() ?? 'U'}
           </div>
@@ -166,6 +168,10 @@ export default function Sidebar() {
           </button>
           )}
         </div>
+        {/* Versão em que este computador está (no navegador, a do servidor) */}
+        {versao && !recolhida && (
+          <p className="px-3 text-[10px] text-texto-3">versão {versao}</p>
+        )}
       </div>
     </aside>
   )
