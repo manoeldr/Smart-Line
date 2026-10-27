@@ -17,11 +17,18 @@ public partial class Form1 : Form
     // Arquivo de configuração simples ao lado do .exe. Vazio (ou inexistente) = modo local
     // (sobe o próprio backend, como sempre funcionou). Com um IP preenchido = modo cliente
     // (não sobe backend nenhum, só conecta no servidor indicado pela rede).
+    //
+    // Decisão de 27/10: conectar-se a um servidor vale para UMA abertura. O aplicativo consome
+    // o servidor.txt ao subir (guarda o endereço em ultimo-servidor.txt e esvazia o arquivo), e
+    // toda abertura começa no modo local — uma estação fora da rede do servidor (notebook no
+    // Wi-Fi, servidor desligado) não fica presa numa tela branca tentando conectar.
     private const string NomeArquivoServidor = "servidor.txt";
+    private const string NomeArquivoUltimoServidor = "ultimo-servidor.txt";
     private const int PortaPadrao = 5278;
     private string _urlBackend = "http://localhost:5278";
     private bool _modoCliente;
-    // O que está escrito no servidor.txt agora (vazio = este PC é o servidor)
+    // Endereço do servidor desta abertura (modo cliente) ou o último usado (para a tela
+    // Configurações → Servidor já vir preenchida)
     private string _enderecoServidor = "";
 
     public Form1()
@@ -51,7 +58,18 @@ public partial class Form1 : Form
                 IniciarBackend();
             }
 
-            await AguardarBackendSubirAsync();
+            if (!await AguardarBackendSubirAsync() && _modoCliente)
+            {
+                // Servidor fora do alcance: em vez de uma tela branca, abre no modo local
+                // (o endereço fica guardado para tentar de novo em Configurações → Servidor).
+                MessageBox.Show(
+                    $"Não foi possível conectar ao servidor em {_urlBackend}.\n\nVerifique se o PC central está ligado, com o SmartLine aberto, e se ambos estão na mesma rede.\n\nO Smart Line Scan vai abrir no modo local; para tentar de novo, use Configurações → Servidor.",
+                    "Servidor não encontrado", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _modoCliente = false;
+                _urlBackend = "http://localhost:5278";
+                IniciarBackend();
+                await AguardarBackendSubirAsync();
+            }
 
             await _webView.EnsureCoreWebView2Async();
             // Pedidos da página (ex.: exportar o relatório em PDF sem a caixa de impressão)
@@ -81,11 +99,15 @@ public partial class Form1 : Form
         }
 
         var conteudo = File.ReadAllText(caminhoArquivo).Trim();
+        var caminhoUltimo = Path.Combine(AppContext.BaseDirectory, NomeArquivoUltimoServidor);
 
         if (string.IsNullOrEmpty(conteudo))
         {
             _modoCliente = false;
             _urlBackend = "http://localhost:5278";
+            // Só para a tela já sugerir o endereço da última vez.
+            try { _enderecoServidor = File.Exists(caminhoUltimo) ? File.ReadAllText(caminhoUltimo).Trim() : ""; }
+            catch { _enderecoServidor = ""; }
             return;
         }
 
@@ -93,6 +115,14 @@ public partial class Form1 : Form
         _enderecoServidor = conteudo;
         // Aceita tanto "192.168.10.1" quanto "192.168.10.1:5278" já com porta customizada
         _urlBackend = conteudo.Contains(':') ? $"http://{conteudo}" : $"http://{conteudo}:{PortaPadrao}";
+
+        // Vale só para esta abertura: a próxima começa no modo local (ver o comentário no topo).
+        try
+        {
+            File.WriteAllText(caminhoUltimo, conteudo);
+            File.WriteAllText(caminhoArquivo, "");
+        }
+        catch { /* sem permissão de escrita: continua como estação também na próxima vez */ }
     }
 
     // Sobe o backend (SmartLine.API.exe) como processo filho, oculto, na mesma pasta do app.
@@ -122,8 +152,8 @@ public partial class Form1 : Form
     }
 
     // Espera o backend (local ou remoto) responder antes de navegar — evita mostrar erro de
-    // conexão recusada. Em modo cliente, também serve pra avisar se o servidor está fora do ar.
-    private async Task AguardarBackendSubirAsync()
+    // conexão recusada. Devolve false se não respondeu (em modo cliente: servidor fora do alcance).
+    private async Task<bool> AguardarBackendSubirAsync()
     {
         // Timeout curto por tentativa — sem isso, o HttpClient pode esperar até 100s por tentativa
         // quando o IP está inalcançável, fazendo o app parecer travado por minutos em vez de segundos.
@@ -133,7 +163,7 @@ public partial class Form1 : Form
             try
             {
                 var resposta = await http.GetAsync($"{_urlBackend}/api/licenca/status");
-                if (resposta.IsSuccessStatusCode || (int)resposta.StatusCode == 403) return;
+                if (resposta.IsSuccessStatusCode || (int)resposta.StatusCode == 403) return true;
             }
             catch
             {
@@ -141,13 +171,7 @@ public partial class Form1 : Form
             }
             await Task.Delay(500);
         }
-
-        if (_modoCliente)
-        {
-            MessageBox.Show(
-                $"Não foi possível conectar ao servidor em {_urlBackend}.\n\nVerifique se o PC central está ligado, com o SmartLine aberto, e se ambos estão na mesma rede.",
-                "Servidor não encontrado", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        }
+        return false;
     }
 
     // Mensagens da página (window.chrome.webview.postMessage):
@@ -417,7 +441,9 @@ public partial class Form1 : Form
             return;
         }
 
-        Responder(new { tipo = "servidorSalvo", ok = true, mensagem = "Configuração salva. O Smart Line Scan vai reiniciar." });
+        Responder(new { tipo = "servidorSalvo", ok = true, mensagem = comoCliente
+            ? "O Smart Line Scan vai reiniciar conectado ao servidor. Ao fechar, volta a abrir no modo local."
+            : "Configuração salva. O Smart Line Scan vai reiniciar." });
         // Deixa a tela mostrar o aviso antes de fechar.
         var reinicio = new System.Windows.Forms.Timer { Interval = 1500 };
         reinicio.Tick += (_, _) => { reinicio.Stop(); Application.Restart(); };
@@ -611,7 +637,7 @@ public partial class Form1 : Form
         $destino = '{{destino.TrimEnd('\\').Replace("'", "''")}}'
         $registro = Join-Path $destino 'atualizacao.log'
         # O que é desta instalação e não vem no pacote
-        $manter = @('.env', 'servidor.txt', 'smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'atualizacao.log')
+        $manter = @('.env', 'servidor.txt', 'ultimo-servidor.txt', 'smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'atualizacao.log')
 
         function Anotar($texto) {
             Add-Content $registro "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $texto"

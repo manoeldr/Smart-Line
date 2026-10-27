@@ -100,7 +100,8 @@ if ($Zip) {
     # Fora do pacote: banco e fotos (são desta instalação) e os arquivos de atualização.
     $itens = Get-ChildItem $destino -Force | Where-Object {
         $_.Name -notlike 'smartline.db*' -and $_.Name -ne 'ImagesStopReason' -and
-        $_.Name -ne 'versao-anterior' -and $_.Name -ne 'atualizacao.log' -and $_.Name -ne 'atualizacao-falhou.txt'
+        $_.Name -ne 'versao-anterior' -and $_.Name -ne 'atualizacao.log' -and $_.Name -ne 'atualizacao-falhou.txt' -and
+        $_.Name -ne 'ultimo-servidor.txt'
     }
     Compress-Archive -Path $itens.FullName -DestinationPath $arquivoZip
     Write-Host "Zip: $arquivoZip (sem banco e sem fotos)" -ForegroundColor Green

@@ -378,7 +378,9 @@ Copia `SmartLine.API.exe` (de `publish/`) e o `.env` pra dentro da pasta de buil
 
 Pra distribuir, crie um atalho apontando direto pro `SmartLine.Desktop.exe`.
 
-**Um servidor e várias estações:** o PC servidor roda com o `servidor.txt` **vazio** — ele sobe o backend escutando em `0.0.0.0:5278` (todas as interfaces) e também usa o sistema. Cada estação recebe a mesma pasta, mas com o IP do servidor no `servidor.txt` (`192.168.10.171` ou `192.168.10.171:5278`): a estação não sobe backend nenhum, só abre a tela do servidor.
+**Um servidor e várias estações:** o PC servidor roda com o `servidor.txt` **vazio** — ele sobe o backend escutando em `0.0.0.0:5278` (todas as interfaces) e também usa o sistema. Uma estação é a mesma pasta com o IP do servidor no `servidor.txt` (`192.168.10.171` ou `192.168.10.171:5278`): ela não sobe backend nenhum, só abre a tela do servidor.
+
+**Conectar-se a um servidor vale para uma abertura (decisão de 27/10):** ao subir, o aplicativo consome o `servidor.txt` (guarda o endereço em `ultimo-servidor.txt` e esvazia o arquivo), e **toda abertura começa no modo local**. Motivo: um notebook fora da rede do servidor (Wi‑Fi que caiu, servidor desligado) ficava preso numa tela branca tentando conectar. Se o servidor não responder na abertura em que foi pedido, o aplicativo avisa e abre no modo local do mesmo jeito. Para voltar a ser estação, Configurações → Servidor → "Conectar-se a um servidor" (o endereço da última vez já vem preenchido) → Salvar.
 
 **Pela tela (sem editar arquivo):** em **Configurações → Servidor**, cada computador escolhe entre *"Utilizar esse PC como servidor"* e *"Conectar-se a um servidor"* (com o endereço), e o botão **Liberar agora** cria as regras de firewall do servidor (5278, 1883 e ping) com uma confirmação do Windows. Salvar reinicia o programa.
 

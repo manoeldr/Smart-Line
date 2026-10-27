@@ -55,8 +55,9 @@ Os passos equivalentes estão no README da raiz ("Build de produção"). Resumo:
 7. Cadastrar clientes, linhas, máquinas; em IoT, cadastrar os WISE (Configurações → Dispositivos IoT) e configurar cada aparelho conforme o [manual do WISE](Manual-Configuracao-WISE-4051.docx).
 
 ### Estações
-1. Mesma pasta do pacote. Abrir e, em Configurações → Servidor, "Conectar-se a um servidor" com o endereço (ou editar `servidor.txt` com `192.168.10.171` / `192.168.10.171:5278`). Salvar reinicia o programa.
-2. Em estação o backend local não sobe; o `.env` dela pode ter `MQTT_HABILITADO=false`. Qualquer PC/tablet também pode usar só o navegador: `http://<ip-do-servidor>:5278`.
+1. Mesma pasta do pacote (ativada com a chave daquele PC — toda abertura começa no modo local, com backend e banco próprios). Abrir e, em Configurações → Servidor, "Conectar-se a um servidor" com o endereço (ou editar `servidor.txt` com `192.168.10.171` / `192.168.10.171:5278`). Salvar reinicia o programa conectado.
+2. **A conexão vale até fechar o programa**: na próxima abertura ele volta ao modo local e o endereço fica sugerido na aba (`ultimo-servidor.txt`). É de propósito (27/10): fora da rede do servidor o programa abre do mesmo jeito, em vez de ficar numa tela branca. Se o servidor não responder na abertura pedida, o programa avisa e abre no modo local.
+3. Enquanto é estação, o backend local não sobe. Qualquer PC/tablet também pode usar só o navegador: `http://<ip-do-servidor>:5278`.
 
 ### Firewall na mão (se o botão não puder ser usado)
 ```powershell

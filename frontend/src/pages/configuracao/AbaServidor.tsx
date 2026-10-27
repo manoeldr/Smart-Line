@@ -92,7 +92,7 @@ export default function AbaServidor() {
             marcada={papel === 'cliente'}
             onClick={() => escolher('cliente')}
             titulo="Conectar-se a um servidor"
-            descricao="Só mostra as telas: os dados ficam no computador servidor."
+            descricao="Só mostra as telas: os dados ficam no computador servidor. Vale até fechar o programa: ao abrir de novo, ele começa no modo local."
           />
         </div>
 
@@ -147,8 +147,8 @@ export default function AbaServidor() {
           {!mudou && (
             <span className="text-[11px] text-texto-3">
               {situacao.modoCliente
-                ? `Hoje este computador é uma estação do servidor ${situacao.endereco}.`
-                : 'Hoje este computador é o servidor.'}
+                ? `Agora este computador é uma estação do servidor ${situacao.endereco}.`
+                : 'Agora este computador está no modo local (é o próprio servidor).'}
             </span>
           )}
         </div>
