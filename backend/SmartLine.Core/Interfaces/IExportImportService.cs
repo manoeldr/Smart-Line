@@ -124,7 +124,9 @@ public record SessaoExportDto(
     IList<ProducaoExportDto> Producoes,
     IList<ParadaExportDto> Paradas,
     IList<LeituraExtraExportDto> LeiturasExtra,
-    IList<Guid> CamposSelecionados
+    IList<Guid> CamposSelecionados,
+    string? UsuarioNome = null,
+    string? UsuarioLogin = null
 );
 
 public record ProducaoExportDto(Guid Id, int Quantidade, int Refugo, DateTime Hora, bool SemComunicacao = false);

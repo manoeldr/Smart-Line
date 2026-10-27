@@ -239,4 +239,74 @@ public class ExportImportRegrasTests : IDisposable
         var parada = await db.Paradas.SingleAsync();
         Assert.Equal((null, _motivoFalta), (parada.RegraClassificacaoId, parada.MotivoId));
     }
+
+    /// <summary>
+    /// Sessão medida por um Desenvolvedor, exportada por um Administrador: o usuário não vai no
+    /// pacote (perfil reservado), mas a sessão precisa entrar no destino mesmo assim — com o nome
+    /// de quem mediu num usuário "de fora", inativo e sem acesso. Era o "erro 500" na importação.
+    /// </summary>
+    [Fact]
+    public async Task SessaoDeUsuarioQueNaoVeioNoPacote_EntraComUsuarioDeFora()
+    {
+        var dev = Guid.NewGuid();
+        var sessaoDoDev = Guid.NewGuid();
+        await using (var db = _origem.NovoContexto())
+        {
+            db.Add(new Usuario { Id = dev, Nome = "Manoel", Login = "manoel", SenhaHash = "x", Nivel = NivelUsuario.Desenvolvedor });
+            db.Add(new Sessao
+            {
+                Id = sessaoDoDev, MaquinaLinhaId = _maquinaLinha, UsuarioId = dev, Inicio = T0.AddHours(1), Fim = T0.AddHours(2),
+                Status = StatusSessao.Finalizada, TipoColeta = TipoColeta.Manual, VelocidadeNominal = 36000,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        byte[] pacote;
+        await using (var db = _origem.NovoContexto())
+            pacote = await new ExportImportService(db).ExportarAsync(new ExportOpcoes(true, true, true, true), chamadorDesenvolvedor: false);
+
+        ImportResumoDto resumo;
+        await using (var db = _destino.NovoContexto())
+            resumo = await new ExportImportService(db).ImportarAsync(pacote, chamadorDesenvolvedor: false);
+
+        Assert.Equal(2, resumo.Sessoes);
+        await using var confere = _destino.NovoContexto();
+        var sessao = await confere.Sessoes.Include(s => s.Usuario).SingleAsync(s => s.Id == sessaoDoDev);
+        Assert.Equal(("Manoel", "manoel", false, NivelUsuario.Auditor), (sessao.Usuario.Nome, sessao.Usuario.Login, sessao.Usuario.Ativo, sessao.Usuario.Nivel));
+        Assert.DoesNotContain("$2", sessao.Usuario.SenhaHash);
+    }
+
+    /// <summary>
+    /// O "admin" de fábrica nasce com Id próprio em cada instalação: o do pacote casa com o daqui
+    /// pelo login (atualiza, não duplica) e as sessões dele passam a apontar para o Id daqui.
+    /// </summary>
+    [Fact]
+    public async Task UsuarioComMesmoLogin_CasaPeloLoginSemDuplicar()
+    {
+        var adminDeLa = Guid.NewGuid();
+        var adminDaqui = Guid.NewGuid();
+        var sessaoDoAdmin = Guid.NewGuid();
+        await using (var db = _origem.NovoContexto())
+        {
+            db.Add(new Usuario { Id = adminDeLa, Nome = "Administrador", Login = "admin", SenhaHash = "hash-de-la", Nivel = NivelUsuario.Administrador });
+            db.Add(new Sessao
+            {
+                Id = sessaoDoAdmin, MaquinaLinhaId = _maquinaLinha, UsuarioId = adminDeLa, Inicio = T0.AddHours(3), Fim = T0.AddHours(4),
+                Status = StatusSessao.Finalizada, TipoColeta = TipoColeta.Manual, VelocidadeNominal = 36000,
+            });
+            await db.SaveChangesAsync();
+        }
+        await using (var db = _destino.NovoContexto())
+        {
+            db.Add(new Usuario { Id = adminDaqui, Nome = "Administrador", Login = "admin", SenhaHash = "hash-daqui", Nivel = NivelUsuario.Administrador });
+            await db.SaveChangesAsync();
+        }
+
+        await Importar(await Exportar());
+
+        await using var confere = _destino.NovoContexto();
+        var admin = await confere.Usuarios.SingleAsync(u => u.Login == "admin");
+        Assert.Equal((adminDaqui, "hash-de-la"), (admin.Id, admin.SenhaHash));
+        Assert.Equal(adminDaqui, (await confere.Sessoes.SingleAsync(s => s.Id == sessaoDoAdmin)).UsuarioId);
+    }
 }

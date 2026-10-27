@@ -143,6 +143,7 @@ public class ExportImportService : IExportImportService
             .Include(s => s.Paradas).ThenInclude(p => p.HistoricoClassificacao)
             .Include(s => s.LeiturasExtra)
             .Include(s => s.SessoesCampo)
+            .Include(s => s.Usuario)
             .ToListAsync();
 
         return sessoes.Select(s => new SessaoExportDto(
@@ -152,7 +153,10 @@ public class ExportImportService : IExportImportService
             s.Paradas.Select(p => new ParadaExportDto(p.Id, p.MotivoId, p.Inicio, p.Fim, p.FotoPath, p.RegraClassificacaoId,
                 p.HistoricoClassificacao.Select(h => new HistoricoClassificacaoExportDto(h.Id, h.MotivoAnteriorId, h.MotivoNovoId, h.UsuarioId, h.AlteradoEm)).ToList())).ToList(),
             s.LeiturasExtra.Select(le => new LeituraExtraExportDto(le.Id, le.CampoMaquinaId, le.Valor, le.Hora)).ToList(),
-            s.SessoesCampo.Select(sc => sc.CampoMaquinaId).ToList()
+            s.SessoesCampo.Select(sc => sc.CampoMaquinaId).ToList(),
+            // Quem mediu, para o destino mostrar o nome mesmo que o usuário não vá no pacote
+            // (Desenvolvedor exportado por Administrador, ou pacote sem usuários).
+            s.Usuario?.Nome, s.Usuario?.Login
         )).ToList();
     }
 
@@ -321,12 +325,18 @@ public class ExportImportService : IExportImportService
             }
         }
 
-        // 3) Usuários (upsert por Id). Quem não é Desenvolvedor não traz um Desenvolvedor no pacote
-        // nem muda um que já exista aqui (seria o jeito de trocar a senha dele por fora).
+        // 3) Usuários (upsert por Id, ou pelo login quando o Id é outro: o "admin" e o
+        // "desenvolvedor" de fábrica nascem com Id próprio em cada instalação, e dois usuários com
+        // o mesmo login confundiriam a entrada). Quem não é Desenvolvedor não traz um Desenvolvedor
+        // no pacote nem muda um que já exista aqui (seria o jeito de trocar a senha dele por fora).
+        var idsDeUsuario = new Dictionary<Guid, Guid>(); // Id no pacote → Id aqui, quando casou pelo login
         foreach (var usuarioDto in pacote.Usuarios)
         {
-            var usuario = await _context.Usuarios.FindAsync(usuarioDto.Id);
+            var usuario = await _context.Usuarios.FindAsync(usuarioDto.Id)
+                ?? await _context.Usuarios.FirstOrDefaultAsync(u => u.Login == usuarioDto.Login);
             var nivel = Enum.Parse<Core.Enums.NivelUsuario>(usuarioDto.Nivel);
+            if (usuario is not null && usuario.Id != usuarioDto.Id)
+                idsDeUsuario[usuarioDto.Id] = usuario.Id;
             if (!chamadorDesenvolvedor && (nivel == Core.Enums.NivelUsuario.Desenvolvedor || usuario?.Nivel == Core.Enums.NivelUsuario.Desenvolvedor))
                 continue;
             if (usuario is null)
@@ -359,13 +369,21 @@ public class ExportImportService : IExportImportService
 
         await _context.SaveChangesAsync();
 
-        // 5) Sessões + Produções + Paradas (com histórico) + LeiturasExtra + SessaoCampo (upsert por Id)
+        // 5) Sessões + Produções + Paradas (com histórico) + LeiturasExtra + SessaoCampo (upsert por Id).
+        // O pacote pode não trazer tudo que a sessão referencia (máquinas, usuários ou campos
+        // desmarcados na exportação; Desenvolvedor fora do pacote de um Administrador): o que não
+        // existe aqui não é apontado, em vez de derrubar a importação inteira.
         var regrasExistentes = await _context.RegrasClassificacao.Select(r => r.Id).ToHashSetAsync();
         var motivosExistentes = await _context.MotivosParada.Select(m => m.Id).ToHashSetAsync();
         var usuariosExistentes = await _context.Usuarios.Select(u => u.Id).ToHashSetAsync();
+        var camposExistentes = await _context.CamposMaquina.Select(c => c.Id).ToHashSetAsync();
+        var maquinasLinhaParaSessoes = await _context.MaquinasLinha.Select(m => m.Id).ToHashSetAsync();
 
         foreach (var sessaoDto in pacote.Sessoes)
         {
+            // Sem a máquina da linha não há onde pendurar a sessão.
+            if (!maquinasLinhaParaSessoes.Contains(sessaoDto.MaquinaLinhaId)) continue;
+
             var sessao = await _context.Sessoes.FindAsync(sessaoDto.Id);
             var status = Enum.Parse<Core.Enums.StatusSessao>(sessaoDto.Status);
             var tipoColeta = Enum.Parse<Core.Enums.TipoColeta>(sessaoDto.TipoColeta);
@@ -375,7 +393,7 @@ public class ExportImportService : IExportImportService
                 _context.Sessoes.Add(sessao);
             }
             sessao.MaquinaLinhaId = sessaoDto.MaquinaLinhaId;
-            sessao.UsuarioId = sessaoDto.UsuarioId;
+            sessao.UsuarioId = await UsuarioDaSessaoAsync(sessaoDto, idsDeUsuario, usuariosExistentes);
             sessao.Inicio = sessaoDto.Inicio;
             sessao.Fim = sessaoDto.Fim;
             sessao.PrevisaoTermino = sessaoDto.PrevisaoTermino;
@@ -406,7 +424,7 @@ public class ExportImportService : IExportImportService
                     parada = new Parada { Id = pdDto.Id, SessaoId = sessaoDto.Id };
                     _context.Paradas.Add(parada);
                 }
-                parada.MotivoId = pdDto.MotivoId;
+                parada.MotivoId = pdDto.MotivoId is { } motivoId && motivosExistentes.Contains(motivoId) ? motivoId : null;
                 parada.Inicio = pdDto.Inicio;
                 parada.Fim = pdDto.Fim;
                 parada.FotoPath = pdDto.FotoPath;
@@ -423,13 +441,16 @@ public class ExportImportService : IExportImportService
                     }
                     historico.MotivoAnteriorId = hDto.MotivoAnteriorId is { } ma && motivosExistentes.Contains(ma) ? ma : null;
                     historico.MotivoNovoId = hDto.MotivoNovoId is { } mn && motivosExistentes.Contains(mn) ? mn : null;
-                    historico.UsuarioId = hDto.UsuarioId is { } u && usuariosExistentes.Contains(u) ? u : null;
+                    historico.UsuarioId = hDto.UsuarioId is { } u && usuariosExistentes.Contains(idsDeUsuario.GetValueOrDefault(u, u))
+                        ? idsDeUsuario.GetValueOrDefault(u, u)
+                        : null;
                     historico.AlteradoEm = hDto.AlteradoEm;
                 }
             }
 
             foreach (var leDto in sessaoDto.LeiturasExtra)
             {
+                if (!camposExistentes.Contains(leDto.CampoMaquinaId)) continue;
                 var leitura = await _context.LeiturasExtra.FindAsync(leDto.Id);
                 if (leitura is null)
                 {
@@ -443,6 +464,7 @@ public class ExportImportService : IExportImportService
 
             foreach (var campoId in sessaoDto.CamposSelecionados)
             {
+                if (!camposExistentes.Contains(campoId)) continue;
                 var jaExiste = await _context.SessoesCampo
                     .AnyAsync(sc => sc.SessaoId == sessaoDto.Id && sc.CampoMaquinaId == campoId);
                 if (!jaExiste)
@@ -482,6 +504,41 @@ public class ExportImportService : IExportImportService
         await ExtrairModeloRelatorioAsync(arquivoZip);
 
         return ContarPacote(pacote);
+    }
+
+    /// <summary>
+    /// Quem mediu a sessão, como Id de usuário que existe aqui: o próprio, o que casou pelo login
+    /// ou, se o usuário não veio no pacote, um usuário "de fora" criado só para guardar o nome
+    /// (inativo, sem senha que funcione, sem acesso a nada).
+    /// </summary>
+    private async Task<Guid> UsuarioDaSessaoAsync(SessaoExportDto sessaoDto, Dictionary<Guid, Guid> idsDeUsuario, HashSet<Guid> usuariosExistentes)
+    {
+        var id = idsDeUsuario.GetValueOrDefault(sessaoDto.UsuarioId, sessaoDto.UsuarioId);
+        if (usuariosExistentes.Contains(id)) return id;
+
+        // Mesmo login já existe aqui (o pacote veio sem usuários): é ele.
+        if (!string.IsNullOrWhiteSpace(sessaoDto.UsuarioLogin))
+        {
+            var peloLogin = await _context.Usuarios.Where(u => u.Login == sessaoDto.UsuarioLogin).Select(u => u.Id).FirstOrDefaultAsync();
+            if (peloLogin != Guid.Empty)
+            {
+                idsDeUsuario[sessaoDto.UsuarioId] = peloLogin;
+                return peloLogin;
+            }
+        }
+
+        _context.Usuarios.Add(new Usuario
+        {
+            Id = id,
+            Nome = string.IsNullOrWhiteSpace(sessaoDto.UsuarioNome) ? "Usuário de outra instalação" : sessaoDto.UsuarioNome,
+            Login = string.IsNullOrWhiteSpace(sessaoDto.UsuarioLogin) ? $"importado-{id.ToString("N")[..8]}" : sessaoDto.UsuarioLogin,
+            SenhaHash = "(usuário importado sem senha)",
+            Nivel = Core.Enums.NivelUsuario.Auditor,
+            Ativo = false,
+            CriadoEm = DateTime.UtcNow,
+        });
+        usuariosExistentes.Add(id);
+        return id;
     }
 
     /// <summary>
