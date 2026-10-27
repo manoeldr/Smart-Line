@@ -37,16 +37,16 @@ export default function GraficoPrincipalMotivo({ dados }: { dados: LinhaDashboar
   const colunas = dados === undefined ? null : dados ? principaisMotivos(dados) : []
 
   return (
-    <div className={`${cardPadded} ${areaGrafico}`}>
-      <div className="flex items-baseline justify-between mb-2">
+    <div className={`${cardPadded} ${areaGrafico} flex flex-col`}>
+      <div className="flex items-baseline justify-between mb-2 flex-shrink-0">
         <p className="text-sm font-medium text-texto">Principal motivo de parada interna por máquina</p>
       </div>
       {colunas === null ? (
-        <div className="h-56 flex items-center justify-center text-xs text-texto-3">Carregando...</div>
+        <div className="flex-1 min-h-56 flex items-center justify-center text-xs text-texto-3">Carregando...</div>
       ) : colunas.length === 0 ? (
-        <div className="h-56 flex items-center justify-center text-xs text-texto-3">Nenhuma parada interna nas máquinas da linha</div>
+        <div className="flex-1 min-h-56 flex items-center justify-center text-xs text-texto-3">Nenhuma parada interna nas máquinas da linha</div>
       ) : (
-        <div className="h-64">
+        <div className="flex-1 min-h-56">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={colunas} accessibilityLayer={false} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" vertical={false} />

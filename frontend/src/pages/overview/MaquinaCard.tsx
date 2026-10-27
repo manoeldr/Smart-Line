@@ -81,6 +81,8 @@ export default function MaquinaCard({ maquina, filtroAtivo, onParadasSemMotivo, 
   // Sem comunicação: borda amarela (por dentro, sem mudar o tamanho do card)
   const semComunicacao = iot && maquina.situacaoColeta === 'SemComunicacao'
   const oeeColor = maquina.critica && !filtroAtivo ? 'text-accent-600 dark:text-accent-400' : 'text-texto'
+  const zerado = { producao: 0, refugo: 0, tempoRodandoMs: 0, tempoParadoMs: 0 }
+  const numeros = filtroAtivo ? (maquina.sessaoDia ?? zerado) : maquina
 
   return (
     <div
@@ -123,15 +125,14 @@ export default function MaquinaCard({ maquina, filtroAtivo, onParadasSemMotivo, 
       </p>
       <p className="text-xs text-texto-3">OEE</p>
 
-      {/* Filtro por data: os números da sessão daquele dia */}
-      {filtroAtivo && maquina.sessaoDia && (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 pt-3 border-t border-borda-suave text-xs">
-          <Numero rotulo="Produção" valor={maquina.sessaoDia.producao.toLocaleString('pt-BR')} />
-          <Numero rotulo="Refugo" valor={maquina.sessaoDia.refugo.toLocaleString('pt-BR')} />
-          <Numero rotulo="Rodando" valor={formatarHoras(maquina.sessaoDia.tempoRodandoMs)} />
-          <Numero rotulo="Parado" valor={formatarHoras(maquina.sessaoDia.tempoParadoMs)} />
-        </div>
-      )}
+      {/* Os números da mesma sessão do OEE — a do dia escolhido, ou a em andamento (senão a
+          última). Sempre na tela: sem medição nenhuma, zero, para o card não ficar vazio. */}
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 pt-3 border-t border-borda-suave text-xs">
+        <Numero rotulo="Produção" valor={numeros.producao.toLocaleString('pt-BR')} />
+        <Numero rotulo="Refugo" valor={numeros.refugo.toLocaleString('pt-BR')} />
+        <Numero rotulo="Rodando" valor={formatarHoras(numeros.tempoRodandoMs)} />
+        <Numero rotulo="Parado" valor={formatarHoras(numeros.tempoParadoMs)} />
+      </div>
 
       {/* Paradas da coleta IoT ainda sem motivo: botão que abre a classificação já nesta máquina
           (o espaço fica reservado para os cards terem o mesmo tamanho) */}

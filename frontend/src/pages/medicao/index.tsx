@@ -69,6 +69,11 @@ export default function Medicao() {
           sessaoAtiva: true,
           sessaoAtivaId: ativa.sessaoId,
           ultimaSessaoFim: null,
+          // Só o card do Overview usa; aqui a máquina é montada para a tela de Medição
+          producao: 0,
+          refugo: 0,
+          tempoRodandoMs: 0,
+          tempoParadoMs: 0,
         }
 
         const leituras = ativa.leituras.map(l => ({

@@ -114,16 +114,16 @@ public class ClienteService : IClienteService
 
                 var sessaoParaOee = sessaoAtiva ?? ultimaSessaoFinalizada;
                 var status = ResolverStatus(sessaoAtiva);
-                double? oee = null;
+                OeeResultado? resultadoOee = null;
 
                 if (sessaoParaOee is not null)
                 {
                     // A velocidade é a da sessão (a escolhida ao iniciar), como no Dashboard e no
                     // detalhe: a do cadastro pode ter mudado depois e o card discordaria das outras telas.
-                    var resultadoOee = _oeeService.Calcular(sessaoParaOee, sessaoParaOee.VelocidadeNominal, ml.MedeProducao,
+                    resultadoOee = _oeeService.Calcular(sessaoParaOee, sessaoParaOee.VelocidadeNominal, ml.MedeProducao,
                         await _context.PeriodosSemComunicacaoAsync(sessaoParaOee));
-                    oee = resultadoOee.Oee;
                 }
+                var oee = resultadoOee?.Oee;
 
                 maquinasDto.Add(new MaquinaLinhaOverviewDto(
                     Id: ml.Id.ToString(),
@@ -145,7 +145,11 @@ public class ClienteService : IClienteService
                     AcompanhamentoId: sessaoAtiva?.AcompanhamentoId?.ToString(),
                     MotivoParadaAtual: paradaEmCurso?.Motivo?.Nome,
                     ParadasSemMotivo: coletaAutomatica ? sessaoAtiva!.Paradas.Count(p => p.MotivoId is null) : 0,
-                    EnderecoIpWise: enderecoIpWise
+                    EnderecoIpWise: enderecoIpWise,
+                    Producao: resultadoOee?.Producao ?? 0,
+                    Refugo: resultadoOee?.Refugo ?? 0,
+                    TempoRodandoMs: resultadoOee?.TempoRodandoMs ?? 0,
+                    TempoParadoMs: resultadoOee is null ? 0 : resultadoOee.TempoInternoMs + resultadoOee.TempoExternoMs
                 ));
             }
 

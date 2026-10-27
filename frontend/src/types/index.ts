@@ -57,6 +57,11 @@ export interface MaquinaLinha {
   wiseConectado?: boolean | null
   // Só com o filtro por data do Overview: a sessão daquele dia (nula se não houve)
   sessaoDia?: SessaoDoDia | null
+  // Números da mesma sessão do OEE (em andamento, senão a última), zero quando nunca mediu
+  producao: number
+  refugo: number
+  tempoRodandoMs: number
+  tempoParadoMs: number
 }
 
 export interface SessaoDoDia {

@@ -10,19 +10,19 @@ export default function CardProducaoCritica({ dados }: { dados: LinhaDashboardDt
   const referencia = dados?.maquinas.find(m => m.referencia)
 
   return (
-    <div className={`${cardPadded} ${areaGrafico}`}>
-      <div className="flex items-baseline justify-between mb-2">
+    <div className={`${cardPadded} ${areaGrafico} flex flex-col`}>
+      <div className="flex items-baseline justify-between mb-2 flex-shrink-0">
         <p className="text-sm font-medium text-texto">
           Produção por hora
           {referencia ? <span className="text-texto-2 font-normal"> · {referencia.nome}</span> : ''}
         </p>
       </div>
       {dados === undefined ? (
-        <div className="h-56 flex items-center justify-center text-xs text-texto-3">Carregando...</div>
+        <div className="flex-1 min-h-56 flex items-center justify-center text-xs text-texto-3">Carregando...</div>
       ) : !dados || !referencia ? (
-        <div className="h-56 flex items-center justify-center text-xs text-texto-3">Nenhuma máquina em medição</div>
+        <div className="flex-1 min-h-56 flex items-center justify-center text-xs text-texto-3">Nenhuma máquina em medição</div>
       ) : (
-        <div className="h-64">
+        <div className="flex-1 min-h-56">
           <GraficoProducaoLinha dados={dados} />
         </div>
       )}

@@ -111,7 +111,9 @@ export default function Overview() {
 
 
   return (
-    <div className="p-4 flex flex-col gap-3">
+    // min-h-full: a página ocupa a área toda e os gráficos crescem até sobrar embaixo só a
+    // mesma margem do topo (p-4); com mais conteúdo que tela, rola normalmente.
+    <div className="p-4 flex flex-col gap-3 min-h-full">
       {linhasVisiveis[0] && <GaugesCritica dados={linhaGeral} maquina={maquinaNosGauges} />}
       {linhas.length === 0 ? (
         <div className="flex items-center justify-center h-48 text-sm text-texto-3">
@@ -133,7 +135,7 @@ export default function Overview() {
       {/* Abaixo da linha: gráficos lado a lado, o de motivos na metade esquerda. A linha do
           tempo de cada máquina ficou no detalhe dela (modal → Linha do tempo). */}
       {linhasVisiveis[0] && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 flex-1 min-h-0">
           <GraficoPrincipalMotivo dados={linhaGeral} />
           <CardProducaoCritica dados={linhaGeral} />
         </div>

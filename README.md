@@ -91,7 +91,7 @@ Não há servidor WS Protocol no PLC: o bloco existe como vocabulário, não com
 
 ### Overview (tempo real)
 - Todas as linhas e máquinas do cliente com status ao vivo, na ordem configurada em Configurações (drag and drop)
-- Cards sempre do mesmo tamanho, em todas as linhas
+- Cards sempre do mesmo tamanho, em todas as linhas, e sempre com os quatro números (produção, refugo, rodando, parado) da mesma sessão do OEE — zero quando a máquina nunca mediu; a página ocupa a altura toda e os gráficos crescem até sobrar só a margem
 - Quando não há sessão ativa, mostra os dados da última sessão finalizada (com indicação visual diferenciada)
 - Máquina em coleta Semi Automática: etiquetas **Crítica** e **IoT**, situação da coleta (rodando, parada com o motivo, sem comunicação, aguardando o WISE), "N paradas sem classificação" e botão de finalizar
 - **Sem a máquina crítica em medição**, as meias-luas não ficam presas na de pior OEE: passam por uma máquina medindo de cada vez, a cada 30 s, dizendo qual é ("2 de 3"). O mesmo no painel de fábrica

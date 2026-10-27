@@ -69,7 +69,13 @@ public record MaquinaLinhaOverviewDto(
     string? SituacaoColeta = null,
     bool? WiseConectado = null,
     int? SemComunicacaoMinutos = null,
-    SessaoDoDiaDto? SessaoDia = null
+    SessaoDoDiaDto? SessaoDia = null,
+    // Números da mesma sessão de onde sai o OEE (a em andamento, senão a última finalizada), para
+    // o card mostrar sempre produção, refugo, rodando e parado — zero quando nunca mediu.
+    int Producao = 0,
+    int Refugo = 0,
+    double TempoRodandoMs = 0,
+    double TempoParadoMs = 0
 );
 
 /// <summary>Resumo da sessão de um dia, para o card do Overview com o filtro por data.</summary>
