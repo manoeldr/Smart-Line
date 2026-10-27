@@ -493,12 +493,15 @@ No Semi Automático, cadastrar WISE, validar entradas e ping são do Administrad
 
 - **Painel de fábrica (26/10)**: tela de TV sem login no endereço do servidor, com as linhas em medição ao vivo, servida por um endpoint anônimo só de leitura
 - **Primeira entrada e caderninho do suporte (26/10)**: Administrador e Desenvolvedor garantidos na subida do backend (instalação nova já tem com quem entrar) e a lista de instalações atendidas na aba Licença, com chave e senha derivadas do MAC
+- **Rede em produção (27/10)**: medição presa ao usuário e ao computador que a iniciou (o servidor é exceção), Auditor e Cliente sempre atrelados a um cliente, estação que perde o servidor guarda as gravações e envia quando a conexão volta (estado do servidor sempre na barra do topo), atualização automática pelo GitHub Releases (repositório público `smartline-atualizacoes`, só Administrador e Desenvolvedor, com aviso das máquinas medindo) e o primeiro teste em campo com servidor, estação e painel no navegador — ciclo 1.1.0 → 1.1.1 validado
+- Overview preenchendo a tela (gauges alternando entre as máquinas em medição quando a crítica não mede, produção da crítica no lugar da linha do tempo, cards sempre com os quatro números), detalhe da máquina ocupando a área toda com a linha do tempo fixa, versão no menu lateral, importação tolerante a sessões de usuários que não vieram no pacote
 
 ### Próximo
 - [ ] Modo Automático: classificação de estado, processamento de leituras, reconexão, serviço de coleta e telas
 
 ### Em aberto
-- [ ] Rede/Multi-usuário — testar em campo um servidor com várias estações (backend escutando a rede, aba Configurações → Servidor e firewall automático já prontos; falta só o teste com um segundo PC real)
+- [ ] Rede/Multi-usuário — primeiro teste em campo feito (27/10: servidor, uma estação e o painel no navegador); falta rodar um turno inteiro com várias estações medindo ao mesmo tempo
+- [ ] Fotos de parada e início de medição não entram na fila da estação sem servidor (só as gravações da medição em andamento)
 - [ ] Levantar os valores numéricos de `WS_Cur_Mode_00100` e `WS_Cur_Prog_00200` (Networks 26 e 27 da FC)
 
 ---
