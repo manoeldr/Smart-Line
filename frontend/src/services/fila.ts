@@ -3,16 +3,18 @@
 // como se tivesse gravado, e o reenvio acontece quando o servidor volta (ver conexaoServidor).
 //
 // O que NÃO entra: recusa de verdade do servidor (400, 403 de outro computador, 404…) — essa
-// volta como erro para a tela, como sempre. Nem a foto da parada (arquivo grande demais para
-// o localStorage): sem servidor, a tela pede para tirar de novo quando a conexão voltar.
+// volta como erro para a tela, como sempre.
 //
 // Toda gravação já carrega o próprio horário no corpo, então chegar mais tarde não muda a
-// medição. A ordem de envio é a de origem, e para na primeira falha. Parada aberta sem
-// servidor ganha um id local ("local-…"); quando o reenvio cria a parada de verdade, os
-// itens seguintes que a citam (fechar) são reescritos com o id do servidor.
+// medição. A ordem de envio é a de origem, e para na primeira falha. Medição iniciada e parada
+// aberta sem servidor ganham um id local ("local-…"); quando o reenvio as cria de verdade, os
+// itens seguintes que as citam (no caminho ou no corpo) são reescritos com o id do servidor.
+// A foto da parada vai como item próprio: o arquivo fica no IndexedDB (fotosLocais.ts) e a
+// fila guarda só a chave.
 import { useSyncExternalStore } from 'react'
-import { api, ehFalhaDeRede } from './api'
+import { api, ehFalhaDeRede, fetchAutenticado } from './api'
 import { marcarSemConexao, quandoReconectar } from './conexaoServidor'
+import { fotosLocais } from './fotosLocais'
 
 const CHAVE = 'smartline.fila'
 const CHAVE_IDS = 'smartline.fila.ids'
@@ -25,8 +27,10 @@ export interface ItemFila {
   metodo: 'post' | 'patch'
   caminho: string
   corpo?: unknown
-  /** Id local que esta gravação cria (parada aberta sem servidor) */
+  /** Id local que esta gravação cria (medição iniciada ou parada aberta sem servidor) */
   criaIdLocal?: string
+  /** Foto de parada: o arquivo está no IndexedDB sob esta chave, e vai como multipart */
+  fotoChave?: string
   /** Última recusa do servidor, quando houve (fica na fila até alguém resolver) */
   erro?: string
 }
@@ -78,7 +82,8 @@ export async function gravarOuGuardar<T>(item: Omit<ItemFila, 'id' | 'criadoEm'>
   }
   try {
     const caminho = substituirIds(item.caminho)
-    return await (item.metodo === 'post' ? api.post<T>(caminho, item.corpo) : api.patch<T>(caminho, item.corpo))
+    const corpo = substituirIdsNoCorpo(item.corpo)
+    return await (item.metodo === 'post' ? api.post<T>(caminho, corpo) : api.patch<T>(caminho, corpo))
   } catch (e) {
     if (!ehFalhaDeRede(e)) throw e
     marcarSemConexao()
@@ -97,6 +102,35 @@ function substituirIds(caminho: string): string {
   return caminho.replace(/local-[0-9a-f-]+/g, achado => ids[achado] ?? achado)
 }
 
+/** O mesmo no corpo (ex.: sessaoId de uma leitura de medição iniciada sem servidor). */
+function substituirIdsNoCorpo(corpo: unknown): unknown {
+  if (corpo === undefined || corpo === null) return corpo
+  return JSON.parse(substituirIds(JSON.stringify(corpo))) as unknown
+}
+
+/**
+ * Guarda a foto de uma parada para enviar quando o servidor voltar (ou quando a parada, aberta
+ * sem servidor, existir lá). Falha só se não houver onde guardar o arquivo.
+ */
+export async function guardarFoto(paradaId: string, arquivo: Blob, descricao: string): Promise<void> {
+  const chave = crypto.randomUUID()
+  await fotosLocais.guardar(chave, arquivo)
+  enfileirar({ descricao, metodo: 'post', caminho: `/paradas/${paradaId}/foto`, fotoChave: chave })
+}
+
+/** Envia uma foto da fila; devolve false se o servidor recusou (a mensagem vai para a fila). */
+async function enviarFoto(item: ItemFila, caminho: string): Promise<boolean> {
+  const arquivo = await fotosLocais.pegar(item.fotoChave!)
+  if (!arquivo) return true // o arquivo se perdeu (armazenamento limpo): não há o que enviar
+  const dados = new FormData()
+  dados.append('foto', arquivo, 'foto.jpg')
+  const res = await fetchAutenticado(`/api${caminho}`, { method: 'POST', body: dados })
+  if ([502, 503, 504].includes(res.status)) throw new TypeError(`Erro ${res.status}`)
+  if (!res.ok) { marcarErro(item, `Erro ${res.status} ao enviar a foto`); return false }
+  await fotosLocais.apagar(item.fotoChave!).catch(() => { /* fica um arquivo órfão, sem efeito */ })
+  return true
+}
+
 let reenviando = false
 
 /** Manda o que está na fila, na ordem; para na primeira falha de rede. */
@@ -107,16 +141,22 @@ export async function reenviarFila(): Promise<void> {
     while (memoria.length > 0) {
       const item = memoria[0]
       const caminho = substituirIds(item.caminho)
-      if (/local-/.test(caminho)) {
-        // Cita uma parada que ainda não existe no servidor e cujo pedido de criação não está
-        // na frente: não tem como enviar. Fica marcado para alguém olhar.
-        marcarErro(item, 'Depende de uma parada que não chegou ao servidor.')
+      const corpo = substituirIdsNoCorpo(item.corpo)
+      if (/local-/.test(caminho) || /local-[0-9a-f-]+/.test(JSON.stringify(corpo ?? null))) {
+        // Cita uma medição ou parada que ainda não existe no servidor e cujo pedido de criação
+        // não está na frente (foi descartado, por exemplo): não tem como enviar.
+        marcarErro(item, 'Depende de uma gravação que não chegou ao servidor.')
         return
       }
       try {
+        if (item.fotoChave) {
+          if (!await enviarFoto(item, caminho)) return
+          gravar(memoria.slice(1))
+          continue
+        }
         const resposta = await (item.metodo === 'post'
-          ? api.post<{ id?: string }>(caminho, item.corpo)
-          : api.patch<{ id?: string }>(caminho, item.corpo))
+          ? api.post<{ id?: string }>(caminho, corpo)
+          : api.patch<{ id?: string }>(caminho, corpo))
         if (item.criaIdLocal && resposta?.id) gravarIds({ ...lerIds(), [item.criaIdLocal]: resposta.id })
         gravar(memoria.slice(1))
       } catch (e) {
@@ -138,7 +178,14 @@ function marcarErro(item: ItemFila, erro: string) {
 
 /** Descarta um item recusado (decisão de quem está na tela). */
 export function descartarDaFila(id: string) {
+  const item = memoria.find(i => i.id === id)
+  if (item?.fotoChave) void fotosLocais.apagar(item.fotoChave).catch(() => { /* idem */ })
   gravar(memoria.filter(i => i.id !== id))
+}
+
+/** Há algo na fila esperando o servidor? */
+export function filaVazia(): boolean {
+  return memoria.length === 0
 }
 
 /** Tenta de novo um item marcado com erro (limpa a marca e reenvia a fila). */

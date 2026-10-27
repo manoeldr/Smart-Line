@@ -29,7 +29,8 @@ public class SessaoService : ISessaoService
             Id = Guid.NewGuid(),
             MaquinaLinhaId = maquinaLinhaId,
             UsuarioId = usuarioId,
-            Inicio = DateTime.UtcNow,
+            // Estação que começou sem servidor manda a hora de verdade; o resto é agora.
+            Inicio = HorarioInformado(req.Inicio),
             Status = StatusSessao.EmAndamento,
             VelocidadeNominal = req.VelocidadeNominal,
             SobreVelocidade = req.SobreVelocidade,
@@ -58,6 +59,18 @@ public class SessaoService : ISessaoService
         await _context.SaveChangesAsync();
 
         return await ToDtoAsync(sessao);
+    }
+
+    /// <summary>
+    /// Horário vindo da estação (gravação guardada sem servidor), desde que não esteja no
+    /// futuro — relógio adiantado ou pedido inventado caem em "agora".
+    /// </summary>
+    private static DateTime HorarioInformado(DateTime? informado)
+    {
+        var agora = DateTime.UtcNow;
+        if (informado is not { } h) return agora;
+        var utc = h.Kind == DateTimeKind.Utc ? h : h.ToUniversalTime();
+        return utc <= agora.AddMinutes(2) ? utc : agora;
     }
 
     public async Task<bool> FecharAsync(Guid sessaoId)
@@ -95,7 +108,9 @@ public class SessaoService : ISessaoService
         var sessao = await _context.Sessoes.FindAsync(sessaoId);
         if (sessao is null) return false;
 
-        var agora = DateTime.UtcNow;
+        // Estação que finalizou sem servidor manda a hora de verdade (nunca antes do início).
+        var agora = HorarioInformado(req.Fim);
+        if (agora < sessao.Inicio) agora = sessao.Inicio;
 
         // Salva a leitura final de produção
         _context.Producoes.Add(new Producao

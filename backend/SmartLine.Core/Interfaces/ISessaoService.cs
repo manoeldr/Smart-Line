@@ -34,18 +34,23 @@ public record SessaoDto(
     string? IniciadaNoComputador = null
 );
 
+/// <param name="Inicio">Quando a medição começou de fato, se a estação gravou sem servidor e só
+/// enviou depois; nulo = agora. Nunca fica no futuro.</param>
 public record AbrirSessaoRequest(
     decimal VelocidadeNominal,
     decimal SobreVelocidade,
     DateTime? PrevisaoTermino,
     string TipoColeta,
-    IList<Guid> CampoMaquinaIds
+    IList<Guid> CampoMaquinaIds,
+    DateTime? Inicio = null
 );
 
+/// <param name="Fim">Quando a medição terminou de fato (estação sem servidor); nulo = agora.</param>
 public record FinalizarSessaoRequest(
     int ProducaoFinal,
     int RefugoFinal,
-    IList<LeituraExtraFinalRequest> Extras
+    IList<LeituraExtraFinalRequest> Extras,
+    DateTime? Fim = null
 );
 
 public record LeituraExtraFinalRequest(Guid CampoMaquinaId, decimal Valor);

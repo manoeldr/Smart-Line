@@ -1,5 +1,5 @@
 import { api } from './api'
-import { gravarOuGuardar } from './fila'
+import { gravarOuGuardar, idLocal } from './fila'
 
 export interface SessaoDto {
   id: string
@@ -64,8 +64,30 @@ export interface SessaoAtivaDto {
 }
 
 export const sessaoService = {
-  abrir: (params: AbrirSessaoParams) =>
-    api.post<SessaoDto>('/sessoes', params),
+  // Sem servidor, a medição nasce com um id local e a hora de agora, e entra na fila; tudo que
+  // vier depois cita esse id, e o reenvio troca pelo id de verdade (ver fila.ts).
+  abrir: (params: AbrirSessaoParams) => {
+    const local = idLocal()
+    const inicio = new Date()
+    return gravarOuGuardar<SessaoDto>(
+      {
+        descricao: `medição iniciada ${inicio.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
+        metodo: 'post', caminho: '/sessoes', corpo: { ...params, inicio: inicio.toISOString() }, criaIdLocal: local,
+      },
+      () => ({
+        id: local,
+        maquinaLinhaId: params.maquinaLinhaId,
+        usuarioId: '',
+        inicio: inicio.toISOString(),
+        fim: null,
+        previsaoTermino: params.previsaoTermino,
+        status: 'EmAndamento',
+        tipoColeta: params.tipoColeta,
+        velocidadeNominal: params.velocidadeNominal,
+        sobreVelocidade: params.sobreVelocidade,
+        camposSelecionados: params.campoMaquinaIds,
+      }))
+  },
 
   fechar: (sessaoId: string) =>
     gravarOuGuardar<void>({ descricao: 'medição encerrada', metodo: 'patch', caminho: `/sessoes/${sessaoId}/fechar` }, () => undefined),
@@ -79,9 +101,10 @@ export const sessaoService = {
       { descricao: 'previsão de término estendida', metodo: 'patch', caminho: `/sessoes/${sessaoId}/estender`, corpo: { previsaoTermino } },
       () => ({ id: sessaoId, previsaoTermino } as SessaoDto)),
 
+  // Leva a hora de agora: se for pela fila, o fim da medição é o de verdade, não o do reenvio.
   finalizar: (sessaoId: string, producaoFinal: number, refugoFinal: number, extras: FinalizarExtra[]) =>
     gravarOuGuardar<void>(
-      { descricao: 'medição finalizada', metodo: 'patch', caminho: `/sessoes/${sessaoId}/finalizar`, corpo: { producaoFinal, refugoFinal, extras } },
+      { descricao: 'medição finalizada', metodo: 'patch', caminho: `/sessoes/${sessaoId}/finalizar`, corpo: { producaoFinal, refugoFinal, extras, fim: new Date().toISOString() } },
       () => undefined),
 
   // Retorna null (não erro) se o usuário não tiver sessão ativa — trata o 404 como resultado normal

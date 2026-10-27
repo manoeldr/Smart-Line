@@ -1,5 +1,6 @@
-import { fetchAutenticado } from './api'
-import { gravarOuGuardar, idLocal, traduzirId, ehIdLocal } from './fila'
+import { ehFalhaDeRede, fetchAutenticado } from './api'
+import { gravarOuGuardar, guardarFoto, idLocal, traduzirId, ehIdLocal, filaVazia } from './fila'
+import { marcarSemConexao } from './conexaoServidor'
 
 function horaCurta(d: Date) {
   return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
@@ -31,19 +32,32 @@ export const paradaService = {
       () => ({ id: paradaId, sessaoId: '', motivoId, inicio: '', fim: fim.toISOString(), fotoPath: null })),
 
   // Envia a foto da parada — usa FormData (multipart), diferente das outras chamadas que são JSON.
-  // Não entra na fila (arquivo grande demais para o localStorage): precisa do servidor na hora.
-  uploadFoto: async (paradaId: string, arquivo: File): Promise<ParadaDto> => {
+  // Sem servidor (ou com a parada ainda só local, ou com fila na frente), a foto fica guardada
+  // no computador e vai com a fila (ver fila.ts); a tela segue como se tivesse enviado.
+  uploadFoto: async (paradaId: string, arquivo: File): Promise<ParadaDto | null> => {
+    const descricao = `foto da parada ${horaCurta(new Date())}`
     const idNoServidor = traduzirId(paradaId)
-    if (ehIdLocal(idNoServidor)) {
-      throw new Error('Sem conexão com o servidor: a parada ainda não foi enviada. Tire a foto de novo quando a conexão voltar.')
+    if (ehIdLocal(idNoServidor) || !filaVazia()) {
+      await guardarFoto(paradaId, arquivo, descricao)
+      return null
     }
     const formData = new FormData()
     formData.append('foto', arquivo)
 
-    const res = await fetchAutenticado(`/api/paradas/${idNoServidor}/foto`, {
-      method: 'POST',
-      body: formData,
-    })
+    let res: Response
+    try {
+      res = await fetchAutenticado(`/api/paradas/${idNoServidor}/foto`, { method: 'POST', body: formData })
+    } catch (e) {
+      if (!ehFalhaDeRede(e)) throw e
+      marcarSemConexao()
+      await guardarFoto(paradaId, arquivo, descricao)
+      return null
+    }
+    if ([502, 503, 504].includes(res.status)) {
+      marcarSemConexao()
+      await guardarFoto(paradaId, arquivo, descricao)
+      return null
+    }
     if (!res.ok) throw new Error(`Erro ${res.status} ao enviar foto`)
     return res.json()
   },

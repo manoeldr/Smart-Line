@@ -88,9 +88,9 @@ Você acompanha a máquina presencialmente e registra o que acontece.
 
 ### Se a estação perder o servidor no meio da medição
 
-Pode continuar. Aparece uma faixa vermelha no alto da medição e, na barra do topo, "Sem conexão com o servidor há X": cada leitura, parada e pausa que você registrar fica **guardada neste computador** e é enviada sozinha, na ordem, assim que o servidor voltar — com o horário em que você registrou, não o do envio. Depois que voltar, a barra do topo mostra "N registros aguardando" até esvaziar.
+Pode continuar — e pode até **começar** uma medição sem servidor. Aparece uma faixa vermelha no alto da medição e, na barra do topo, "Sem conexão com o servidor há X": o início, cada leitura, parada, foto e pausa que você registrar fica **guardado neste computador** e é enviado sozinho, na ordem, assim que o servidor voltar — com o horário em que você registrou, não o do envio. Depois que voltar, a barra do topo mostra "N registros aguardando" até esvaziar.
 
-Dois cuidados: **não feche nem recarregue a tela** enquanto estiver sem servidor (a tela vem dele, e sem ele não volta — o que já estava guardado não se perde, vai quando reabrir conectado); e a **foto da parada** precisa do servidor na hora: sem ele, tire de novo quando voltar. Se o servidor recusar algum registro guardado (por exemplo, a medição foi finalizada por outra pessoa enquanto isso), ele aparece na lista da barra do topo com o motivo, para você tentar de novo ou descartar.
+Um cuidado: **não feche nem recarregue a tela** enquanto estiver sem servidor (a tela vem dele, e sem ele não volta — o que já estava guardado não se perde, vai quando reabrir conectado). Se o servidor recusar algum registro guardado (por exemplo, a medição foi finalizada por outra pessoa enquanto isso, ou alguém iniciou outra na mesma máquina), ele aparece na lista da barra do topo com o motivo, para você tentar de novo ou descartar.
 
 ## 11.7 Medição IoT (aparelho na máquina)
 

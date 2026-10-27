@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import type { Linha, MaquinaLinha } from '../../types'
 import { sessaoService, type SessaoDto } from '../../services/sessaoService'
+import { ehFalhaDeRede } from '../../services/api'
+import { ehIdLocal, traduzirId } from '../../services/fila'
+import { marcarSemConexao } from '../../services/conexaoServidor'
 import { useAuth } from '../../contexts/AuthContext'
 import SelecaoMaquina from './SelecaoMaquina'
 import TelaMedicao from './TelaMedicao'
@@ -17,6 +20,14 @@ interface SessaoAtiva {
 
 const STORAGE_KEY = 'sessaoAtiva'
 const ESTADO_MEDICAO_KEY = 'estadoMedicao'
+
+/** A medição guardada neste computador (a tela de Medição salva a cada mudança). */
+function lerSessaoGuardada(): SessaoAtiva | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? JSON.parse(raw) as SessaoAtiva : null
+  } catch { return null }
+}
 
 export default function Medicao() {
   const { clienteId } = useAuth()
@@ -40,8 +51,27 @@ export default function Medicao() {
   useEffect(() => {
     async function restaurar() {
       if (!clienteId) { setRestaurando(false); return }
+
+      // Medição iniciada sem servidor e que ainda não chegou lá: o servidor não sabe dela, então
+      // ela vem do que está guardado aqui (a fila a envia quando a conexão voltar).
+      const guardada = lerSessaoGuardada()
+      if (guardada && ehIdLocal(guardada.sessao.id) && ehIdLocal(traduzirId(guardada.sessao.id))) {
+        setSessaoAtiva(guardada)
+        setRestaurando(false)
+        return
+      }
+
       try {
-        const ativa = await sessaoService.getSessaoAtivaDoUsuario()
+        let ativa
+        try {
+          ativa = await sessaoService.getSessaoAtivaDoUsuario()
+        } catch (e) {
+          // Sem servidor agora: a medição guardada aqui continua (os apontamentos vão para a fila).
+          if (!ehFalhaDeRede(e) || !guardada) throw e
+          marcarSemConexao()
+          setSessaoAtiva(guardada)
+          return
+        }
         if (!ativa) { setRestaurando(false); return }
 
         const linha: Linha = {

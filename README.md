@@ -179,11 +179,11 @@ Só o nível Desenvolvedor vê o item "Desenvolvedor" no menu, em qualquer insta
 - Sessão iniciada antes desta regra (sem computador gravado) segue operável de qualquer lugar; na virada da meia-noite o dia novo herda o computador do anterior
 
 ### Estação sem servidor (gravações guardadas)
-- Toda gravação da medição Manual — leitura, campo extra, abrir/fechar parada, pausa, estender, finalizar — tenta ir ao servidor; se falhar **por rede** (servidor fora, cabo solto), entra numa **fila no próprio computador** (`localStorage` do aplicativo) e a tela segue como se tivesse gravado. Recusa de verdade do servidor (400, 403 de outro computador…) não entra na fila: aparece como erro, como sempre
-- Toda gravação já leva o próprio horário, então chegar mais tarde não muda a medição. A fila é enviada **na ordem** e para na primeira falha; parada aberta sem servidor nasce com id local e o fechamento é reescrito com o id de verdade no reenvio
+- Toda gravação da medição Manual — iniciar, leitura, campo extra, abrir/fechar parada, foto, pausa, estender, finalizar — tenta ir ao servidor; se falhar **por rede** (servidor fora, cabo solto), entra numa **fila no próprio computador** (`localStorage` do aplicativo) e a tela segue como se tivesse gravado. Recusa de verdade do servidor (400, 403 de outro computador…) não entra na fila: aparece como erro, como sempre
+- Toda gravação já leva o próprio horário (inclusive o início e o fim da medição), então chegar mais tarde não muda a medição. A fila é enviada **na ordem** e para na primeira falha; medição iniciada e parada aberta sem servidor nascem com id local, e o que as cita (caminho ou corpo) é reescrito com o id de verdade no reenvio
 - Um **pulso a cada 10 s** (`GET /api/licenca/status`) alimenta o status na barra do topo e, quando o servidor volta, dispara o reenvio — inclusive de uma fila que sobrou de uma sessão anterior
 - Na **barra do topo**: estação mostra o tempo inteiro "Servidor conectado" / "Sem conexão com o servidor há X"; em qualquer modo, "N registros aguardando" quando há fila. Clicar abre a lista; um item que o servidor recusou fica marcado ali, com **Tentar de novo** e **Descartar** (a fila não envia nada fora de ordem)
-- Fora da fila: a **foto da parada** (arquivo grande para o `localStorage`; sem servidor, a tela pede para tirar de novo quando voltar) e **iniciar uma medição** (a sessão nasce no servidor). A tela da estação vem do servidor: sem ele, a tela já aberta continua, mas não dá para recarregar
+- A **foto da parada** fica no IndexedDB do aplicativo (`fotosLocais.ts`) e vai como item próprio da fila, em multipart, depois que a parada existir no servidor. **Iniciar uma medição** sem servidor também entra na fila: a sessão nasce com id local e a hora real do início (`Inicio` no `POST /api/sessoes`, nunca no futuro), e ao reabrir a tela de Medição ela volta do que está guardado no computador até chegar ao servidor. A tela da estação vem do servidor: sem ele, a tela já aberta continua, mas não dá para recarregar
 
 ### Usabilidade
 - O F5 mantém o que estava aberto: modais, abas, item em edição (pela URL), tema escuro e posição da rolagem
@@ -501,7 +501,6 @@ No Semi Automático, cadastrar WISE, validar entradas e ping são do Administrad
 
 ### Em aberto
 - [ ] Rede/Multi-usuário — primeiro teste em campo feito (27/10: servidor, uma estação e o painel no navegador); falta rodar um turno inteiro com várias estações medindo ao mesmo tempo
-- [ ] Fotos de parada e início de medição não entram na fila da estação sem servidor (só as gravações da medição em andamento)
 - [ ] Levantar os valores numéricos de `WS_Cur_Mode_00100` e `WS_Cur_Prog_00200` (Networks 26 e 27 da FC)
 
 ---

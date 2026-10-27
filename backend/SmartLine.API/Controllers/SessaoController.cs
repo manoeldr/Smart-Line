@@ -36,7 +36,8 @@ public class SessaoController : ControllerBase
                 request.SobreVelocidade,
                 request.PrevisaoTermino,
                 request.TipoColeta,
-                request.CampoMaquinaIds ?? new List<Guid>()
+                request.CampoMaquinaIds ?? new List<Guid>(),
+                request.Inicio
             ),
             // Prende a medição a este computador (ver IGuardaDeMedicao)
             this.Origem().Computador
@@ -117,7 +118,8 @@ public class SessaoController : ControllerBase
             new FinalizarSessaoRequest(
                 request.ProducaoFinal,
                 request.RefugoFinal,
-                request.Extras ?? new List<LeituraExtraFinalRequest>()
+                request.Extras ?? new List<LeituraExtraFinalRequest>(),
+                request.Fim
             )
         );
         if (!sucesso) return NotFound();
@@ -134,19 +136,23 @@ public class SessaoController : ControllerBase
     }
 }
 
+/// <param name="Inicio">Só a estação que começou sem servidor manda (hora real do início).</param>
 public record AbrirSessaoHttpRequest(
     Guid MaquinaLinhaId,
     decimal VelocidadeNominal,
     decimal SobreVelocidade,
     DateTime? PrevisaoTermino,
     string TipoColeta,
-    IList<Guid>? CampoMaquinaIds
+    IList<Guid>? CampoMaquinaIds,
+    DateTime? Inicio = null
 );
 
 public record EstenderSessaoRequest(DateTime PrevisaoTermino);
 
+/// <param name="Fim">Só a estação que finalizou sem servidor manda (hora real do fim).</param>
 public record FinalizarSessaoHttpRequest(
     int ProducaoFinal,
     int RefugoFinal,
-    IList<LeituraExtraFinalRequest>? Extras
+    IList<LeituraExtraFinalRequest>? Extras,
+    DateTime? Fim = null
 );
