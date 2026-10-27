@@ -23,6 +23,8 @@ export interface MaquinaDashboardDto {
   aoVivo: boolean
   situacaoAoVivo: SituacaoColeta | null
   acompanhamentoId: string | null
+  // A sessão que o card mostra: o detalhe abre nela (num dia passado, a última da máquina é outra)
+  sessaoId: string | null
 }
 
 // Visão geral da linha: OEE pela máquina crítica (a de pior OEE, se houver mais de uma; sem
@@ -44,6 +46,7 @@ export interface MaquinaResumoLinhaDto {
   disponibilidade: number
   performance: number | null
   qualidade: number
+  sessaoId: string | null
 }
 
 export interface TempoParadoMaquinaDto {

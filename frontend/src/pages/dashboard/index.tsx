@@ -155,6 +155,11 @@ export default function Dashboard() {
     setMaquinaLinhaSelecionada(maquinaLinhaId)
   }
 
+  // O detalhe abre na sessão que o card mostra (a do dia filtrado), não na última da máquina.
+  const sessaoSelecionada = maquinaLinhaSelecionada === null
+    ? null
+    : (visao === 'linha' ? linhaGeral?.maquinas : dados)?.find(m => m.maquinaLinhaId === maquinaLinhaSelecionada)?.sessaoId ?? null
+
   // "Só em medição" só faz sentido hoje (num dia passado nenhuma máquina está ao vivo).
   const filtrarEmMedicao = soEmMedicao && dataFiltro === null
   const dadosVisiveis = filtrarEmMedicao ? dados.filter(m => m.aoVivo) : dados
@@ -240,6 +245,7 @@ export default function Dashboard() {
       <MaquinaDetalheModal
         open={maquinaLinhaSelecionada !== null}
         maquinaLinhaId={maquinaLinhaSelecionada}
+        sessaoId={sessaoSelecionada}
         onFechar={() => setMaquinaLinhaSelecionada(null)}
       />
     </div>

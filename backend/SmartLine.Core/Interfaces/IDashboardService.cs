@@ -65,7 +65,8 @@ public record MaquinaResumoLinhaDto(
     int NumParadas,
     double Disponibilidade = 0,
     double? Performance = null,
-    double Qualidade = 0
+    double Qualidade = 0,
+    string? SessaoId = null
 );
 
 /// <summary>Tempo parado de uma máquina (numa hora ou num motivo); Quantidade = quantas paradas (só por motivo).</summary>
@@ -105,5 +106,6 @@ public record MaquinaDashboardDto(
     DateTime? SessaoFim = null,
     bool AoVivo = false,
     string? SituacaoAoVivo = null,
-    string? AcompanhamentoId = null
+    string? AcompanhamentoId = null,
+    string? SessaoId = null
 );

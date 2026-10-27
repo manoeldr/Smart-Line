@@ -75,7 +75,9 @@ public class DashboardService : IDashboardService
                 AoVivo: emAndamento,
                 SituacaoAoVivo: !emAndamento ? null
                     : sessao.Paradas.Any(p => p.Fim is null) ? "Parada" : "Rodando",
-                AcompanhamentoId: emAndamento ? sessao.AcompanhamentoId?.ToString() : null));
+                AcompanhamentoId: emAndamento ? sessao.AcompanhamentoId?.ToString() : null,
+                // A sessão do card: o detalhe abre nela (num dia passado, a "última" seria outra).
+                SessaoId: sessao.Id.ToString()));
         }
 
         return resultado;
@@ -155,7 +157,8 @@ public class DashboardService : IDashboardService
                 NumParadas: motivos.Sum(m => m.Quantidade),
                 Disponibilidade: oee.Disponibilidade,
                 Performance: oee.Performance,
-                Qualidade: oee.Qualidade));
+                Qualidade: oee.Qualidade,
+                SessaoId: sessao.Id.ToString()));
         }
 
         var paradasPorMotivo = porMotivo
