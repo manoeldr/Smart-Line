@@ -56,8 +56,22 @@ function gravarIds(ids: Record<string, string>) {
 let memoria: ItemFila[] = ler()
 const ouvintes = new Set<() => void>()
 
+/**
+ * Id novo. crypto.randomUUID só existe em página segura (https ou localhost): numa estação a
+ * tela vem de http://<ip do servidor>, e ali ele não está lá — daí o getRandomValues, que existe
+ * em qualquer página.
+ */
+export function novoId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 export function idLocal(): string {
-  return `local-${crypto.randomUUID()}`
+  return `local-${novoId()}`
 }
 
 export function ehIdLocal(id: string): boolean {
@@ -93,7 +107,7 @@ export async function gravarOuGuardar<T>(item: Omit<ItemFila, 'id' | 'criadoEm'>
 }
 
 function enfileirar(item: Omit<ItemFila, 'id' | 'criadoEm'>) {
-  gravar([...memoria, { ...item, id: crypto.randomUUID(), criadoEm: new Date().toISOString() }])
+  gravar([...memoria, { ...item, id: novoId(), criadoEm: new Date().toISOString() }])
 }
 
 /** Troca ids locais já reenviados pelos do servidor, em qualquer lugar do caminho. */
@@ -113,7 +127,7 @@ function substituirIdsNoCorpo(corpo: unknown): unknown {
  * sem servidor, existir lá). Falha só se não houver onde guardar o arquivo.
  */
 export async function guardarFoto(paradaId: string, arquivo: Blob, descricao: string): Promise<void> {
-  const chave = crypto.randomUUID()
+  const chave = novoId()
   await fotosLocais.guardar(chave, arquivo)
   enfileirar({ descricao, metodo: 'post', caminho: `/paradas/${paradaId}/foto`, fotoChave: chave })
 }

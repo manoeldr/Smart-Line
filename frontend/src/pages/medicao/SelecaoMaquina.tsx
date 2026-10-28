@@ -193,10 +193,11 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
   }
 
   const podeAbrirModal = !!maquinaSelecionada && !maquinaSelecionada.sessaoAtiva && !loadingExterno
-  // Sem contador de produção, não há velocidade nominal pra validar — só precisa ter máquina selecionada
-  const podeConfirmar = maquinaSelecionada?.medeProducao
+  // Sem contador de produção, não há velocidade nominal pra validar. A previsão de término é
+  // obrigatória na medição Manual: é ela que encerra uma medição esquecida aberta.
+  const podeConfirmar = (maquinaSelecionada?.medeProducao
     ? !!velocidadeNominal && Number(velocidadeNominal) > 0
-    : true
+    : true) && !!previsaoTermino
 
   // Seletor "Forma de medição" — compartilhado entre o conteúdo Manual e o Semi Automático.
   const seletorForma = (
@@ -383,15 +384,16 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
 
               {/* Previsão de término */}
               <div>
-                <label className={label}>Previsão de término</label>
+                <label className={label}>Previsão de término *</label>
                 <input
                   type="time"
                   value={previsaoTermino}
                   onChange={e => setPrevisaoTermino(e.target.value)}
                   className={inputMdFull}
+                  required
                 />
                 <p className="text-[10px] text-texto-3 mt-1">
-                  Ao atingir este horário, a medição será finalizada automaticamente após 5 minutos
+                  Obrigatória. Ao atingir este horário, a medição será finalizada automaticamente após 5 minutos
                 </p>
               </div>
             </div>
