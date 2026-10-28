@@ -10,12 +10,16 @@ import { linhaService } from '../../services/linhaService'
 import { useAuth } from '../../contexts/AuthContext'
 import type { Cliente, Linha } from '../../types'
 import { useManterRolagem } from '../../hooks/useManterRolagem'
-import { iniciarPulso } from '../../services/conexaoServidor'
+import { iniciarPulso, useConexaoServidor } from '../../services/conexaoServidor'
+import { situacaoDesktop } from '../../utils/desktop'
 
 export default function Layout() {
   const { usuario, clienteId, setClienteId, linhaId, setLinhaId } = useAuth()
   // Pulso com o servidor: status na barra do topo e reenvio da fila quando ele voltar
   useEffect(() => iniciarPulso(), [])
+  const conexao = useConexaoServidor()
+  // Estação sem servidor: a tela já aberta continua, mas só a medição Manual funciona de verdade
+  const estacaoSemServidor = situacaoDesktop()?.modoCliente === true && conexao.conectado === false
   const superAdmin = usuario?.nivel === 'Administrador' || usuario?.nivel === 'Desenvolvedor'
   // Linhas do cliente atual, para o seletor do topo
   const [linhas, setLinhas] = useState<Linha[]>([])
@@ -90,6 +94,14 @@ export default function Layout() {
           onOpenFiltro={handleOpenFiltro}
           onOpenSeletor={() => setSeletorOpen(prev => !prev)}
         />
+        {estacaoSemServidor && (
+          <div className="flex-shrink-0 bg-red-50 dark:bg-red-950 border-b border-red-200 dark:border-red-800 px-4 py-2 text-xs text-red-700 dark:text-red-300">
+            <span className="font-medium">Sem conexão com o servidor.</span> Dá para iniciar e apontar medições Manuais
+            (ficam guardadas neste computador e vão sozinhas quando o servidor voltar); as outras telas mostram o que foi
+            carregado por último ou ficam vazias. Para trabalhar com os dados deste computador, clique no status do
+            servidor no topo e desconecte-se.
+          </div>
+        )}
         <div ref={areaRolagemRef} className="flex-1 overflow-y-auto">
           <Outlet context={{ dataFiltro, setDataFiltro, filtroOpen, setFiltroOpen }} />
         </div>

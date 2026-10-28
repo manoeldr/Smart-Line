@@ -1,6 +1,34 @@
 import { computadorLocal } from '../utils/desktop'
+import { estadoConexao, marcarSemConexao } from './conexaoServidor'
 
 const BASE_URL = '/api'
+
+// Uma chamada não espera mais que isso: numa estação com o servidor fora do alcance, o fetch
+// podia ficar meio minuto pendurado e a tela parecia travada.
+const TEMPO_LIMITE_MS = 15_000
+
+// Leituras que a medição Manual precisa para começar e apontar sem servidor: a última resposta
+// boa fica guardada neste computador e é devolvida quando a chamada falha por rede. Só estas —
+// o resto (Overview, Dashboard…) é "agora" e não pode vir velho sem avisar.
+const LEITURAS_GUARDADAS = [
+  /^\/clientes$/,
+  /^\/clientes\/[^/?]+$/,
+  /^\/clientes\/[^/?]+\/linhas$/,
+  /^\/maquinas\/[^/?]+\/motivos-parada$/,
+  /^\/configuracao\/maquinas\/[^/?]+\/campos$/,
+]
+const CHAVE_GUARDADA = 'smartline.leitura.'
+
+function guardaLeitura(path: string, options?: RequestInit): boolean {
+  return (!options?.method || options.method === 'GET') && LEITURAS_GUARDADAS.some(r => r.test(path))
+}
+
+function leituraGuardada<T>(path: string): T | undefined {
+  try {
+    const guardado = localStorage.getItem(CHAVE_GUARDADA + path)
+    return guardado ? JSON.parse(guardado) as T : undefined
+  } catch { return undefined }
+}
 
 // Toda chamada diz de qual computador saiu (só o aplicativo instalado sabe). O servidor usa
 // isso para deixar a medição ser apontada apenas no computador em que foi iniciada.
@@ -13,19 +41,43 @@ function cabecalhoComputador(): Record<string, string> {
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const token = localStorage.getItem('token')
+  const guardar = guardaLeitura(path, options)
 
-  // no-store: os dados mudam a cada gravação e o navegador não pode reaproveitar uma resposta
-  // antiga (ex.: a página HTML que o backend devolvia antes de um endereço novo existir).
-  const res = await fetch(`${BASE_URL}${path}`, {
-    cache: 'no-store',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...cabecalhoComputador(),
-      ...options?.headers,
-    },
-  })
+  // Já se sabe que o servidor caiu (pulso): falha na hora em vez de esperar o tempo limite em
+  // cada chamada. O pulso continua tentando a cada 10 s e é ele que destrava.
+  if (estadoConexao().conectado === false) {
+    const guardado = guardar ? leituraGuardada<T>(path) : undefined
+    if (guardado !== undefined) return guardado
+    throw new TypeError('Sem conexão com o servidor')
+  }
+
+  const controle = new AbortController()
+  const limite = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS)
+  let res: Response
+  try {
+    // no-store: os dados mudam a cada gravação e o navegador não pode reaproveitar uma resposta
+    // antiga (ex.: a página HTML que o backend devolvia antes de um endereço novo existir).
+    res = await fetch(`${BASE_URL}${path}`, {
+      cache: 'no-store',
+      signal: controle.signal,
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...cabecalhoComputador(),
+        ...options?.headers,
+      },
+    })
+  } catch (e) {
+    if (ehFalhaDeRede(e)) {
+      marcarSemConexao()
+      const guardado = guardar ? leituraGuardada<T>(path) : undefined
+      if (guardado !== undefined) return guardado
+    }
+    throw e
+  } finally {
+    clearTimeout(limite)
+  }
 
   // Login expirado (o token vale 8 h) ou inválido: volta para o login, guardando onde estava
   // para retornar depois de entrar. O próprio login responde 401 com senha errada: esse segue.
@@ -41,7 +93,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   }
 
   if (res.status === 204) return undefined as T
-  return res.json()
+  const dados = await res.json() as T
+  if (guardar) {
+    try { localStorage.setItem(CHAVE_GUARDADA + path, JSON.stringify(dados)) } catch { /* sem espaço: só não guarda */ }
+  }
+  return dados
 }
 
 // Chave com o endereço a voltar depois do login (usada pela tela de login).

@@ -61,6 +61,11 @@ function registrar(conectado: boolean) {
   if (voltou) aoReconectar.forEach(f => f())
 }
 
+/** O estado agora, fora de componente (api.ts falha rápido quando já se sabe que o servidor caiu). */
+export function estadoConexao(): EstadoConexao {
+  return estado
+}
+
 /** Marca "sem conexão" na hora, quando uma chamada falhou por rede — sem esperar o próximo pulso. */
 export function marcarSemConexao() {
   if (estado.conectado !== false) registrar(false)
