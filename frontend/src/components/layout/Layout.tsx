@@ -35,11 +35,9 @@ export default function Layout() {
     if (superAdmin) {
       clienteService.getAll().then(data => {
         setClientes(data)
-        const atual = data.find(c => c.id === clienteId) ?? null
-        setClienteAtual(atual)
-        // Sem cliente escolhido (abriu o sistema agora): o seletor já abre para escolher um,
-        // em vez de cair no primeiro da lista sem ninguém perceber.
-        if (!atual && data.length > 0) setSeletorOpen(true)
+        // Sem cliente escolhido (abriu o sistema agora): fica em branco até a pessoa escolher
+        // no topo ("Selecionar cliente"), em vez de cair no primeiro da lista sem perceber.
+        setClienteAtual(data.find(c => c.id === clienteId) ?? null)
       })
     } else if (clienteId) {
       // Cliente fixo no cadastro: só o nome, para o topo

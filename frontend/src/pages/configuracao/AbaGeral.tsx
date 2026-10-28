@@ -31,7 +31,7 @@ export default function AbaGeral() {
       {/* ── Atalho (o pacote é uma pasta descompactada: o atalho é o jeito de achar o programa) ── */}
       <div className={cardPadded}>
         <p className="text-sm font-medium text-texto mb-1">Atalho na área de trabalho</p>
-        {noDesktop() || !situacao ? (
+        {!noDesktop() || !situacao ? (
           <p className="text-xs text-texto-3">
             O atalho é criado pelo Smart Line Scan instalado no computador. Abra o programa lá e volte nesta aba.
           </p>
