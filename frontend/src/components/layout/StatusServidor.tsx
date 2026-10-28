@@ -101,7 +101,7 @@ export default function StatusServidor() {
               </p>
               {desconectando
                 ? <p className="text-xs text-texto-2">{desconectando}</p>
-                : <button onClick={desconectar} className={`${btnSecondarySm} self-start`}>Desconectar do servidor e seguir no modo local</button>}
+                : <button onClick={desconectar} className={`${btnDangerSm} self-start !border-red-500 dark:!border-red-500`}>Desconectar-se do servidor</button>}
             </div>
           )}
           {pendentes === 0 ? (
