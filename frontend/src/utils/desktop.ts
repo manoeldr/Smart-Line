@@ -21,6 +21,8 @@ export interface SituacaoDesktop {
   computador: string
   /** Versão do programa neste computador ("1.1.0"), para comparar com a última publicada */
   versao: string
+  /** Tema escolhido neste computador ("light"/"dark"); nulo = nunca escolheu */
+  tema?: string | null
 }
 
 declare global {

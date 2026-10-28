@@ -7,7 +7,12 @@
     <title>Smart Line Scan</title>
     <script>
       // Tema escuro guardado (ThemeContext): aplica antes de desenhar a tela, para não piscar.
-      try { if (localStorage.getItem('smartline.tema') === 'dark') document.documentElement.classList.add('dark') } catch (e) {}
+      // No programa instalado o tema é do computador (window.smartlineDesktop.tema), e vale em
+      // qualquer servidor; no navegador fica guardado por endereço.
+      try {
+        var tema = (window.smartlineDesktop && window.smartlineDesktop.tema) || localStorage.getItem('smartline.tema')
+        if (tema === 'dark') document.documentElement.classList.add('dark')
+      } catch (e) {}
     </script>
   </head>
   <body>

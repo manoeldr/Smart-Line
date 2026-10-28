@@ -57,7 +57,7 @@ if (Test-Path (Join-Path $destino '.env')) { $envAnterior = Get-Content (Join-Pa
 $guardados = Join-Path $backend 'publish-desktop.dados-anteriores'
 Remove-Item $guardados -Recurse -Force -ErrorAction SilentlyContinue
 New-Item $guardados -ItemType Directory | Out-Null
-foreach ($nome in @('smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'navegador', 'SmartLine.Desktop.exe.WebView2', 'ultimo-servidor.txt')) {
+foreach ($nome in @('smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'navegador', 'SmartLine.Desktop.exe.WebView2', 'ultimo-servidor.txt', 'preferencias.json')) {
     $origem = Join-Path $destino $nome
     if (Test-Path $origem) { Copy-Item $origem (Join-Path $guardados $nome) -Recurse -Force }
 }
@@ -111,7 +111,7 @@ if ($Zip) {
     $itens = Get-ChildItem $destino -Force | Where-Object {
         $_.Name -notlike 'smartline.db*' -and $_.Name -ne 'ImagesStopReason' -and
         $_.Name -ne 'versao-anterior' -and $_.Name -ne 'atualizacao.log' -and $_.Name -ne 'atualizacao-falhou.txt' -and
-        $_.Name -ne 'ultimo-servidor.txt' -and
+        $_.Name -ne 'ultimo-servidor.txt' -and $_.Name -ne 'preferencias.json' -and
         # Dados da tela deste PC (login, fila sem servidor): nunca vão para outro computador
         $_.Name -ne 'navegador' -and $_.Name -notlike '*.WebView2'
     }

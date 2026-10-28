@@ -31,6 +31,14 @@ public partial class Form1 : Form
     // Configurações → Servidor já vir preenchida)
     private string _enderecoServidor = "";
 
+    // Preferências que são DESTE computador, e não da tela de um servidor: o tema. O localStorage
+    // é por endereço, então o tema escolhido no modo local não valia na tela do servidor (e
+    // vice-versa) — a estação "mudava de tema" ao conectar. Fica em preferencias.json ao lado do .exe.
+    private const string NomeArquivoPreferencias = "preferencias.json";
+    private string? _tema;
+    // Id do script que injeta window.smartlineDesktop: trocado quando a situação muda (servidor, tema)
+    private string? _idScriptSituacao;
+
     public Form1()
     {
         InitializeComponent();
@@ -52,6 +60,7 @@ public partial class Form1 : Form
         {
             AvisarSeAtualizacaoFalhou();
             LerConfiguracaoServidor();
+            LerPreferencias();
 
             if (!_modoCliente)
             {
@@ -77,8 +86,7 @@ public partial class Form1 : Form
             // A tela Configurações → Servidor precisa saber como ESTE computador está configurado.
             // Pela API não dava: em modo cliente a tela vem do servidor, e uma chamada de API
             // configuraria o servidor, não esta estação. O aplicativo é sempre o PC local.
-            await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-                $"window.smartlineDesktop = {SituacaoDesteComputador()};");
+            await InjetarSituacaoAsync();
             // Cache de disco fora antes de abrir: a tela de uma versão nova (ou de outro servidor)
             // tem que ser a nova, não a guardada. Login e preferências não são tocados.
             try { await _webView.CoreWebView2.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache); }
@@ -107,6 +115,40 @@ public partial class Form1 : Form
         }
         catch { /* não deu para aproveitar: começa uma pasta nova (só pede o login de novo) */ }
         return await CoreWebView2Environment.CreateAsync(userDataFolder: pasta);
+    }
+
+    /// <summary>Põe (ou troca) o window.smartlineDesktop que toda página recebe antes de rodar.</summary>
+    private async Task InjetarSituacaoAsync()
+    {
+        if (_idScriptSituacao is { } anterior)
+            _webView.CoreWebView2.RemoveScriptToExecuteOnDocumentCreated(anterior);
+        _idScriptSituacao = await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
+            $"window.smartlineDesktop = {SituacaoDesteComputador()};");
+    }
+
+    private void LerPreferencias()
+    {
+        try
+        {
+            var caminho = Path.Combine(AppContext.BaseDirectory, NomeArquivoPreferencias);
+            if (!File.Exists(caminho)) return;
+            using var doc = JsonDocument.Parse(File.ReadAllText(caminho));
+            if (doc.RootElement.TryGetProperty("tema", out var tema) && tema.ValueKind == JsonValueKind.String)
+                _tema = tema.GetString();
+        }
+        catch { /* arquivo estranho: segue sem preferência */ }
+    }
+
+    private async Task SalvarTemaAsync(string tema)
+    {
+        _tema = tema == "dark" ? "dark" : "light";
+        try
+        {
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, NomeArquivoPreferencias),
+                JsonSerializer.Serialize(new { tema = _tema }));
+        }
+        catch { /* sem permissão de escrita: vale só nesta abertura */ }
+        await InjetarSituacaoAsync();
     }
 
     // Lê o servidor.txt ao lado do .exe. Se não existir, cria vazio (fica fácil de achar e editar
@@ -207,6 +249,7 @@ public partial class Form1 : Form
     //     servidor.txt DESTE computador e reinicia o aplicativo;
     //   { "tipo": "liberarFirewall" } — cria as regras de entrada do Windows (pede elevação);
     //   { "tipo": "criarAtalho" } — cria o atalho "Smart Line Scan" na área de trabalho;
+    //   { "tipo": "salvarTema", "tema": "light"|"dark" } — tema deste computador (preferencias.json);
     //   { "tipo": "atualizar", "url", "versao" } — baixa o pacote da release, troca os arquivos
     //     deste computador e reabre o programa (ver AtualizarAsync).
     private async void WebView_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -225,7 +268,10 @@ public partial class Form1 : Form
                     await TestarServidorAsync(Campo("endereco"));
                     return;
                 case "salvarServidor":
-                    SalvarServidor(Campo("modo"), Campo("endereco"));
+                    await TrocarServidorAsync(Campo("modo"), Campo("endereco"));
+                    return;
+                case "salvarTema":
+                    await SalvarTemaAsync(Campo("tema"));
                     return;
                 case "liberarFirewall":
                     await LiberarFirewallAsync();
@@ -356,6 +402,8 @@ public partial class Form1 : Form
         modoCliente = _modoCliente,
         endereco = _enderecoServidor,
         porta = PortaPadrao,
+        // Tema escolhido neste computador (vale em qualquer servidor que a tela mostre)
+        tema = _tema,
         ips = IpsDaRede(),
         // Nome do computador: vai em toda chamada à API (cabeçalho X-SmartLine-Computador) e é
         // o que prende a medição ao PC em que ela foi iniciada.
@@ -482,8 +530,13 @@ public partial class Form1 : Form
         }
     }
 
-    /// <summary>Grava o servidor.txt deste computador e reinicia o aplicativo para valer.</summary>
-    private void SalvarServidor(string modo, string endereco)
+    /// <summary>
+    /// Conecta este computador a um servidor, ou volta ao modo local, sem fechar o programa:
+    /// troca o endereço que a tela mostra (e sobe ou derruba o backend local conforme o caso).
+    /// Vale até fechar — a próxima abertura é local (ver o comentário no topo). O endereço fica
+    /// em ultimo-servidor.txt para a aba Servidor já vir preenchida.
+    /// </summary>
+    private async Task TrocarServidorAsync(string modo, string endereco)
     {
         var comoCliente = modo == "cliente";
         var valor = comoCliente ? endereco.Trim() : "";
@@ -494,23 +547,59 @@ public partial class Form1 : Form
             return;
         }
 
-        try
+        if (comoCliente)
         {
-            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, NomeArquivoServidor), valor);
+            // Só troca se o servidor estiver lá: sem resposta, a tela atual continua como está.
+            var url = valor.Contains(':') ? $"http://{valor}" : $"http://{valor}:{PortaPadrao}";
+            using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) })
+            {
+                try
+                {
+                    var resposta = await http.GetAsync($"{url}/api/licenca/status");
+                    if (!resposta.IsSuccessStatusCode && (int)resposta.StatusCode != 403)
+                        throw new InvalidOperationException($"código {(int)resposta.StatusCode}");
+                }
+                catch (Exception ex)
+                {
+                    Responder(new { tipo = "servidorSalvo", ok = false, mensagem = $"Não foi possível conectar ao servidor em {valor} ({ex.Message}). Confira o endereço e se o servidor está ligado." });
+                    return;
+                }
+            }
+
+            try { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, NomeArquivoUltimoServidor), valor); }
+            catch { /* sem permissão de escrita: só não lembra o endereço */ }
+
+            Responder(new { tipo = "servidorSalvo", ok = true, mensagem = $"Conectando ao servidor {valor}..." });
+            _modoCliente = true;
+            _enderecoServidor = valor;
+            _urlBackend = url;
+            // A tela vem do servidor agora: o backend deste computador não tem mais o que fazer.
+            EncerrarBackend();
         }
-        catch (Exception ex)
+        else
         {
-            Responder(new { tipo = "servidorSalvo", ok = false, mensagem = $"Não foi possível gravar a configuração: {ex.Message}" });
-            return;
+            Responder(new { tipo = "servidorSalvo", ok = true, mensagem = "Voltando ao modo local..." });
+            _modoCliente = false;
+            _urlBackend = "http://localhost:5278";
+            if (_processoBackend is not { HasExited: false })
+            {
+                IniciarBackend();
+                await AguardarBackendSubirAsync();
+            }
         }
 
-        Responder(new { tipo = "servidorSalvo", ok = true, mensagem = comoCliente
-            ? "O Smart Line Scan vai reiniciar conectado ao servidor. Ao fechar, volta a abrir no modo local."
-            : "Configuração salva. O Smart Line Scan vai reiniciar." });
-        // Deixa a tela mostrar o aviso antes de fechar.
-        var reinicio = new System.Windows.Forms.Timer { Interval = 1500 };
-        reinicio.Tick += (_, _) => { reinicio.Stop(); Application.Restart(); };
-        reinicio.Start();
+        await InjetarSituacaoAsync();
+        _webView.CoreWebView2.Navigate(_urlBackend);
+    }
+
+    private void EncerrarBackend()
+    {
+        try
+        {
+            if (_processoBackend is { HasExited: false }) _processoBackend.Kill(entireProcessTree: true);
+        }
+        catch { /* já saiu */ }
+        _processoBackend = null;
     }
 
     /// <summary>
@@ -700,7 +789,7 @@ public partial class Form1 : Form
         $destino = '{{destino.TrimEnd('\\').Replace("'", "''")}}'
         $registro = Join-Path $destino 'atualizacao.log'
         # O que é desta instalação e não vem no pacote
-        $manter = @('.env', 'servidor.txt', 'ultimo-servidor.txt', 'smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'atualizacao.log', 'navegador', 'SmartLine.Desktop.exe.WebView2', 'SmartLineScan.exe.WebView2')
+        $manter = @('.env', 'servidor.txt', 'ultimo-servidor.txt', 'preferencias.json', 'smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'atualizacao.log', 'navegador', 'SmartLine.Desktop.exe.WebView2', 'SmartLineScan.exe.WebView2')
 
         function Anotar($texto) {
             Add-Content $registro "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $texto"

@@ -48,7 +48,7 @@ export default function StatusServidor() {
   }), [])
 
   function desconectar() {
-    setDesconectando('Reiniciando no modo local...')
+    setDesconectando('Voltando ao modo local...')
     pedirAoDesktop({ tipo: 'salvarServidor', modo: 'servidor', endereco: '' })
   }
 
@@ -96,8 +96,8 @@ export default function StatusServidor() {
             <div className="flex flex-col gap-1.5 border-b border-borda-suave pb-2">
               <p className="text-xs text-texto-3">
                 Este computador está conectado ao servidor {situacaoDesktop()?.endereco}. Para trabalhar sem ele, volte ao modo local:
-                o programa reinicia com os dados deste computador. Uma medição em andamento continua guardada no servidor,
-                e o que ficou aguardando aqui vai quando você se conectar a ele de novo.
+                a tela troca para os dados deste computador, sem fechar o programa. Uma medição em andamento continua guardada
+                no servidor, e o que ficou aguardando aqui vai quando você se conectar a ele de novo.
               </p>
               {desconectando
                 ? <p className="text-xs text-texto-2">{desconectando}</p>

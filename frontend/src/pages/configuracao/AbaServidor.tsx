@@ -92,7 +92,7 @@ export default function AbaServidor() {
             marcada={papel === 'cliente'}
             onClick={() => escolher('cliente')}
             titulo="Conectar-se a um servidor"
-            descricao="Só mostra as telas: os dados ficam no computador servidor. Vale até fechar o programa: ao abrir de novo, ele começa no modo local."
+            descricao="Só mostra as telas: os dados ficam no computador servidor. Vale até fechar o programa: ao abrir de novo, ele começa no modo local. Para voltar antes, use esta aba ou o status do servidor no topo."
           />
         </div>
 
@@ -141,7 +141,7 @@ export default function AbaServidor() {
           <button onClick={salvar} disabled={!podeSalvar} className={btnPrimary}>Salvar</button>
           {mudou && (
             <span className="text-[11px] text-texto-3">
-              O Smart Line Scan vai reiniciar para a mudança valer.
+              A tela troca na hora, sem fechar o programa.
             </span>
           )}
           {!mudou && (

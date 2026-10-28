@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
+import { situacaoDesktop, pedirAoDesktop } from '../utils/desktop'
 
 type Theme = 'light' | 'dark'
 
@@ -18,9 +19,14 @@ export function useTheme() {
 
 // O tema escolhido fica guardado neste navegador (F5 e próximas visitas voltam nele). O
 // index.html aplica a classe antes do React subir, para a tela não piscar clara.
+// No programa instalado, o tema é do COMPUTADOR (o aplicativo guarda e informa em
+// window.smartlineDesktop.tema): o localStorage é por endereço, e sem isso a estação mudava
+// de tema ao conectar a um servidor.
 const CHAVE_TEMA = 'smartline.tema'
 
 function temaGuardado(): Theme {
+  const doComputador = situacaoDesktop()?.tema
+  if (doComputador === 'dark' || doComputador === 'light') return doComputador
   try {
     return localStorage.getItem(CHAVE_TEMA) === 'dark' ? 'dark' : 'light'
   } catch {
@@ -37,7 +43,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme])
 
   function toggleTheme() {
-    setTheme(prev => prev === 'light' ? 'dark' : 'light')
+    setTheme(prev => {
+      const novo = prev === 'light' ? 'dark' : 'light'
+      pedirAoDesktop({ tipo: 'salvarTema', tema: novo })
+      return novo
+    })
   }
 
   return (
