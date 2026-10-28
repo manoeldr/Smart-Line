@@ -218,8 +218,19 @@ app.MapControllers();
 // Serve o frontend buildado (React) a partir de wwwroot, quando presente.
 // Em desenvolvimento, o frontend roda separado via `npm run dev` (porta 5173) e não usa isso.
 // Na versão empacotada (.exe), o frontend já vem buildado dentro de wwwroot, servido pelo mesmo processo.
+// O index.html nunca fica em cache: depois de uma atualização, a tela precisa ser a nova na
+// hora (os assets têm hash no nome e podem ficar guardados à vontade). Sem isso o WebView2
+// reaproveitava o HTML antigo por horas e a versão nova parecia não ter mudado nada.
+var arquivosEstaticos = new StaticFileOptions
+{
+    OnPrepareResponse = contexto =>
+    {
+        if (contexto.File.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase))
+            contexto.Context.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
+    }
+};
 app.UseDefaultFiles();
-app.UseStaticFiles();
-app.MapFallbackToFile("index.html");
+app.UseStaticFiles(arquivosEstaticos);
+app.MapFallbackToFile("index.html", arquivosEstaticos);
 
 app.Run();

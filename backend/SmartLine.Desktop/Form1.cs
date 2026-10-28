@@ -79,6 +79,10 @@ public partial class Form1 : Form
             // configuraria o servidor, não esta estação. O aplicativo é sempre o PC local.
             await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
                 $"window.smartlineDesktop = {SituacaoDesteComputador()};");
+            // Cache de disco fora antes de abrir: a tela de uma versão nova (ou de outro servidor)
+            // tem que ser a nova, não a guardada. Login e preferências não são tocados.
+            try { await _webView.CoreWebView2.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache); }
+            catch { /* sem limpar: o servidor também manda o index.html como "não guardar" */ }
             _webView.CoreWebView2.Navigate(_urlBackend);
         }
         catch (Exception ex)
