@@ -11,9 +11,10 @@ import AbaExportImport from './AbaExportImport'
 import AbaDispositivosIot from './AbaDispositivosIot'
 import AbaRelatorio from './AbaRelatorio'
 import AbaServidor from './AbaServidor'
+import AbaGeral from './AbaGeral'
 import { tabButton } from '../../styles/tables'
 
-type Aba = 'usuarios' | 'clientes' | 'maquinas' | 'dispositivos' | 'relatorio' | 'servidor' | 'exportimport'
+type Aba = 'geral' | 'usuarios' | 'clientes' | 'maquinas' | 'dispositivos' | 'relatorio' | 'servidor' | 'exportimport'
 
 export default function Configuracao() {
   const { usuario } = useAuth()
@@ -23,6 +24,7 @@ export default function Configuracao() {
   const [params, setParams] = useSearchParams()
 
   const abas: { id: Aba; label: string; niveis: string[] }[] = [
+    { id: 'geral', label: 'Geral', niveis: ['Administrador', 'Desenvolvedor'] },
     { id: 'usuarios', label: 'Usuários', niveis: ['Administrador', 'Desenvolvedor'] },
     { id: 'clientes', label: 'Clientes', niveis: ['Administrador', 'Desenvolvedor', 'Auditor'] },
     { id: 'maquinas', label: 'Máquinas', niveis: ['Administrador', 'Desenvolvedor', 'Auditor'] },
@@ -34,7 +36,7 @@ export default function Configuracao() {
 
   const abasVisiveis = abas.filter(a => a.niveis.includes(nivel))
   const abaUrl = params.get('aba')
-  const abaAtiva: Aba = abasVisiveis.find(a => a.id === abaUrl)?.id ?? (nivel === 'Auditor' ? 'clientes' : 'usuarios')
+  const abaAtiva: Aba = abasVisiveis.find(a => a.id === abaUrl)?.id ?? (nivel === 'Auditor' ? 'clientes' : 'geral')
   const setAbaAtiva = (aba: Aba) => setParams({ aba }, { replace: true })
 
   if (abasVisiveis.length === 0) {
@@ -55,6 +57,7 @@ export default function Configuracao() {
         ))}
       </div>
       <div className="flex-1 overflow-auto p-6">
+        {abaAtiva === 'geral' && <AbaGeral />}
         {abaAtiva === 'usuarios' && <AbaUsuarios />}
         {abaAtiva === 'clientes' && <AbaClientes />}
         {abaAtiva === 'maquinas' && <AbaMaquinas />}

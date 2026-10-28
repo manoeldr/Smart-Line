@@ -23,22 +23,13 @@ export default function AbaServidor() {
   const [avisoSalvar, setAvisoSalvar] = useState<Aviso | null>(null)
   const [liberando, setLiberando] = useState(false)
   const [avisoFirewall, setAvisoFirewall] = useState<Aviso | null>(null)
-  const [criandoAtalho, setCriandoAtalho] = useState(false)
-  const [avisoAtalho, setAvisoAtalho] = useState<Aviso | null>(null)
 
   useEffect(() => ouvirDesktop(resposta => {
     const aviso = { ok: !!resposta.ok, texto: resposta.mensagem ?? '' }
     if (resposta.tipo === 'servidorTestado') { setTestando(false); setAvisoTeste(aviso) }
     if (resposta.tipo === 'servidorSalvo') setAvisoSalvar(aviso)
     if (resposta.tipo === 'firewallResultado') { setLiberando(false); setAvisoFirewall(aviso) }
-    if (resposta.tipo === 'atalhoCriado') { setCriandoAtalho(false); setAvisoAtalho(aviso) }
   }), [])
-
-  function criarAtalho() {
-    setCriandoAtalho(true)
-    setAvisoAtalho(null)
-    pedirAoDesktop({ tipo: 'criarAtalho' })
-  }
 
   // Fora do aplicativo (navegador) não há o que configurar: quem decide é o computador.
   if (!noDesktop() || !situacao) {
@@ -186,19 +177,6 @@ export default function AbaServidor() {
           </button>
         </div>
       )}
-
-      {/* ── Atalho (o pacote é uma pasta descompactada: o atalho é o jeito de achar o programa) ── */}
-      <div className={cardPadded}>
-        <p className="text-sm font-medium text-texto mb-1">Atalho na área de trabalho</p>
-        <p className="text-xs text-texto-3 mb-4">
-          Cria um atalho "Smart Line Scan" na área de trabalho deste computador, apontando para o
-          programa nesta pasta. Se já existir, é refeito.
-        </p>
-        {avisoAtalho && <Mensagem aviso={avisoAtalho} />}
-        <button onClick={criarAtalho} disabled={criandoAtalho} className={`${btnSecondary} mt-1`}>
-          {criandoAtalho ? 'Criando...' : 'Criar atalho'}
-        </button>
-      </div>
     </div>
   )
 }

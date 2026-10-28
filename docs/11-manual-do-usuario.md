@@ -144,6 +144,7 @@ Se a empresa tiver **folha timbrada**, o Administrador a cadastra em Configuraç
 
 | Aba | Para quê |
 |---|---|
+| **Geral** | O que é deste computador: criar o **atalho** na área de trabalho e ver a versão instalada. |
 | **Usuários** | Criar e editar usuários, nível, cliente e e-mail; desativar. |
 | **Clientes** | Clientes (nome, estado) e, dentro de cada um, as **Linhas**: quais máquinas, em que ordem (arraste), velocidade nominal, sobre velocidade, se é **crítica**, se **mede produção**, modo (Manual/IoT), tempo para detectar parada e regras de classificação específicas daquela linha. |
 | **Máquinas** | Catálogo de máquinas: nome, fabricante, **campos extras** da coleta Manual, **motivos de parada** (interno/externo/programado) e, na aba IoT, os nomes dos sensores e as **regras** padrão que dão motivo às paradas automáticas. |

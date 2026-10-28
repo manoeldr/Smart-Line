@@ -162,6 +162,7 @@ Digitar o endereço do servidor no navegador de qualquer computador da rede (ou 
 - Semi Automático por máquina (aba "Semi Automático") e por máquina da linha ("Semi Auto"): textos das entradas, tempo de detecção de parada (Z) e regras de classificação
 - Dispositivos IoT: WISE cadastrados e WISE conectados sem cadastro (aviso se o computador não estiver recebendo os WISE)
 - Relatório: folha timbrada usada no relatório do cliente
+- **Geral**: o que é deste computador e não cabe nas outras abas — atalho na área de trabalho e a versão instalada (cresce conforme a demanda)
 - **Servidor**: o papel deste computador na rede — "Utilizar esse PC como servidor" ou "Conectar-se a um servidor" (com o endereço e um teste de conexão), o endereço deste servidor para informar às estações, e a liberação do firewall (portas do sistema e dos WISE) num clique, com uma confirmação do Windows
 - Controle de acesso por nível: Administrador, Auditor, Cliente e Desenvolvedor
 
@@ -190,7 +191,7 @@ Só o nível Desenvolvedor vê o item "Desenvolvedor" no menu, em qualquer insta
 - Gráficos sem área de seleção nem moldura de foco ao clicar
 - Textos das telas sem termos técnicos para o usuário administrador
 - Abrir o sistema **começa sem cliente escolhido** (o seletor já abre para escolher; quem tem cliente fixo usa o dele) — o cliente vale enquanto o programa está aberto (`sessionStorage`), para ninguém apontar no cliente errado sem perceber. Pelo mesmo motivo, os blocos do relatório voltam **todos marcados** a cada abertura
-- Escolher o cliente pela caixa do seletor já o seleciona; o programa se chama `SmartLineScan.exe` e cria o próprio atalho na área de trabalho (Configurações → Servidor)
+- Escolher o cliente pela caixa do seletor já o seleciona; o programa se chama `SmartLineScan.exe` e cria o próprio atalho na área de trabalho (Configurações → Geral)
 
 ### Atualização automática (GitHub Releases)
 - O backend consulta a **última release** de um repositório público só de pacotes (`ATUALIZACAO_REPOSITORIO`, padrão `manoeldr/smartline-atualizacoes`) — sem código-fonte, então o download não precisa de senha. Cache de 3 h; sem internet, simplesmente não avisa
@@ -378,7 +379,7 @@ dotnet publish SmartLine.API/SmartLine.API.csproj -c Release -r win-x64 --self-c
 
 Copia `SmartLine.API.exe` (de `publish/`) e o `.env` pra dentro da pasta de build do `SmartLine.Desktop` (`bin\Debug\net10.0-windows\` ou `bin\Release\...`), junto com o `wwwroot`. O `SmartLineScan.exe` (projeto `SmartLine.Desktop`) sobe o backend automaticamente como processo filho (porta 5278 fixa via `ASPNETCORE_URLS`), espera ele responder, e abre a interface numa janela nativa via WebView2. Fechar a janela encerra o backend junto.
 
-Pra distribuir, abra o `SmartLineScan.exe` e crie o atalho da área de trabalho em Configurações → Servidor → **Criar atalho**.
+Pra distribuir, abra o `SmartLineScan.exe` e crie o atalho da área de trabalho em Configurações → Geral → **Criar atalho**.
 
 **Um servidor e várias estações:** o PC servidor roda com o `servidor.txt` **vazio** — ele sobe o backend escutando em `0.0.0.0:5278` (todas as interfaces) e também usa o sistema. Uma estação é a mesma pasta com o IP do servidor no `servidor.txt` (`192.168.10.171` ou `192.168.10.171:5278`): ela não sobe backend nenhum, só abre a tela do servidor.
 

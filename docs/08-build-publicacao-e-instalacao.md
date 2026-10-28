@@ -48,7 +48,7 @@ Os passos equivalentes estão no README da raiz ("Build de produção"). Resumo:
 ## 8.3 Instalar no cliente
 
 ### PC servidor (um por planta)
-1. Descompactar o zip numa pasta fixa (ex.: `C:\SmartLineScan`). Abrir `SmartLineScan.exe`; o atalho na área de trabalho se cria em Configurações → Servidor → **Criar atalho**.
+1. Descompactar o zip numa pasta fixa (ex.: `C:\SmartLineScan`). Abrir `SmartLineScan.exe`; o atalho na área de trabalho se cria em Configurações → Geral → **Criar atalho**.
 2. Abrir. Na primeira vez aparece a **tela de ativação** com o MAC: gerar a chave com `dotnet run --project SmartLine.LicenseGenerator -- <MAC>` ou pela aba Licença de outra instalação (Desenvolvedor), e ativar.
 3. Entrar como **`admin` / `admin123`** — o backend cria esse Administrador na primeira subida de qualquer instalação (só quando não existe nenhum) — e **trocar a senha** em Configurações → Usuários, onde também se cadastram os usuários do cliente. Enquanto a senha de fábrica continuar, o log avisa a cada início. O `desenvolvedor` (senha gerada junto com a chave) também já existe, para o suporte.
 4. Configurações → Servidor → "Utilizar esse PC como servidor" e **Liberar agora** (firewall: 5278 API, 1883 MQTT, ping — uma confirmação do Windows). A aba mostra o endereço na rede que as estações vão usar.

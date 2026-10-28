@@ -123,4 +123,4 @@ if ($Zip) {
     Write-Host "  tag v$versao  ·  anexe o $([IO.Path]::GetFileName($arquivoZip))  ·  descreva o que mudou" -ForegroundColor Cyan
 }
 Write-Host "Pacote pronto em $destino (versao $versao)" -ForegroundColor Green
-Write-Host 'Programa: SmartLineScan.exe (precisa do WebView2 Runtime no PC). O atalho na área de trabalho se cria em Configurações → Servidor.'
+Write-Host 'Programa: SmartLineScan.exe (precisa do WebView2 Runtime no PC). O atalho na área de trabalho se cria em Configurações → Geral.'
