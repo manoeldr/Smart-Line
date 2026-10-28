@@ -65,7 +65,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    subgraph EXE["SmartLine.Desktop.exe (WinForms + WebView2)"]
+    subgraph EXE["SmartLineScan.exe (WinForms + WebView2)"]
         FORM[Form1<br/>lê servidor.txt · sobe API · ponte window.smartlineDesktop]
         WV[WebView2 → http://localhost:5278]
     end

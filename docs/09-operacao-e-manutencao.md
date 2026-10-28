@@ -6,12 +6,12 @@
 
 | O quê | Onde |
 |---|---|
-| Programa | pasta do `SmartLine.Desktop.exe` (ex.: `C:\SmartLineScan`) |
+| Programa | pasta do `SmartLineScan.exe` (ex.: `C:\SmartLineScan`) |
 | Banco | `smartline.db` (+ `-wal`, `-shm`) na mesma pasta |
 | Fotos | `ImagesStopReason/` na mesma pasta |
 | Configuração | `.env`, `servidor.txt` |
 | Logs | Desenvolvedor → **Logs** (últimas 2.000 linhas desde que o backend subiu; somem ao reiniciar). Não há arquivo de log em disco. |
-| Processos | `SmartLine.Desktop.exe` (janela) e `SmartLine.API.exe` (backend, oculto). Fechar a janela encerra o backend. |
+| Processos | `SmartLineScan.exe` (janela) e `SmartLine.API.exe` (backend, oculto). Fechar a janela encerra o backend. |
 | Portas | 5278 (API/tela), 1883 (MQTT), ICMP (ping aos WISE) |
 | Licença | tabela `Licencas` no banco; chave amarrada ao MAC |
 

@@ -222,7 +222,7 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
 
   return (
     <>
-      <div className="max-w-lg mx-auto mt-8">
+      <div className="max-w-3xl mx-auto mt-8">
         <div className={cardPadded}>
           <h2 className="text-sm font-medium text-texto mb-4">Nova medição</h2>
 
@@ -273,7 +273,7 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
       {/* Modal de configuração */}
       {modalOpen && maquinaSelecionada && (
         <div className={modalOverlay}>
-          <div className={`${modalPanel} w-[520px] max-h-[90vh]`}>
+          <div className={`${modalPanel} w-[680px] max-h-[90vh]`}>
 
             <div className={modalHeader}>
               <p className={modalTitle}>Configurar medição</p>

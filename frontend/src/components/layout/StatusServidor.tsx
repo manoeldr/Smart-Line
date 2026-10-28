@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useConexaoServidor } from '../../services/conexaoServidor'
 import { useFila, tentarDeNovo, descartarDaFila } from '../../services/fila'
-import { situacaoDesktop } from '../../utils/desktop'
+import { situacaoDesktop, pedirAoDesktop, ouvirDesktop } from '../../utils/desktop'
 import { btnSecondarySm, btnDangerSm } from '../../styles/buttons'
 
 function tempoDesde(ms: number): string {
@@ -22,6 +22,7 @@ export default function StatusServidor() {
   const fila = useFila()
   const estacao = situacaoDesktop()?.modoCliente === true
   const [aberto, setAberto] = useState(false)
+  const [desconectando, setDesconectando] = useState<string | null>(null)
   const caixaRef = useRef<HTMLDivElement>(null)
   // Relógio só para o "há X min" andar
   const [, setTique] = useState(0)
@@ -40,6 +41,16 @@ export default function StatusServidor() {
     document.addEventListener('mousedown', clique)
     return () => document.removeEventListener('mousedown', clique)
   }, [aberto])
+
+  // Resposta do aplicativo ao pedido de voltar ao modo local (ele reinicia em seguida)
+  useEffect(() => ouvirDesktop(resposta => {
+    if (resposta.tipo === 'servidorSalvo') setDesconectando(String(resposta.mensagem ?? ''))
+  }), [])
+
+  function desconectar() {
+    setDesconectando('Reiniciando no modo local...')
+    pedirAoDesktop({ tipo: 'salvarServidor', modo: 'servidor', endereco: '' })
+  }
 
   const semConexao = conexao.conectado === false
   const comErro = fila.some(i => i.erro)
@@ -81,6 +92,18 @@ export default function StatusServidor() {
       {aberto && (
         <div className="absolute right-0 top-10 z-40 w-80 bg-superficie border border-borda shadow-lg p-3 flex flex-col gap-2">
           <p className="text-xs font-medium text-texto">{texto}</p>
+          {estacao && (
+            <div className="flex flex-col gap-1.5 border-b border-borda-suave pb-2">
+              <p className="text-xs text-texto-3">
+                Este computador está conectado ao servidor {situacaoDesktop()?.endereco}. Para trabalhar sem ele, volte ao modo local:
+                o programa reinicia com os dados deste computador. Uma medição em andamento continua guardada no servidor,
+                e o que ficou aguardando aqui vai quando você se conectar a ele de novo.
+              </p>
+              {desconectando
+                ? <p className="text-xs text-texto-2">{desconectando}</p>
+                : <button onClick={desconectar} className={`${btnSecondarySm} self-start`}>Desconectar do servidor e seguir no modo local</button>}
+            </div>
+          )}
           {pendentes === 0 ? (
             <p className="text-xs text-texto-3">Nada aguardando envio.</p>
           ) : (

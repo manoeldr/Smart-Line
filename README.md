@@ -182,13 +182,15 @@ Só o nível Desenvolvedor vê o item "Desenvolvedor" no menu, em qualquer insta
 - Toda gravação da medição Manual — iniciar, leitura, campo extra, abrir/fechar parada, foto, pausa, estender, finalizar — tenta ir ao servidor; se falhar **por rede** (servidor fora, cabo solto), entra numa **fila no próprio computador** (`localStorage` do aplicativo) e a tela segue como se tivesse gravado. Recusa de verdade do servidor (400, 403 de outro computador…) não entra na fila: aparece como erro, como sempre
 - Toda gravação já leva o próprio horário (inclusive o início e o fim da medição), então chegar mais tarde não muda a medição. A fila é enviada **na ordem** e para na primeira falha; medição iniciada e parada aberta sem servidor nascem com id local, e o que as cita (caminho ou corpo) é reescrito com o id de verdade no reenvio
 - Um **pulso a cada 10 s** (`GET /api/licenca/status`) alimenta o status na barra do topo e, quando o servidor volta, dispara o reenvio — inclusive de uma fila que sobrou de uma sessão anterior
-- Na **barra do topo**: estação mostra o tempo inteiro "Servidor conectado" / "Sem conexão com o servidor há X"; em qualquer modo, "N registros aguardando" quando há fila. Clicar abre a lista; um item que o servidor recusou fica marcado ali, com **Tentar de novo** e **Descartar** (a fila não envia nada fora de ordem)
+- Na **barra do topo**: estação mostra o tempo inteiro "Servidor conectado" / "Sem conexão com o servidor há X"; em qualquer modo, "N registros aguardando" quando há fila. Clicar abre a lista; um item que o servidor recusou fica marcado ali, com **Tentar de novo** e **Descartar** (a fila não envia nada fora de ordem). Numa estação, o mesmo balão tem **Desconectar do servidor e seguir no modo local** (o programa reinicia com os dados deste PC; a medição em andamento continua no servidor e a fila vai quando ela se conectar a ele de novo)
 - A **foto da parada** fica no IndexedDB do aplicativo (`fotosLocais.ts`) e vai como item próprio da fila, em multipart, depois que a parada existir no servidor. **Iniciar uma medição** sem servidor também entra na fila: a sessão nasce com id local e a hora real do início (`Inicio` no `POST /api/sessoes`, nunca no futuro), e ao reabrir a tela de Medição ela volta do que está guardado no computador até chegar ao servidor. A tela da estação vem do servidor: sem ele, a tela já aberta continua, mas não dá para recarregar
 
 ### Usabilidade
 - O F5 mantém o que estava aberto: modais, abas, item em edição (pela URL), tema escuro e posição da rolagem
 - Gráficos sem área de seleção nem moldura de foco ao clicar
 - Textos das telas sem termos técnicos para o usuário administrador
+- Abrir o sistema **começa sem cliente escolhido** (o seletor já abre para escolher; quem tem cliente fixo usa o dele) — o cliente vale enquanto o programa está aberto (`sessionStorage`), para ninguém apontar no cliente errado sem perceber. Pelo mesmo motivo, os blocos do relatório voltam **todos marcados** a cada abertura
+- Escolher o cliente pela caixa do seletor já o seleciona; o programa se chama `SmartLineScan.exe` e cria o próprio atalho na área de trabalho (Configurações → Servidor)
 
 ### Atualização automática (GitHub Releases)
 - O backend consulta a **última release** de um repositório público só de pacotes (`ATUALIZACAO_REPOSITORIO`, padrão `manoeldr/smartline-atualizacoes`) — sem código-fonte, então o download não precisa de senha. Cache de 3 h; sem internet, simplesmente não avisa
@@ -374,9 +376,9 @@ dotnet publish SmartLine.API/SmartLine.API.csproj -c Release -r win-x64 --self-c
 
 ### 3. Monta a pasta do app desktop
 
-Copia `SmartLine.API.exe` (de `publish/`) e o `.env` pra dentro da pasta de build do `SmartLine.Desktop` (`bin\Debug\net10.0-windows\` ou `bin\Release\...`), junto com o `wwwroot`. O `SmartLine.Desktop.exe` sobe o backend automaticamente como processo filho (porta 5278 fixa via `ASPNETCORE_URLS`), espera ele responder, e abre a interface numa janela nativa via WebView2. Fechar a janela encerra o backend junto.
+Copia `SmartLine.API.exe` (de `publish/`) e o `.env` pra dentro da pasta de build do `SmartLine.Desktop` (`bin\Debug\net10.0-windows\` ou `bin\Release\...`), junto com o `wwwroot`. O `SmartLineScan.exe` (projeto `SmartLine.Desktop`) sobe o backend automaticamente como processo filho (porta 5278 fixa via `ASPNETCORE_URLS`), espera ele responder, e abre a interface numa janela nativa via WebView2. Fechar a janela encerra o backend junto.
 
-Pra distribuir, crie um atalho apontando direto pro `SmartLine.Desktop.exe`.
+Pra distribuir, abra o `SmartLineScan.exe` e crie o atalho da área de trabalho em Configurações → Servidor → **Criar atalho**.
 
 **Um servidor e várias estações:** o PC servidor roda com o `servidor.txt` **vazio** — ele sobe o backend escutando em `0.0.0.0:5278` (todas as interfaces) e também usa o sistema. Uma estação é a mesma pasta com o IP do servidor no `servidor.txt` (`192.168.10.171` ou `192.168.10.171:5278`): ela não sobe backend nenhum, só abre a tela do servidor.
 

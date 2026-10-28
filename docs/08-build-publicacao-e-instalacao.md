@@ -8,7 +8,9 @@ O pacote é a pasta `backend/publish-desktop/`:
 
 ```
 publish-desktop/
-├── SmartLine.Desktop.exe   ← atalho de distribuição (WinForms + WebView2, self-contained, arquivo único)
+├── SmartLineScan.exe       ← o programa (WinForms + WebView2, self-contained, arquivo único; projeto SmartLine.Desktop)
+├── SmartLine.Desktop.exe   ← cópia com o nome antigo, só enquanto houver instalações até a 1.1.3 (publique com -SemExeAntigo para não incluir)
+├── navegador/              ← dados da tela deste PC (login, fila sem servidor); nunca vai no zip
 ├── SmartLine.API.exe       ← backend self-contained, arquivo único; sobe como processo filho
 ├── wwwroot/                ← frontend buildado (npm run build)
 ├── .env                    ← segredos e opções (JWT_SECRET, MQTT_*, WISE_HTTP_*)
@@ -46,7 +48,7 @@ Os passos equivalentes estão no README da raiz ("Build de produção"). Resumo:
 ## 8.3 Instalar no cliente
 
 ### PC servidor (um por planta)
-1. Descompactar o zip numa pasta fixa (ex.: `C:\SmartLineScan`). Criar atalho para `SmartLine.Desktop.exe`.
+1. Descompactar o zip numa pasta fixa (ex.: `C:\SmartLineScan`). Abrir `SmartLineScan.exe`; o atalho na área de trabalho se cria em Configurações → Servidor → **Criar atalho**.
 2. Abrir. Na primeira vez aparece a **tela de ativação** com o MAC: gerar a chave com `dotnet run --project SmartLine.LicenseGenerator -- <MAC>` ou pela aba Licença de outra instalação (Desenvolvedor), e ativar.
 3. Entrar como **`admin` / `admin123`** — o backend cria esse Administrador na primeira subida de qualquer instalação (só quando não existe nenhum) — e **trocar a senha** em Configurações → Usuários, onde também se cadastram os usuários do cliente. Enquanto a senha de fábrica continuar, o log avisa a cada início. O `desenvolvedor` (senha gerada junto com a chave) também já existe, para o suporte.
 4. Configurações → Servidor → "Utilizar esse PC como servidor" e **Liberar agora** (firewall: 5278 API, 1883 MQTT, ping — uma confirmação do Windows). A aba mostra o endereço na rede que as estações vão usar.
@@ -81,7 +83,7 @@ Sem internet, ou com `ATUALIZACAO_HABILITADA=false`, o aviso nunca aparece e val
 
 1. Fechar o Smart Line Scan no servidor (o script faz isso quando publica no próprio PC; num cliente, feche a janela e confira no Gerenciador de Tarefas se `SmartLine.API` saiu).
 2. **Backup** do banco e das fotos ([9. Operação](09-operacao-e-manutencao.md#92-backup-e-restauração)).
-3. Substituir `SmartLine.Desktop.exe`, `SmartLine.API.exe` e `wwwroot/`. **Não** sobrescrever `.env`, `servidor.txt`, `smartline.db*` nem `ImagesStopReason/` (o zip do `-Zip` já não os traz).
+3. Substituir `SmartLineScan.exe`, `SmartLine.API.exe` e `wwwroot/`. **Não** sobrescrever `.env`, `servidor.txt`, `smartline.db*` nem `ImagesStopReason/` (o zip do `-Zip` já não os traz).
 4. Abrir: as migrations pendentes rodam sozinhas na subida. Conferir em Desenvolvedor → Logs se há erro.
 5. Estações recebem só o `.exe` do Desktop (a tela vem do servidor), mas manter a mesma versão evita confusão.
 

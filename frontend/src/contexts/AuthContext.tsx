@@ -1,10 +1,17 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
 import type { Usuario } from '../types'
 
-// Último cliente escolhido por quem pode trocar de cliente (sobrevive ao logout).
-const CHAVE_ULTIMO_CLIENTE = 'smartline.ultimoCliente'
-function lerUltimoCliente(): string | null {
-  try { return localStorage.getItem(CHAVE_ULTIMO_CLIENTE) } catch { return null }
+// O cliente escolhido por quem pode trocar de cliente vale só enquanto o programa está aberto
+// (sessionStorage: o F5 mantém, abrir o sistema de novo começa sem cliente — decisão de 28/10,
+// para ninguém apontar no cliente errado sem perceber). Quem tem cliente fixo usa o dele.
+function lerClienteDaSessao(): string | null {
+  try { return sessionStorage.getItem('clienteId') } catch { return null }
+}
+function guardarClienteNaSessao(id: string | null) {
+  try {
+    if (id) sessionStorage.setItem('clienteId', id)
+    else sessionStorage.removeItem('clienteId')
+  } catch { /* sem armazenamento: só nesta tela */ }
 }
 
 interface AuthState {
@@ -62,8 +69,8 @@ function parseToken(token: string): Usuario | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>(() => {
     const token = localStorage.getItem('token')
-    const clienteId = localStorage.getItem('clienteId')
     const usuario = token ? parseToken(token) : null
+    const clienteId = usuario?.clienteId ?? lerClienteDaSessao()
     if (token && !usuario) localStorage.removeItem('token')
     return { token: usuario ? token : null, usuario, clienteId, linhaId: lerUltimaLinha(clienteId) }
   })
@@ -71,36 +78,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!state.token) {
       localStorage.removeItem('token')
-      localStorage.removeItem('clienteId')
+      guardarClienteNaSessao(null)
     }
   }, [state.token])
 
-  // Qualquer cliente em uso (escolhido agora ou já guardado de antes) vira o "último".
-  useEffect(() => {
-    if (state.clienteId) {
-      try { localStorage.setItem(CHAVE_ULTIMO_CLIENTE, state.clienteId) } catch { /* sem armazenamento */ }
-    }
-  }, [state.clienteId])
-
-  // O último cliente escolhido fica guardado além do logout (chave própria), para a próxima
-  // entrada abrir nele. Quem tem cliente fixo no cadastro usa o dele.
+  // Entrar começa sem cliente escolhido (quem tem cliente fixo no cadastro usa o dele).
   function login(token: string, usuario: Usuario) {
     localStorage.setItem('token', token)
-    const clienteId = usuario.clienteId ?? lerUltimoCliente()
-    if (clienteId) localStorage.setItem('clienteId', clienteId)
+    const clienteId = usuario.clienteId ?? null
+    guardarClienteNaSessao(clienteId)
     setState({ token, usuario, clienteId, linhaId: lerUltimaLinha(clienteId) })
   }
 
   function logout() {
     localStorage.removeItem('token')
-    localStorage.removeItem('clienteId')
+    guardarClienteNaSessao(null)
     setState({ token: null, usuario: null, clienteId: null, linhaId: null })
   }
 
   // Trocar de cliente volta para a última linha escolhida nele (ou nenhuma: a tela pega a primeira)
   function setClienteId(id: string) {
-    localStorage.setItem('clienteId', id)
-    try { localStorage.setItem(CHAVE_ULTIMO_CLIENTE, id) } catch { /* sem armazenamento: só nesta sessão */ }
+    guardarClienteNaSessao(id)
     setState(s => ({ ...s, clienteId: id, linhaId: lerUltimaLinha(id) }))
   }
 

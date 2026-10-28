@@ -87,7 +87,7 @@ Dentro do `.exe`, o `Form1` injeta `window.smartlineDesktop` (modo cliente, ende
 
 ## 4.7 Chaves de armazenamento do navegador
 
-`token`, `clienteId` (localStorage); `smartline.fila` e `smartline.fila.ids` (gravações aguardando o servidor e a tradução dos ids locais); `smartline.tema`, `smartline.menu.recolhido`, `smartline.ultimoCliente`, `smartline.ultimaLinha.<id>`, `smartline.dashboard.{visao,graficoProducao,graficoParadas,maquinasOcultas,soEmMedicao}`, `smartline.painelColetaIot.aberto`, `smartline.relatorio.blocos`, `smartline.relatorio.<listas>`, `smartline.dev.simulador`, `smartline.rolagem` (sessionStorage), `smartline.voltarAposLogin` (sessionStorage).
+`token` (localStorage); `clienteId` (sessionStorage: o cliente escolhido vale enquanto o programa está aberto — abrir de novo começa sem cliente, 28/10); `smartline.fila` e `smartline.fila.ids` (gravações aguardando o servidor e a tradução dos ids locais; as fotos da fila ficam no IndexedDB `smartline`/`fotos`); `smartline.tema`, `smartline.menu.recolhido`, `smartline.ultimaLinha.<id>`, `smartline.dashboard.{visao,graficoProducao,graficoParadas,maquinasOcultas,soEmMedicao}`, `smartline.painelColetaIot.aberto`, `smartline.relatorio.blocos` (sessionStorage: volta tudo marcado a cada abertura), `smartline.relatorio.<listas>`, `smartline.dev.simulador`, `smartline.rolagem` (sessionStorage), `smartline.voltarAposLogin` (sessionStorage).
 
 ## 4.8 Checagens
 

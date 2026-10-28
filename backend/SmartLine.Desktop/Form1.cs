@@ -71,7 +71,7 @@ public partial class Form1 : Form
                 await AguardarBackendSubirAsync();
             }
 
-            await _webView.EnsureCoreWebView2Async();
+            await _webView.EnsureCoreWebView2Async(await AmbienteDoNavegadorAsync());
             // Pedidos da página (ex.: exportar o relatório em PDF sem a caixa de impressão)
             _webView.CoreWebView2.WebMessageReceived += WebView_WebMessageReceived;
             // A tela Configurações → Servidor precisa saber como ESTE computador está configurado.
@@ -85,6 +85,24 @@ public partial class Form1 : Form
         {
             MessageBox.Show($"Erro ao iniciar: {ex.Message}\n\n{ex.StackTrace}", "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    // Onde o WebView2 guarda o que é da tela (login, fila de gravações sem servidor, preferências).
+    // Nome fixo ao lado do .exe: o padrão seria "<nome do exe>.WebView2", e o .exe mudou de nome
+    // (SmartLine.Desktop → SmartLineScan, 28/10) — a pasta antiga é aproveitada na primeira abertura.
+    private const string PastaNavegador = "navegador";
+    private const string PastaNavegadorAntiga = "SmartLine.Desktop.exe.WebView2";
+
+    private static async Task<CoreWebView2Environment> AmbienteDoNavegadorAsync()
+    {
+        var pasta = Path.Combine(AppContext.BaseDirectory, PastaNavegador);
+        var antiga = Path.Combine(AppContext.BaseDirectory, PastaNavegadorAntiga);
+        try
+        {
+            if (!Directory.Exists(pasta) && Directory.Exists(antiga)) Directory.Move(antiga, pasta);
+        }
+        catch { /* não deu para aproveitar: começa uma pasta nova (só pede o login de novo) */ }
+        return await CoreWebView2Environment.CreateAsync(userDataFolder: pasta);
     }
 
     // Lê o servidor.txt ao lado do .exe. Se não existir, cria vazio (fica fácil de achar e editar
@@ -184,6 +202,7 @@ public partial class Form1 : Form
     //   { "tipo": "salvarServidor", "modo": "servidor"|"cliente", "endereco" } — grava o
     //     servidor.txt DESTE computador e reinicia o aplicativo;
     //   { "tipo": "liberarFirewall" } — cria as regras de entrada do Windows (pede elevação);
+    //   { "tipo": "criarAtalho" } — cria o atalho "Smart Line Scan" na área de trabalho;
     //   { "tipo": "atualizar", "url", "versao" } — baixa o pacote da release, troca os arquivos
     //     deste computador e reabre o programa (ver AtualizarAsync).
     private async void WebView_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -206,6 +225,9 @@ public partial class Form1 : Form
                     return;
                 case "liberarFirewall":
                     await LiberarFirewallAsync();
+                    return;
+                case "criarAtalho":
+                    await CriarAtalhoAsync();
                     return;
                 case "atualizar":
                     await AtualizarAsync(Campo("url"), Campo("versao"));
@@ -419,6 +441,43 @@ public partial class Form1 : Form
         }
     }
 
+    /// <summary>
+    /// Atalho "Smart Line Scan" na área de trabalho, apontando para este .exe (o pacote é uma
+    /// pasta descompactada, sem instalador). Pelo WScript.Shell, via PowerShell — refaz se já existir.
+    /// </summary>
+    private async Task CriarAtalhoAsync()
+    {
+        try
+        {
+            var exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "SmartLineScan.exe");
+            var atalho = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Smart Line Scan.lnk");
+            static string Ps(string s) => s.Replace("'", "''");
+            var comando =
+                $"$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{Ps(atalho)}'); " +
+                $"$s.TargetPath = '{Ps(exe)}'; $s.WorkingDirectory = '{Ps(AppContext.BaseDirectory.TrimEnd('\\'))}'; " +
+                $"$s.IconLocation = '{Ps(exe)},0'; $s.Description = 'Smart Line Scan'; $s.Save()";
+            using var processo = Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"{comando}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            })!;
+            await processo.WaitForExitAsync();
+            var ok = processo.ExitCode == 0 && File.Exists(atalho);
+            Responder(new
+            {
+                tipo = "atalhoCriado",
+                ok,
+                mensagem = ok ? "Atalho criado na área de trabalho." : "O Windows não deixou criar o atalho.",
+            });
+        }
+        catch (Exception ex)
+        {
+            Responder(new { tipo = "atalhoCriado", ok = false, mensagem = $"Não foi possível criar o atalho: {ex.Message}" });
+        }
+    }
+
     /// <summary>Grava o servidor.txt deste computador e reinicia o aplicativo para valer.</summary>
     private void SalvarServidor(string modo, string endereco)
     {
@@ -594,7 +653,7 @@ public partial class Form1 : Form
             ZipFile.ExtractToDirectory(arquivoZip, pastaNova);
 
             // Confere que é mesmo o pacote do Smart Line Scan antes de trocar qualquer coisa.
-            if (!File.Exists(Path.Combine(pastaNova, "SmartLine.Desktop.exe"))
+            if (!File.Exists(Path.Combine(pastaNova, "SmartLineScan.exe"))
                 || !File.Exists(Path.Combine(pastaNova, "SmartLine.API.exe")))
             {
                 Responder(new { tipo = "atualizacaoErro", mensagem = "O pacote baixado não parece ser o do Smart Line Scan. Nada foi alterado." });
@@ -637,7 +696,7 @@ public partial class Form1 : Form
         $destino = '{{destino.TrimEnd('\\').Replace("'", "''")}}'
         $registro = Join-Path $destino 'atualizacao.log'
         # O que é desta instalação e não vem no pacote
-        $manter = @('.env', 'servidor.txt', 'ultimo-servidor.txt', 'smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'atualizacao.log')
+        $manter = @('.env', 'servidor.txt', 'ultimo-servidor.txt', 'smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'atualizacao.log', 'navegador', 'SmartLine.Desktop.exe.WebView2', 'SmartLineScan.exe.WebView2')
 
         function Anotar($texto) {
             Add-Content $registro "$(Get-Date -Format 'dd/MM/yyyy HH:mm:ss')  $texto"
@@ -650,7 +709,7 @@ public partial class Form1 : Form
             if (-not (Get-Process -Id $ProcessoId -ErrorAction SilentlyContinue)) { break }
             Start-Sleep -Milliseconds 500
         }
-        Get-Process -Name 'SmartLine.API', 'SmartLine.Desktop' -ErrorAction SilentlyContinue | Stop-Process -Force
+        Get-Process -Name 'SmartLine.API', 'SmartLineScan', 'SmartLine.Desktop' -ErrorAction SilentlyContinue | Stop-Process -Force
         Start-Sleep -Seconds 2
 
         # 2. Troca os arquivos, guardando a versao anterior
@@ -670,6 +729,11 @@ public partial class Form1 : Form
                 }
                 Copy-Item $item.FullName $alvo -Recurse -Force
             }
+            # O .exe antigo (SmartLine.Desktop.exe, ate a 1.1.3) so vem no pacote enquanto ha instalacoes
+            # antigas para atualizar; quando parar de vir, o que sobrou dele sai daqui.
+            if (-not (Test-Path (Join-Path $novo 'SmartLine.Desktop.exe'))) {
+                Get-ChildItem $destino -Filter 'SmartLine.Desktop.*' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+            }
             Anotar 'Arquivos trocados com sucesso'
         }
         catch {
@@ -683,7 +747,7 @@ public partial class Form1 : Form
         }
 
         # 3. Abre de novo e limpa o que baixou (sem apagar a pasta deste script, que esta rodando)
-        Start-Process (Join-Path $destino 'SmartLine.Desktop.exe') -WorkingDirectory $destino
+        Start-Process (Join-Path $destino 'SmartLineScan.exe') -WorkingDirectory $destino
         Remove-Item $novo -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item (Join-Path (Split-Path $novo -Parent) 'pacote.zip') -Force -ErrorAction SilentlyContinue
         """;

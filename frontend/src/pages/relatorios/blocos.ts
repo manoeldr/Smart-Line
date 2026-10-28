@@ -1,5 +1,6 @@
 // Blocos que o usuário liga/desliga no relatório (valem para todas as máquinas). A escolha
-// fica neste navegador e vai na URL (?blocos=) para o PDF do servidor sair igual.
+// vale enquanto o programa está aberto (sessionStorage: o F5 mantém; abrir de novo volta com
+// tudo marcado — decisão de 28/10) e vai na URL (?blocos=) para o PDF do servidor sair igual.
 export type Bloco = 'indicadores' | 'producaoHora' | 'paradasMotivo' | 'producaoAcumulada' | 'paradasHora' | 'linhaTempo'
 
 export const BLOCOS: { id: Bloco; rotulo: string }[] = [
@@ -11,8 +12,8 @@ export const BLOCOS: { id: Bloco; rotulo: string }[] = [
   { id: 'linhaTempo', rotulo: 'Linha do tempo' },
 ]
 
-// Padrão: tudo menos a linha do tempo (pode ocupar várias folhas por máquina)
-export const BLOCOS_PADRAO: Bloco[] = ['indicadores', 'producaoHora', 'paradasMotivo', 'producaoAcumulada', 'paradasHora']
+// Padrão: tudo marcado (a linha do tempo pode ocupar várias folhas por máquina; quem não quiser desmarca)
+export const BLOCOS_PADRAO: Bloco[] = BLOCOS.map(b => b.id)
 
 const CHAVE = 'smartline.relatorio.blocos'
 
@@ -22,12 +23,12 @@ export function lerBlocos(daUrl: string | null): Bloco[] {
     Array.isArray(lista) ? lista.filter((b): b is Bloco => typeof b === 'string' && ids.has(b as Bloco)) : null
   if (daUrl !== null) return valida(daUrl.split(',')) ?? []
   try {
-    const guardado = localStorage.getItem(CHAVE)
+    const guardado = sessionStorage.getItem(CHAVE)
     if (guardado) return valida(JSON.parse(guardado)) ?? BLOCOS_PADRAO
   } catch { /* sem armazenamento */ }
   return BLOCOS_PADRAO
 }
 
 export function guardarBlocos(blocos: Bloco[]) {
-  try { localStorage.setItem(CHAVE, JSON.stringify(blocos)) } catch { /* sem armazenamento: só não lembra */ }
+  try { sessionStorage.setItem(CHAVE, JSON.stringify(blocos)) } catch { /* sem armazenamento: só não lembra */ }
 }

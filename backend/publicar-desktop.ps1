@@ -2,8 +2,9 @@
 # Rode no PowerShell, na pasta backend:   .\publicar-desktop.ps1          (ou com -Zip)
 # Passos: build do frontend -> wwwroot -> publish da API -> publish do Desktop -> monta a pasta.
 param(
-    [switch]$Zip,            # também gera ..\SmartLine-Pacote-SelfContained.zip
-    [switch]$SemFrontend     # pula o npm run build (usa o wwwroot que já está na API)
+    [switch]$Zip,            # também gera ..\SmartLine-v<versão>.zip
+    [switch]$SemFrontend,    # pula o npm run build (usa o wwwroot que já está na API)
+    [switch]$SemExeAntigo    # não inclui a cópia SmartLine.Desktop.exe (ver passo 4)
 )
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot        # D:\Smart Line
@@ -21,7 +22,7 @@ $destino = Join-Path $backend 'publish-desktop'
 
 # O pacote anterior não pode estar rodando (o backend fica aberto como processo filho mesmo
 # depois de fechar a janela): senão a cópia do .exe e do banco falha.
-$rodando = Get-Process -Name 'SmartLine.API', 'SmartLine.Desktop' -ErrorAction SilentlyContinue
+$rodando = Get-Process -Name 'SmartLine.API', 'SmartLineScan', 'SmartLine.Desktop' -ErrorAction SilentlyContinue
 if ($rodando) {
     Write-Host 'Encerrando o Smart Line Scan que está aberto...' -ForegroundColor Yellow
     $rodando | Stop-Process -Force
@@ -56,7 +57,7 @@ if (Test-Path (Join-Path $destino '.env')) { $envAnterior = Get-Content (Join-Pa
 $guardados = Join-Path $backend 'publish-desktop.dados-anteriores'
 Remove-Item $guardados -Recurse -Force -ErrorAction SilentlyContinue
 New-Item $guardados -ItemType Directory | Out-Null
-foreach ($nome in @('smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason')) {
+foreach ($nome in @('smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'navegador', 'SmartLine.Desktop.exe.WebView2', 'ultimo-servidor.txt')) {
     $origem = Join-Path $destino $nome
     if (Test-Path $origem) { Copy-Item $origem (Join-Path $guardados $nome) -Recurse -Force }
 }
@@ -72,6 +73,15 @@ Copy-Item $wwwroot (Join-Path $destino 'wwwroot') -Recurse
 Get-ChildItem $destino -Filter '*.pdb' | Remove-Item -Force
 Get-ChildItem $destino -Filter 'Microsoft.Web.WebView2.*.xml' | Remove-Item -Force
 Set-Content (Join-Path $destino 'servidor.txt') '' -NoNewline
+
+# O .exe passou a se chamar SmartLineScan.exe (28/10). Quem faz a troca numa atualização é o
+# programa ANTIGO, que exige e abre SmartLine.Desktop.exe: enquanto houver instalação até a
+# 1.1.3 para atualizar, o pacote leva uma cópia com o nome antigo (o programa novo apaga o que
+# sobrou dela quando o pacote parar de trazê-la). Com todas atualizadas, publique com -SemExeAntigo.
+if (-not $SemExeAntigo) {
+    Copy-Item (Join-Path $destino 'SmartLineScan.exe') (Join-Path $destino 'SmartLine.Desktop.exe')
+    Write-Host 'Cópia SmartLine.Desktop.exe incluída para as instalações antigas atualizarem (-SemExeAntigo para não incluir).' -ForegroundColor Yellow
+}
 
 # Devolve os dados do pacote anterior (banco e fotos das paradas)
 if (Test-Path $guardados) {
@@ -101,7 +111,9 @@ if ($Zip) {
     $itens = Get-ChildItem $destino -Force | Where-Object {
         $_.Name -notlike 'smartline.db*' -and $_.Name -ne 'ImagesStopReason' -and
         $_.Name -ne 'versao-anterior' -and $_.Name -ne 'atualizacao.log' -and $_.Name -ne 'atualizacao-falhou.txt' -and
-        $_.Name -ne 'ultimo-servidor.txt'
+        $_.Name -ne 'ultimo-servidor.txt' -and
+        # Dados da tela deste PC (login, fila sem servidor): nunca vão para outro computador
+        $_.Name -ne 'navegador' -and $_.Name -notlike '*.WebView2'
     }
     Compress-Archive -Path $itens.FullName -DestinationPath $arquivoZip
     Write-Host "Zip: $arquivoZip (sem banco e sem fotos)" -ForegroundColor Green
@@ -111,4 +123,4 @@ if ($Zip) {
     Write-Host "  tag v$versao  ·  anexe o $([IO.Path]::GetFileName($arquivoZip))  ·  descreva o que mudou" -ForegroundColor Cyan
 }
 Write-Host "Pacote pronto em $destino (versao $versao)" -ForegroundColor Green
-Write-Host 'Atalho de distribuição: SmartLine.Desktop.exe (precisa do WebView2 Runtime no PC).'
+Write-Host 'Programa: SmartLineScan.exe (precisa do WebView2 Runtime no PC). O atalho na área de trabalho se cria em Configurações → Servidor.'

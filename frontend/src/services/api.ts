@@ -55,7 +55,7 @@ function sairPorSessaoExpirada() {
     sessionStorage.setItem(CHAVE_VOLTAR_APOS_LOGIN, window.location.pathname + window.location.search)
   } catch { /* sem armazenamento: volta para o Overview */ }
   localStorage.removeItem('token')
-  localStorage.removeItem('clienteId')
+  try { sessionStorage.removeItem('clienteId') } catch { /* sem armazenamento */ }
   window.location.replace('/login?expirou=1')
 }
 
