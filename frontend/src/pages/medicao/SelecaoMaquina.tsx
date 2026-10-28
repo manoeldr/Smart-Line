@@ -222,9 +222,9 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
 
   return (
     <>
-      <div className="max-w-3xl mx-auto mt-8">
-        <div className={cardPadded}>
-          <h2 className="text-sm font-medium text-texto mb-4">Nova medição</h2>
+      <div className="w-full max-w-3xl mx-auto mt-8 px-4">
+        <div className={`${cardPadded} !p-8`}>
+          <h2 className="text-lg font-medium text-texto mb-6">Nova medição</h2>
 
           {sucesso && (
             <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 px-3 py-2 mb-4 text-xs text-green-700 dark:text-green-400">
@@ -238,13 +238,13 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
           )}
 
           {/* Máquina */}
-          <div className="flex flex-col gap-1.5 mb-4">
-            <label className={label}>Máquina</label>
+          <div className="flex flex-col gap-2 mb-6">
+            <label className={`${label} !text-sm`}>Máquina</label>
             <select
               value={maquinaSelecionada?.id ?? ''}
               onChange={e => handleMaquinaChange(e.target.value)}
               disabled={!linhaSelecionada || loadingLinhas}
-              className={inputMdFull}
+              className={`${inputMdFull} !h-12 !text-base`}
             >
               <option value="">{loadingLinhas ? 'Carregando...' : 'Selecionar máquina'}</option>
               {linhaSelecionada?.maquinas
@@ -264,7 +264,7 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
             </div>
           )}
 
-          <button onClick={handleAbrirModal} disabled={!podeAbrirModal} className={`w-full ${btnPrimary}`}>
+          <button onClick={handleAbrirModal} disabled={!podeAbrirModal} className={`w-full ${btnPrimary} !h-12 !text-base`}>
             {loadingExterno ? 'Iniciando...' : 'Configurar medição'}
           </button>
         </div>
