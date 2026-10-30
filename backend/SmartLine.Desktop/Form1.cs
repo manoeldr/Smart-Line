@@ -62,6 +62,20 @@ public partial class Form1 : Form
             LerConfiguracaoServidor();
             LerPreferencias();
 
+            // A janela do navegador sobe antes de tudo, já com a tela "Carregando…" (na cor do
+            // tema), para não ficar branca enquanto o backend não responde.
+            var fundoDoTema = _tema == "dark" ? Color.FromArgb(24, 24, 27) : Color.White;
+            BackColor = fundoDoTema;
+            _webView.DefaultBackgroundColor = fundoDoTema;
+            await _webView.EnsureCoreWebView2Async(await AmbienteDoNavegadorAsync());
+            // Pedidos da página (ex.: exportar o relatório em PDF sem a caixa de impressão)
+            _webView.CoreWebView2.WebMessageReceived += WebView_WebMessageReceived;
+            // A tela Configurações → Servidor precisa saber como ESTE computador está configurado.
+            // Pela API não dava: em modo cliente a tela vem do servidor, e uma chamada de API
+            // configuraria o servidor, não esta estação. O aplicativo é sempre o PC local.
+            await InjetarSituacaoAsync();
+            MostrarCarregando(_modoCliente ? "Conectando ao servidor…" : "Carregando…");
+
             if (!_modoCliente)
             {
                 IniciarBackend();
@@ -76,17 +90,12 @@ public partial class Form1 : Form
                     "Servidor não encontrado", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _modoCliente = false;
                 _urlBackend = "http://localhost:5278";
+                await InjetarSituacaoAsync();
+                MostrarCarregando("Carregando…");
                 IniciarBackend();
                 await AguardarBackendSubirAsync();
             }
 
-            await _webView.EnsureCoreWebView2Async(await AmbienteDoNavegadorAsync());
-            // Pedidos da página (ex.: exportar o relatório em PDF sem a caixa de impressão)
-            _webView.CoreWebView2.WebMessageReceived += WebView_WebMessageReceived;
-            // A tela Configurações → Servidor precisa saber como ESTE computador está configurado.
-            // Pela API não dava: em modo cliente a tela vem do servidor, e uma chamada de API
-            // configuraria o servidor, não esta estação. O aplicativo é sempre o PC local.
-            await InjetarSituacaoAsync();
             // Cache de disco fora antes de abrir: a tela de uma versão nova (ou de outro servidor)
             // tem que ser a nova, não a guardada. Login e preferências não são tocados.
             try { await _webView.CoreWebView2.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache); }
@@ -115,6 +124,30 @@ public partial class Form1 : Form
         }
         catch { /* não deu para aproveitar: começa uma pasta nova (só pede o login de novo) */ }
         return await CoreWebView2Environment.CreateAsync(userDataFolder: pasta);
+    }
+
+    /// <summary>
+    /// Tela de espera (círculo girando e o texto), na cor do tema, enquanto o backend ou o
+    /// servidor não respondem. É uma página inteira do navegador, não um controle do Windows,
+    /// para ficar igual ao resto do sistema.
+    /// </summary>
+    private void MostrarCarregando(string texto)
+    {
+        var escuro = _tema == "dark";
+        var fundo = escuro ? "#18181b" : "#ffffff";
+        var cor = escuro ? "#e4e4e7" : "#3f3f46";
+        var trilho = escuro ? "#3f3f46" : "#e4e4e7";
+        _webView.CoreWebView2.NavigateToString($$"""
+            <!doctype html><html><head><meta charset="utf-8"><title>Smart Line Scan</title>
+            <style>
+              html,body{height:100%;margin:0;background:{{fundo}};color:{{cor}};font-family:'Segoe UI',system-ui,sans-serif}
+              .c{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+              .g{width:44px;height:44px;border-radius:50%;border:4px solid {{trilho}};border-top-color:#1961ac;animation:r .9s linear infinite}
+              @keyframes r{to{transform:rotate(360deg)}}
+              p{margin:0;font-size:15px;letter-spacing:.01em}
+            </style></head>
+            <body><div class="c"><div class="g"></div><p>{{System.Net.WebUtility.HtmlEncode(texto)}}</p></div></body></html>
+            """);
     }
 
     /// <summary>Põe (ou troca) o window.smartlineDesktop que toda página recebe antes de rodar.</summary>
@@ -575,6 +608,7 @@ public partial class Form1 : Form
             _urlBackend = url;
             // A tela vem do servidor agora: o backend deste computador não tem mais o que fazer.
             EncerrarBackend();
+            MostrarCarregando($"Conectando ao servidor {valor}…");
         }
         else
         {
@@ -583,6 +617,7 @@ public partial class Form1 : Form
             _urlBackend = "http://localhost:5278";
             if (_processoBackend is not { HasExited: false })
             {
+                MostrarCarregando("Voltando ao modo local…");
                 IniciarBackend();
                 await AguardarBackendSubirAsync();
             }
