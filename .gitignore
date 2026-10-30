@@ -40,4 +40,6 @@ backend/SmartLine.API/wwwroot/
 SmartLine-Pacote.zip
 # Pacotes gerados
 backend/publish-desktop/
+backend/publish-desktop.backups/
+backend/publish-desktop.dados-anteriores/
 *.zip

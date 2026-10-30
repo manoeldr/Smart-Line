@@ -49,22 +49,63 @@ if ($LASTEXITCODE -ne 0) { throw 'publish da API falhou' }
 
 # 3. Desktop self-contained, arquivo único. Antes de apagar a pasta, guarda o que é DADO do
 #    pacote e não pode se perder: .env, o banco (smartline.db + -wal/-shm: licença, clientes,
-#    medições, usuários), e as fotos das paradas (ImagesStopReason). Sem isso,
-#    republicar pedia a licença de novo.
+#    medições, usuários), as fotos das paradas (ImagesStopReason), os dados da tela e as
+#    preferências. Sem isso, republicar pedia a licença de novo.
+#
+#    Dois cuidados, depois de um banco perdido em 30/10: (a) se uma publicação anterior falhou
+#    no meio, o que ficou guardado é devolvido ANTES de guardar de novo (antes, a segunda
+#    tentativa apagava o guardado da primeira); (b) além da pasta de guarda, o banco e as fotos
+#    vão para um backup datado (publish-desktop.backups\<data>), que nunca é apagado sozinho —
+#    só os 10 mais antigos saem quando passa de 10.
 Write-Host '== 3/4 Publish do Desktop' -ForegroundColor Cyan
+$dados = @('.env', 'smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'navegador', 'SmartLine.Desktop.exe.WebView2', 'ultimo-servidor.txt', 'preferencias.json')
+$guardados = Join-Path $backend 'publish-desktop.dados-anteriores'
+
+function Devolver-Dados {
+    if (-not (Test-Path $guardados)) { return }
+    if (-not (Test-Path $destino)) { New-Item $destino -ItemType Directory | Out-Null }
+    Get-ChildItem $guardados -Force | ForEach-Object { Copy-Item $_.FullName (Join-Path $destino $_.Name) -Recurse -Force }
+    Remove-Item $guardados -Recurse -Force
+}
+
+# (a) Sobrou algo de uma publicação que falhou no meio? Volta para a pasta antes de qualquer coisa.
+if (Test-Path $guardados) {
+    Write-Host 'Dados de uma publicação anterior que falhou encontrados: devolvendo antes de continuar.' -ForegroundColor Yellow
+    Devolver-Dados
+}
+
 $envAnterior = $null
 if (Test-Path (Join-Path $destino '.env')) { $envAnterior = Get-Content (Join-Path $destino '.env') -Raw }
-$guardados = Join-Path $backend 'publish-desktop.dados-anteriores'
-Remove-Item $guardados -Recurse -Force -ErrorAction SilentlyContinue
 New-Item $guardados -ItemType Directory | Out-Null
-foreach ($nome in @('smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', 'navegador', 'SmartLine.Desktop.exe.WebView2', 'ultimo-servidor.txt', 'preferencias.json')) {
+foreach ($nome in $dados) {
     $origem = Join-Path $destino $nome
     if (Test-Path $origem) { Copy-Item $origem (Join-Path $guardados $nome) -Recurse -Force }
 }
-Remove-Item $destino -Recurse -Force -ErrorAction SilentlyContinue
-dotnet publish (Join-Path $backend 'SmartLine.Desktop\SmartLine.Desktop.csproj') -c Release -r win-x64 --self-contained true `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $destino
-if ($LASTEXITCODE -ne 0) { throw 'publish do Desktop falhou' }
+
+# (b) Backup datado do banco e das fotos (o que não dá para refazer).
+if (Test-Path (Join-Path $destino 'smartline.db')) {
+    $backups = Join-Path $backend 'publish-desktop.backups'
+    $backup = Join-Path $backups (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss')
+    New-Item $backup -ItemType Directory -Force | Out-Null
+    foreach ($nome in @('smartline.db', 'smartline.db-wal', 'smartline.db-shm', 'ImagesStopReason', '.env')) {
+        $origem = Join-Path $destino $nome
+        if (Test-Path $origem) { Copy-Item $origem (Join-Path $backup $nome) -Recurse -Force }
+    }
+    Get-ChildItem $backups -Directory | Sort-Object Name -Descending | Select-Object -Skip 10 | Remove-Item -Recurse -Force
+    Write-Host "Backup do banco e das fotos em $backup" -ForegroundColor Green
+}
+
+try {
+    Remove-Item $destino -Recurse -Force -ErrorAction SilentlyContinue
+    dotnet publish (Join-Path $backend 'SmartLine.Desktop\SmartLine.Desktop.csproj') -c Release -r win-x64 --self-contained true `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $destino
+    if ($LASTEXITCODE -ne 0) { throw 'publish do Desktop falhou' }
+}
+catch {
+    # Devolve os dados para a pasta mesmo sem programa dentro: a próxima publicação os encontra lá.
+    Devolver-Dados
+    throw
+}
 
 # 4. Monta a pasta: API + wwwroot + .env + servidor.txt vazio (modo servidor)
 Write-Host '== 4/4 Montando a pasta' -ForegroundColor Cyan
@@ -83,12 +124,9 @@ if (-not $SemExeAntigo) {
     Write-Host 'Cópia SmartLine.Desktop.exe incluída para as instalações antigas atualizarem (-SemExeAntigo para não incluir).' -ForegroundColor Yellow
 }
 
-# Devolve os dados do pacote anterior (banco e fotos das paradas)
-if (Test-Path $guardados) {
-    Get-ChildItem $guardados -Force | ForEach-Object { Copy-Item $_.FullName (Join-Path $destino $_.Name) -Recurse -Force }
-    Remove-Item $guardados -Recurse -Force
-    if (Test-Path (Join-Path $destino 'smartline.db')) { Write-Host 'Banco do pacote anterior preservado (licença, clientes, medições).' -ForegroundColor Green }
-}
+# Devolve os dados do pacote anterior (banco, fotos das paradas, tela e preferências)
+Devolver-Dados
+if (Test-Path (Join-Path $destino 'smartline.db')) { Write-Host 'Banco do pacote anterior preservado (licença, clientes, medições).' -ForegroundColor Green }
 
 # .env de produção: o do pacote anterior, senão o de desenvolvimento sem as linhas só de dev
 if (-not $envAnterior) {
