@@ -137,16 +137,16 @@ public partial class Form1 : Form
         var fundo = escuro ? "#18181b" : "#ffffff";
         var cor = escuro ? "#e4e4e7" : "#3f3f46";
         var trilho = escuro ? "#3f3f46" : "#e4e4e7";
-        _webView.CoreWebView2.NavigateToString($$"""
+        _webView.CoreWebView2.NavigateToString($$$"""
             <!doctype html><html><head><meta charset="utf-8"><title>Smart Line Scan</title>
             <style>
-              html,body{height:100%;margin:0;background:{{fundo}};color:{{cor}};font-family:'Segoe UI',system-ui,sans-serif}
+              html,body{height:100%;margin:0;background:{{{fundo}}};color:{{{cor}}};font-family:'Segoe UI',system-ui,sans-serif}
               .c{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
-              .g{width:44px;height:44px;border-radius:50%;border:4px solid {{trilho}};border-top-color:#1961ac;animation:r .9s linear infinite}
+              .g{width:44px;height:44px;border-radius:50%;border:4px solid {{{trilho}}};border-top-color:#1961ac;animation:r .9s linear infinite}
               @keyframes r{to{transform:rotate(360deg)}}
               p{margin:0;font-size:15px;letter-spacing:.01em}
             </style></head>
-            <body><div class="c"><div class="g"></div><p>{{System.Net.WebUtility.HtmlEncode(texto)}}</p></div></body></html>
+            <body><div class="c"><div class="g"></div><p>{{{System.Net.WebUtility.HtmlEncode(texto)}}}</p></div></body></html>
             """);
     }
 
