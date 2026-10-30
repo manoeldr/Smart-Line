@@ -1,6 +1,7 @@
 // Ajuda: em qual borne do WISE-4051 vai cada sensor. A foto do aparelho com uma linha de cada
 // entrada DI (na régua de bornes, embaixo) até o nome que a máquina dá àquela entrada. Abre
 // pelo "?" no Configurar medição (IoT) e na aba Semi Automático da máquina.
+import { useState } from 'react'
 import { modalOverlayNested, modalPanel, modalHeader, modalTitle, modalSubtitle, modalBody, modalFooter } from '../../styles/modals'
 import { btnSecondary } from '../../styles/buttons'
 import { TEXTOS_PADRAO_WISE } from '../../utils/entradasWise'
@@ -56,6 +57,8 @@ function pontoDoBorne(borne: string) {
 }
 
 export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
+  // Passar o mouse num rótulo (ou numa linha) destaca a ligação e esmaece as outras
+  const [destaque, setDestaque] = useState<string | null>(null)
   if (!open) return null
 
   function nomeDe(canal: string) {
@@ -113,18 +116,30 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
               const { y, xTexto } = posicao(l)
               const xFim = l.esquerda ? xTexto + 8 : xTexto - 8
               const pontos = l.bornes.map(pontoDoBorne)
-              // Com dois bornes, a horizontal sai do mais próximo do rótulo; o outro desce até ela
-              const xSaida = l.esquerda ? Math.min(...pontos.map(p => p.x)) : Math.max(...pontos.map(p => p.x))
+              // Com dois bornes, a horizontal começa no mais afastado do rótulo: os dois descem
+              // até ela e seguem juntos até o texto
+              const xSaida = l.esquerda ? Math.max(...pontos.map(p => p.x)) : Math.min(...pontos.map(p => p.x))
+              const emDestaque = destaque === l.chave
+              const esmaecida = destaque !== null && !emDestaque
+              const largura = emDestaque ? 4 : 2
               return (
-                <g key={l.chave}>
+                <g
+                  key={l.chave}
+                  opacity={esmaecida ? 0.3 : 1}
+                  onMouseEnter={() => setDestaque(l.chave)}
+                  onMouseLeave={() => setDestaque(null)}
+                  style={{ cursor: 'default', transition: 'opacity 120ms' }}
+                >
                   {pontos.map(p => (
                     <g key={p.x}>
-                      <circle cx={p.x} cy={p.y} r={6} fill="none" stroke={l.cor} strokeWidth={2.5} />
-                      <line x1={p.x} y1={p.y + 6} x2={p.x} y2={y} stroke={l.cor} strokeWidth={2} />
+                      <circle cx={p.x} cy={p.y} r={emDestaque ? 7 : 6} fill={emDestaque ? l.cor : 'none'} fillOpacity={0.25} stroke={l.cor} strokeWidth={emDestaque ? 3 : 2.5} />
+                      <line x1={p.x} y1={p.y + 6} x2={p.x} y2={y} stroke={l.cor} strokeWidth={largura} />
                     </g>
                   ))}
-                  <line x1={xSaida} y1={y} x2={xFim} y2={y} stroke={l.cor} strokeWidth={2} />
-                  <text x={xTexto} y={y - 5} textAnchor={l.esquerda ? 'end' : 'start'} fill="#18181b" fontSize={19} fontWeight={600}>
+                  <line x1={xSaida} y1={y} x2={xFim} y2={y} stroke={l.cor} strokeWidth={largura} />
+                  {/* Área invisível atrás do texto, para o mouse pegar o rótulo inteiro */}
+                  <rect x={l.esquerda ? xTexto - 330 : xTexto} y={y - 26} width={330} height={52} fill="transparent" />
+                  <text x={xTexto} y={y - 5} textAnchor={l.esquerda ? 'end' : 'start'} fill={emDestaque ? l.cor : '#18181b'} fontSize={19} fontWeight={600}>
                     {l.titulo}
                   </text>
                   <text x={xTexto} y={y + 19} textAnchor={l.esquerda ? 'end' : 'start'} fill="#52525b" fontSize={17}>
