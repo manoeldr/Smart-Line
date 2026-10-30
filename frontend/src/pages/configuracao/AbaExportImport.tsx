@@ -98,10 +98,10 @@ export default function AbaExportImport() {
   }
 
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
+    <div className="grid grid-cols-2 gap-6 items-stretch">
 
       {/* ── Exportar ────────────────────────────────────────── */}
-      <div className={cardPadded}>
+      <div className={`${cardPadded} h-full flex flex-col`}>
         <p className="text-sm font-medium text-texto mb-1">Exportar dados</p>
         <p className="text-xs text-texto-3 mb-4">
           Gera um arquivo .zip com as categorias selecionadas, para importar em outro computador.
@@ -130,13 +130,15 @@ export default function AbaExportImport() {
           <p className="text-xs text-red-500 bg-red-50 dark:bg-red-950 px-3 py-2 mb-3">{erroExport}</p>
         )}
 
-        <button onClick={handleExportar} disabled={nenhumaOpcaoMarcada || exportando} className={btnPrimary}>
-          {exportando ? 'Gerando arquivo...' : 'Exportar'}
-        </button>
+        <div className="mt-auto">
+          <button onClick={handleExportar} disabled={nenhumaOpcaoMarcada || exportando} className={btnPrimary}>
+            {exportando ? 'Gerando arquivo...' : 'Exportar'}
+          </button>
+        </div>
       </div>
 
       {/* ── Importar ────────────────────────────────────────── */}
-      <div className={cardPadded}>
+      <div className={`${cardPadded} h-full flex flex-col`}>
         <p className="text-sm font-medium text-texto mb-1">Importar dados</p>
         <p className="text-xs text-texto-3 mb-4">
           Selecione um arquivo .zip exportado por este sistema. Os dados existentes com o mesmo ID serão atualizados.
