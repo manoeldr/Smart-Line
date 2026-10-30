@@ -107,7 +107,7 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
           <p className={modalSubtitle}>Em qual borne vai cada sensor desta máquina. Os nomes são os da aba Semi Automático da máquina.</p>
         </div>
 
-        <div className={`${modalBody} bg-white`}>
+        <div className={modalBody}>
           <svg viewBox={`0 0 ${LARGURA} ${ALTURA}`} className="w-full h-auto select-none" role="img" aria-label="Foto do WISE-4051 com os sensores de cada entrada">
             <image href={fotoWise} x={FOTO_X} y={FOTO_Y} width={FOTO_LARGURA * ESCALA} height={FOTO_ALTURA * ESCALA} />
 
@@ -139,10 +139,10 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
                   <line x1={xSaida} y1={y} x2={xFim} y2={y} stroke={l.cor} strokeWidth={largura} />
                   {/* Área invisível atrás do texto, para o mouse pegar o rótulo inteiro */}
                   <rect x={l.esquerda ? xTexto - 330 : xTexto} y={y - 26} width={330} height={52} fill="transparent" />
-                  <text x={xTexto} y={y - 5} textAnchor={l.esquerda ? 'end' : 'start'} fill={emDestaque ? l.cor : '#18181b'} fontSize={19} fontWeight={600}>
+                  <text x={xTexto} y={y - 5} textAnchor={l.esquerda ? 'end' : 'start'} fill={emDestaque ? l.cor : undefined} className={emDestaque ? undefined : 'fill-texto'} fontSize={19} fontWeight={600}>
                     {l.titulo}
                   </text>
-                  <text x={xTexto} y={y + 19} textAnchor={l.esquerda ? 'end' : 'start'} fill="#52525b" fontSize={17}>
+                  <text x={xTexto} y={y + 19} textAnchor={l.esquerda ? 'end' : 'start'} className="fill-texto-2" fontSize={17}>
                     {l.detalhe}
                   </text>
                 </g>
@@ -150,7 +150,7 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
             })}
           </svg>
 
-          <div className="flex flex-col gap-1 text-xs text-[#71717a]">
+          <div className="flex flex-col gap-1 text-xs text-texto-3">
             <div className="flex items-center gap-5">
               <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-[#1961ac] inline-block" /> contador: a máquina conta pulsos</span>
               <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-amber-500 inline-block" /> sensor: presença (ativo / normal)</span>
