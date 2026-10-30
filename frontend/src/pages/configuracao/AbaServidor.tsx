@@ -71,10 +71,10 @@ export default function AbaServidor() {
   }
 
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
+    <div className="grid grid-cols-2 gap-6 items-stretch">
 
       {/* ── Papel deste computador ──────────────────────────── */}
-      <div className={cardPadded}>
+      <div className={`${cardPadded} h-full flex flex-col`}>
         <p className="text-sm font-medium text-texto mb-1">Este computador</p>
         <p className="text-xs text-texto-3 mb-4">
           Em uma rede com vários computadores, um guarda os dados (servidor) e os outros só abrem
@@ -156,7 +156,7 @@ export default function AbaServidor() {
 
       {/* ── Firewall (só faz sentido no servidor) ───────────── */}
       {papel === 'servidor' && (
-        <div className={cardPadded}>
+        <div className={`${cardPadded} h-full flex flex-col`}>
           <p className="text-sm font-medium text-texto mb-1">Liberação na rede</p>
           <p className="text-xs text-texto-3 mb-4">
             Por segurança, o Windows bloqueia conexões de outros computadores. Para as estações
@@ -172,9 +172,11 @@ export default function AbaServidor() {
 
           {avisoFirewall && <Mensagem aviso={avisoFirewall} />}
 
-          <button onClick={liberarFirewall} disabled={liberando} className={`${btnPrimary} mt-1`}>
-            {liberando ? 'Liberando...' : 'Liberar agora'}
-          </button>
+          <div className="mt-auto pt-4">
+            <button onClick={liberarFirewall} disabled={liberando} className={btnPrimary}>
+              {liberando ? 'Liberando...' : 'Liberar agora'}
+            </button>
+          </div>
         </div>
       )}
     </div>
