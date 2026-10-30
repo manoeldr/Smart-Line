@@ -33,7 +33,7 @@ const ESCALA = 0.8
 const FOTO_X = 620 - (FOTO_LARGURA * ESCALA) / 2
 const FOTO_Y = 8
 const LARGURA = 1240
-const ALTURA = 880   // até a segunda linha do último nome (a legenda dos outros bornes fica fora do desenho)
+const ALTURA = 930   // até a segunda linha do último nome (a legenda dos outros bornes fica fora do desenho)
 
 const CONTADORES = new Set(['S2', 'S3', 'S5', 'S6'])
 
@@ -46,7 +46,7 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
 
   function nomeDe(canal: string) {
     const nome = entradas.find(e => e.canal === canal)?.nome?.trim() || TEXTOS_PADRAO_WISE[canal]?.nome || ''
-    return nome.length > 44 ? `${nome.slice(0, 43)}…` : nome
+    return nome.length > 36 ? `${nome.slice(0, 35)}…` : nome
   }
 
   // Sn = entrada DI(n-1). As quatro da esquerda (DI0..DI3) descem e saem para a esquerda; as
@@ -58,7 +58,7 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
     const di = n - 1
     const esquerda = di <= 3
     const ordem = esquerda ? di : 7 - di
-    const y = yFimFoto + 40 + ordem * 40
+    const y = yFimFoto + 44 + ordem * 52
     const borne = pontoDoBorne(`DI${di}`)
     const xTexto = esquerda ? FOTO_X - 24 : FOTO_X + FOTO_LARGURA * ESCALA + 24
     return { canal, di, esquerda, y, borne, xTexto, nome: nomeDe(canal), contador: CONTADORES.has(canal) }
@@ -66,7 +66,7 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
 
   return (
     <div className={modalOverlayNested} onClick={onFechar}>
-      <div className={`${modalPanel} w-[960px] max-w-[95vw] max-h-[92vh]`} onClick={e => e.stopPropagation()}>
+      <div className={`${modalPanel} w-[1100px] max-w-[95vw] max-h-[92vh]`} onClick={e => e.stopPropagation()}>
         <div className={modalHeader}>
           <p className={modalTitle}>Ligações do WISE-4051</p>
           <p className={modalSubtitle}>Em qual borne vai cada sensor desta máquina. Os nomes são os da aba Semi Automático da máquina.</p>
@@ -89,10 +89,10 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
                     stroke={cor}
                     strokeWidth={2}
                   />
-                  <text x={l.xTexto} y={l.y - 4} textAnchor={l.esquerda ? 'end' : 'start'} fill="#18181b" fontSize={14} fontWeight={600}>
+                  <text x={l.xTexto} y={l.y - 5} textAnchor={l.esquerda ? 'end' : 'start'} fill="#18181b" fontSize={19} fontWeight={600}>
                     {l.nome}
                   </text>
-                  <text x={l.xTexto} y={l.y + 13} textAnchor={l.esquerda ? 'end' : 'start'} fill="#71717a" fontSize={11}>
+                  <text x={l.xTexto} y={l.y + 16} textAnchor={l.esquerda ? 'end' : 'start'} fill="#71717a" fontSize={14}>
                     {l.canal} · borne DI{l.di} · {l.contador ? 'contador (pulsos)' : 'sensor (ativo / normal)'}
                   </text>
                 </g>
@@ -100,7 +100,7 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
             })}
           </svg>
 
-          <div className="flex flex-col gap-1 text-[11px] text-[#71717a]">
+          <div className="flex flex-col gap-1 text-xs text-[#71717a]">
             <div className="flex items-center gap-5">
               <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-[#1961ac] inline-block" /> contador: a máquina conta pulsos</span>
               <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-amber-500 inline-block" /> sensor: presença (ativo / normal)</span>
