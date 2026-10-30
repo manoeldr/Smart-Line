@@ -30,9 +30,9 @@ export default function AbaGeral() {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl items-start">
+    <div className="grid grid-cols-2 gap-6 items-stretch">
       {/* ── Atalho (o pacote é uma pasta descompactada: o atalho é o jeito de achar o programa) ── */}
-      <div className={cardPadded}>
+      <div className={`${cardPadded} h-full flex flex-col`}>
         <p className="text-sm font-medium text-texto mb-1">Atalho na área de trabalho</p>
         {!noDesktop() || !situacao ? (
           <p className="text-xs text-texto-3">
@@ -53,7 +53,7 @@ export default function AbaGeral() {
       </div>
 
       {/* ── Versão ── */}
-      <div className={cardPadded}>
+      <div className={`${cardPadded} h-full flex flex-col`}>
         <p className="text-sm font-medium text-texto mb-1">Versão</p>
         <p className="text-2xl font-medium text-texto mb-2">{versao ?? '—'}</p>
         <p className="text-xs text-texto-3">
