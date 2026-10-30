@@ -5,11 +5,14 @@ import { useEffect, useState } from 'react'
 import { btnSecondary } from '../../styles/buttons'
 import { cardPadded } from '../../styles/cards'
 import { noDesktop, situacaoDesktop, pedirAoDesktop, ouvirDesktop } from '../../utils/desktop'
+import { useVersaoDoSistema } from '../../hooks/useVersaoDoSistema'
 
 type Aviso = { ok: boolean; texto: string }
 
 export default function AbaGeral() {
   const situacao = situacaoDesktop()
+  // No programa, a versão deste computador; no navegador, a do servidor
+  const versao = useVersaoDoSistema()
   const [criandoAtalho, setCriandoAtalho] = useState(false)
   const [avisoAtalho, setAvisoAtalho] = useState<Aviso | null>(null)
 
@@ -27,7 +30,7 @@ export default function AbaGeral() {
   }
 
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl items-start">
       {/* ── Atalho (o pacote é uma pasta descompactada: o atalho é o jeito de achar o programa) ── */}
       <div className={cardPadded}>
         <p className="text-sm font-medium text-texto mb-1">Atalho na área de trabalho</p>
@@ -52,10 +55,11 @@ export default function AbaGeral() {
       {/* ── Versão ── */}
       <div className={cardPadded}>
         <p className="text-sm font-medium text-texto mb-1">Versão</p>
+        <p className="text-2xl font-medium text-texto mb-2">{versao ?? '—'}</p>
         <p className="text-xs text-texto-3">
-          {situacao?.versao
-            ? `Este computador está na versão ${situacao.versao}. Quando sair uma nova, o aviso aparece na barra do topo para Administrador e Desenvolvedor.`
-            : 'A versão aparece no menu lateral, abaixo do seu nome.'}
+          {situacao
+            ? 'Versão do Smart Line Scan neste computador. Quando sair uma nova, o aviso aparece na barra do topo para Administrador e Desenvolvedor.'
+            : 'Versão do servidor que está atendendo esta tela.'}
         </p>
       </div>
     </div>
