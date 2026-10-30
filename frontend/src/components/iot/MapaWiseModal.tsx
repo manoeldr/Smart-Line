@@ -33,7 +33,7 @@ const ESCALA = 0.8
 const FOTO_X = 620 - (FOTO_LARGURA * ESCALA) / 2
 const FOTO_Y = 8
 const LARGURA = 1240
-const ALTURA = 885
+const ALTURA = 880   // até a segunda linha do último nome (a legenda dos outros bornes fica fora do desenho)
 
 const CONTADORES = new Set(['S2', 'S3', 'S5', 'S6'])
 
@@ -98,17 +98,15 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
                 </g>
               )
             })}
-
-            {/* Legenda dos demais bornes */}
-            <text x={LARGURA / 2} y={ALTURA - 14} textAnchor="middle" fill="#71717a" fontSize={11}>
-              DCOM0 e DCOM1: comum (negativo) dos sensores · +Vs / −Vs: alimentação 10 a 30 Vcc · DATA+ / DATA−: RS-485 (não usado) · N/C: sem ligação
-            </text>
           </svg>
 
-          <div className="flex items-center gap-5 text-[11px] text-[#71717a]">
-            <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-[#1961ac] inline-block" /> contador: a máquina conta pulsos</span>
-            <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-amber-500 inline-block" /> sensor: presença (ativo / normal)</span>
-            <span className="ml-auto">O negativo de cada sensor vai no DCOM; o sinal, no DI da entrada.</span>
+          <div className="flex flex-col gap-1 text-[11px] text-[#71717a]">
+            <div className="flex items-center gap-5">
+              <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-[#1961ac] inline-block" /> contador: a máquina conta pulsos</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-amber-500 inline-block" /> sensor: presença (ativo / normal)</span>
+              <span className="ml-auto">O negativo de cada sensor vai no DCOM; o sinal, no DI da entrada.</span>
+            </div>
+            <p>DCOM0 e DCOM1: comum (negativo) dos sensores · +Vs / −Vs: alimentação 10 a 30 Vcc · DATA+ / DATA−: RS-485 (não usado) · N/C: sem ligação</p>
           </div>
         </div>
 

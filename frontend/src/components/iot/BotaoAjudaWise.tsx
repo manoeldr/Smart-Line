@@ -15,11 +15,11 @@ export default function BotaoAjudaWise({ entradas, className = '' }: Props) {
       <button
         type="button"
         onClick={() => setAberto(true)}
-        title="Em qual borne do WISE vai cada sensor"
-        className={`inline-flex items-center gap-1 h-6 px-2 rounded-full border border-borda-forte text-[11px] text-texto-2 hover:bg-superficie-2 hover:text-texto transition-colors ${className}`}
+        title="Ligações do WISE: em qual borne vai cada sensor"
+        aria-label="Ligações do WISE"
+        className={`inline-flex items-center justify-center w-5 h-5 rounded-full border border-borda-forte text-[11px] font-semibold text-texto-2 hover:bg-accent-600 hover:border-accent-600 hover:text-accent-fg transition-colors ${className}`}
       >
-        <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-accent-600 text-accent-fg text-[10px] font-semibold leading-none">?</span>
-        Ligações do WISE
+        ?
       </button>
       <MapaWiseModal open={aberto} onFechar={() => setAberto(false)} entradas={entradas} />
     </>
