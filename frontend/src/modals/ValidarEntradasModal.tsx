@@ -9,6 +9,7 @@ import SituacaoWiseTexto from '../components/iot/SituacaoWiseTexto'
 import { tempoDesde } from '../utils/tempo'
 import { btnSecondarySm } from '../styles/buttons'
 import { modalOverlayNested, modalPanel, modalHeader, modalTitle, modalSubtitle, modalBody, modalFooter } from '../styles/modals'
+import BotaoAjudaWise from '../components/iot/BotaoAjudaWise'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow } from '../styles/tables'
 
 interface Props {
@@ -68,9 +69,13 @@ function Conteudo({ titulo = 'Validar entradas', subtitulo, carregar, onFechar }
   return (
     <div className={modalOverlayNested}>
       <div className={`${modalPanel} w-[520px] max-h-[90vh]`}>
-        <div className={modalHeader}>
-          <p className={modalTitle}>{titulo}</p>
-          {subtitulo && <p className={modalSubtitle}>{subtitulo}</p>}
+        <div className={`${modalHeader} flex items-start justify-between gap-3`}>
+          <div>
+            <p className={modalTitle}>{titulo}</p>
+            {subtitulo && <p className={modalSubtitle}>{subtitulo}</p>}
+          </div>
+          {/* Ajuda: em qual borne vai cada sensor (com os nomes que a tela está mostrando) */}
+          <BotaoAjudaWise entradas={(situacao?.entradas ?? []).map(e => ({ canal: e.canal, nome: e.nome }))} className="mt-0.5" />
         </div>
 
         <div className={modalBody}>
