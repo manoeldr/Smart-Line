@@ -33,7 +33,7 @@ const ESCALA = 0.8
 const FOTO_X = 620 - (FOTO_LARGURA * ESCALA) / 2
 const FOTO_Y = 8
 const LARGURA = 1240
-const ALTURA = 930   // até a segunda linha do último nome (a legenda dos outros bornes fica fora do desenho)
+const ALTURA = 950   // até a segunda linha do último nome (a legenda dos outros bornes fica fora do desenho)
 
 const CONTADORES = new Set(['S2', 'S3', 'S5', 'S6'])
 
@@ -58,7 +58,7 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
     const di = n - 1
     const esquerda = di <= 3
     const ordem = esquerda ? di : 7 - di
-    const y = yFimFoto + 44 + ordem * 52
+    const y = yFimFoto + 46 + ordem * 56
     const borne = pontoDoBorne(`DI${di}`)
     const xTexto = esquerda ? FOTO_X - 24 : FOTO_X + FOTO_LARGURA * ESCALA + 24
     return { canal, di, esquerda, y, borne, xTexto, nome: nomeDe(canal), contador: CONTADORES.has(canal) }
@@ -92,7 +92,7 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
                   <text x={l.xTexto} y={l.y - 5} textAnchor={l.esquerda ? 'end' : 'start'} fill="#18181b" fontSize={19} fontWeight={600}>
                     {l.nome}
                   </text>
-                  <text x={l.xTexto} y={l.y + 16} textAnchor={l.esquerda ? 'end' : 'start'} fill="#71717a" fontSize={14}>
+                  <text x={l.xTexto} y={l.y + 19} textAnchor={l.esquerda ? 'end' : 'start'} fill="#52525b" fontSize={17}>
                     {l.canal} · borne DI{l.di} · {l.contador ? 'contador (pulsos)' : 'sensor (ativo / normal)'}
                   </text>
                 </g>
