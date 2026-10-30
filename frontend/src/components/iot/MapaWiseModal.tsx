@@ -28,14 +28,28 @@ const X_PARAFUSO: Record<string, number> = {
   DCOM1: 271, 'N/C': 291, 'DATA+': 312, 'DATA-': 332, '+Vs': 352, '-Vs': 372,
 }
 
-// Onde a foto fica no desenho (escala 0,8: a régua fica legível e os nomes cabem dos lados)
-const ESCALA = 0.8
+// Onde a foto fica no desenho (escala 0,72: a régua fica legível e os nomes cabem dos lados)
+const ESCALA = 0.72
 const FOTO_X = 620 - (FOTO_LARGURA * ESCALA) / 2
 const FOTO_Y = 8
 const LARGURA = 1240
-const ALTURA = 950   // até a segunda linha do último nome (a legenda dos outros bornes fica fora do desenho)
+const ALTURA = 1060  // até a segunda linha do último rótulo da direita (8 linhas)
+const PASSO_LINHAS = 48
 
 const CONTADORES = new Set(['S2', 'S3', 'S5', 'S6'])
+const COR = { contador: '#1961ac', sensor: '#f59e0b', outro: '#dc2626' }
+
+interface Ligacao {
+  chave: string
+  /** Bornes de onde a linha sai (dois quando o rótulo vale para um par, como +Vs / −Vs) */
+  bornes: string[]
+  esquerda: boolean
+  /** 0 = o mais perto da borda (desce menos); as linhas nunca se cruzam */
+  ordem: number
+  titulo: string
+  detalhe: string
+  cor: string
+}
 
 function pontoDoBorne(borne: string) {
   return { x: FOTO_X + X_PARAFUSO[borne] * ESCALA, y: FOTO_Y + Y_PARAFUSO * ESCALA }
@@ -49,19 +63,37 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
     return nome.length > 36 ? `${nome.slice(0, 35)}…` : nome
   }
 
-  // Sn = entrada DI(n-1). As quatro da esquerda (DI0..DI3) descem e saem para a esquerda; as
-  // quatro da direita (DI4..DI7), para a direita. A mais próxima da borda desce menos: as
-  // linhas nunca se cruzam.
-  const yFimFoto = FOTO_Y + FOTO_ALTURA * ESCALA
-  const ligacoes = [1, 2, 3, 4, 5, 6, 7, 8].map(n => {
+  // Sn = entrada DI(n-1). Cada borne desce e sai para o lado em que está: DI0..DI3 e DCOM0 para
+  // a esquerda; DI4..DI7 e os bornes de alimentação/comunicação para a direita. O mais perto da
+  // borda desce menos, então as linhas nunca se cruzam.
+  const entrada = (n: number): Ligacao => {
     const canal = `S${n}`
     const di = n - 1
-    const esquerda = di <= 3
-    const ordem = esquerda ? di : 7 - di
-    const y = yFimFoto + 46 + ordem * 56
-    const borne = pontoDoBorne(`DI${di}`)
-    const xTexto = esquerda ? FOTO_X - 24 : FOTO_X + FOTO_LARGURA * ESCALA + 24
-    return { canal, di, esquerda, y, borne, xTexto, nome: nomeDe(canal), contador: CONTADORES.has(canal) }
+    const contador = CONTADORES.has(canal)
+    return {
+      chave: canal,
+      bornes: [`DI${di}`],
+      esquerda: di <= 3,
+      // Direita: os quatro bornes de alimentação/comunicação estão mais perto da borda e ficam
+      // nas linhas 0..3; os DI vêm depois (4..7)
+      ordem: di <= 3 ? di : 4 + (7 - di),
+      titulo: nomeDe(canal),
+      detalhe: `${canal} · borne DI${di} · ${contador ? 'contador (pulsos)' : 'sensor (ativo / normal)'}`,
+      cor: contador ? COR.contador : COR.sensor,
+    }
+  }
+  const ligacoes: Ligacao[] = [
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map(entrada),
+    { chave: 'DCOM0', bornes: ['DCOM0'], esquerda: true, ordem: 4, titulo: 'Comum dos sensores DI0 a DI3', detalhe: 'DCOM0 · negativo dos sensores', cor: COR.outro },
+    { chave: 'Vs', bornes: ['+Vs', '-Vs'], esquerda: false, ordem: 0, titulo: 'Alimentação do WISE', detalhe: '+Vs e −Vs · 10 a 30 Vcc', cor: COR.outro },
+    { chave: 'DATA', bornes: ['DATA+', 'DATA-'], esquerda: false, ordem: 1, titulo: 'Comunicação RS-485', detalhe: 'DATA+ e DATA− · não usado', cor: COR.outro },
+    { chave: 'N/C', bornes: ['N/C'], esquerda: false, ordem: 2, titulo: 'Sem ligação', detalhe: 'N/C · fica vazio', cor: COR.outro },
+    { chave: 'DCOM1', bornes: ['DCOM1'], esquerda: false, ordem: 3, titulo: 'Comum dos sensores DI4 a DI7', detalhe: 'DCOM1 · negativo dos sensores', cor: COR.outro },
+  ]
+  const yFimFoto = FOTO_Y + FOTO_ALTURA * ESCALA
+  const posicao = (l: Ligacao) => ({
+    y: yFimFoto + 44 + l.ordem * PASSO_LINHAS,
+    xTexto: l.esquerda ? FOTO_X - 24 : FOTO_X + FOTO_LARGURA * ESCALA + 24,
   })
 
   return (
@@ -78,22 +110,25 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
 
             {/* Linhas de cada entrada até o sensor */}
             {ligacoes.map(l => {
-              const xFim = l.esquerda ? l.xTexto + 8 : l.xTexto - 8
-              const cor = l.contador ? '#1961ac' : '#f59e0b'
+              const { y, xTexto } = posicao(l)
+              const xFim = l.esquerda ? xTexto + 8 : xTexto - 8
+              const pontos = l.bornes.map(pontoDoBorne)
+              // Com dois bornes, a horizontal sai do mais próximo do rótulo; o outro desce até ela
+              const xSaida = l.esquerda ? Math.min(...pontos.map(p => p.x)) : Math.max(...pontos.map(p => p.x))
               return (
-                <g key={l.canal}>
-                  <circle cx={l.borne.x} cy={l.borne.y} r={6} fill="none" stroke={cor} strokeWidth={2.5} />
-                  <polyline
-                    points={`${l.borne.x},${l.borne.y + 6} ${l.borne.x},${l.y} ${xFim},${l.y}`}
-                    fill="none"
-                    stroke={cor}
-                    strokeWidth={2}
-                  />
-                  <text x={l.xTexto} y={l.y - 5} textAnchor={l.esquerda ? 'end' : 'start'} fill="#18181b" fontSize={19} fontWeight={600}>
-                    {l.nome}
+                <g key={l.chave}>
+                  {pontos.map(p => (
+                    <g key={p.x}>
+                      <circle cx={p.x} cy={p.y} r={6} fill="none" stroke={l.cor} strokeWidth={2.5} />
+                      <line x1={p.x} y1={p.y + 6} x2={p.x} y2={y} stroke={l.cor} strokeWidth={2} />
+                    </g>
+                  ))}
+                  <line x1={xSaida} y1={y} x2={xFim} y2={y} stroke={l.cor} strokeWidth={2} />
+                  <text x={xTexto} y={y - 5} textAnchor={l.esquerda ? 'end' : 'start'} fill="#18181b" fontSize={19} fontWeight={600}>
+                    {l.titulo}
                   </text>
-                  <text x={l.xTexto} y={l.y + 19} textAnchor={l.esquerda ? 'end' : 'start'} fill="#52525b" fontSize={17}>
-                    {l.canal} · borne DI{l.di} · {l.contador ? 'contador (pulsos)' : 'sensor (ativo / normal)'}
+                  <text x={xTexto} y={y + 19} textAnchor={l.esquerda ? 'end' : 'start'} fill="#52525b" fontSize={17}>
+                    {l.detalhe}
                   </text>
                 </g>
               )
@@ -104,9 +139,9 @@ export default function MapaWiseModal({ open, onFechar, entradas }: Props) {
             <div className="flex items-center gap-5">
               <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-[#1961ac] inline-block" /> contador: a máquina conta pulsos</span>
               <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-amber-500 inline-block" /> sensor: presença (ativo / normal)</span>
-              <span className="ml-auto">O negativo de cada sensor vai no DCOM; o sinal, no DI da entrada.</span>
+              <span className="flex items-center gap-1.5"><span className="w-3 h-0.5 bg-[#dc2626] inline-block" /> alimentação, comum e comunicação</span>
+              <span className="ml-auto">O negativo de cada sensor vai no DCOM do seu grupo; o sinal, no DI da entrada.</span>
             </div>
-            <p>DCOM0 e DCOM1: comum (negativo) dos sensores · +Vs / −Vs: alimentação 10 a 30 Vcc · DATA+ / DATA−: RS-485 (não usado) · N/C: sem ligação</p>
           </div>
         </div>
 
