@@ -13,6 +13,7 @@ import type { MaquinaLinha } from '../../types'
 import { coletaIotService } from '../../services/coletaIotService'
 import { dispositivoIotService, type WiseDto } from '../../services/dispositivoIotService'
 import { entradasWiseService, type EntradaWiseDto } from '../../services/entradasWiseService'
+import BotaoAjudaWise from '../../components/iot/BotaoAjudaWise'
 import { mensagemErro } from '../../services/api'
 import Switch from '../../components/Switch'
 import WiseDaMedicao from '../../components/iot/WiseDaMedicao'
@@ -226,7 +227,10 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
 
         {/* Contadores */}
         <div>
-          <label className="text-xs text-texto-2 mb-1 block">Produção</label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-xs text-texto-2 block">Produção</label>
+            <BotaoAjudaWise entradas={textos.map(t => ({ canal: t.canal, nome: t.nome }))} />
+          </div>
           {CONTADORES_PRODUCAO.map(linhaContador)}
           {semProducao && <p className="text-[10px] text-red-600 dark:text-red-400 mt-1">Marque ao menos um contador de produção.</p>}
         </div>

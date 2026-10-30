@@ -102,6 +102,7 @@ Nas máquinas com aparelho instalado, ninguém precisa ficar na frente dela.
 **Iniciar coleta**
 1. Menu **Medição** → escolha a máquina (etiqueta IoT).
 2. Escolha o **aparelho** da lista (só os **conectados** e **livres** podem ser escolhidos).
+   Na dúvida de qual borne do WISE recebe cada sensor, o botão **"? Ligações do WISE"** (aqui e na aba Semi Automático da máquina, em Configurações → Máquinas) abre o desenho do aparelho com uma linha de cada entrada até o sensor desta máquina.
 3. Informe a **produção até então** (o contador da máquina agora).
 4. Confira os **contadores** (produção e refugo) e, se a máquina conta caixas, o **multiplicador** (unidades por caixa). Ligue ou desligue os **sensores** que existem naquela máquina.
 5. **Iniciar coleta**. O sistema zera os contadores do aparelho; se não conseguir, avisa em amarelo — a medição funciona do mesmo jeito.

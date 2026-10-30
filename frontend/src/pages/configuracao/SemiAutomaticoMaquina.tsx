@@ -10,6 +10,7 @@ import { mensagemErro } from '../../services/api'
 import EditorRegras from '../../components/iot/EditorRegras'
 import { paraEdicao, paraSalvar, validarRegras, type MotivoOpcao, type RegraEdit } from '../../components/iot/regrasEdicao'
 import ConfirmModal from '../../components/ConfirmModal'
+import BotaoAjudaWise from '../../components/iot/BotaoAjudaWise'
 import { TAMANHO_MAXIMO_TEXTO, TEXTOS_PADRAO_WISE, type TextoEntrada } from '../../utils/entradasWise'
 import { btnSecondarySm } from '../../styles/buttons'
 import { inputBase } from '../../styles/inputs'
@@ -130,7 +131,10 @@ export default function SemiAutomaticoMaquina({ maquinaId, salvarRef }: Props) {
       <div>
         <div className="flex items-center justify-between mb-1">
           <p className="text-xs font-medium text-texto">Entradas do WISE</p>
-          <button onClick={() => setRestaurar('entradas')} className={btnSecondarySm}>Restaurar textos padrão</button>
+          <div className="flex items-center gap-2">
+            <BotaoAjudaWise entradas={Object.entries(textos).map(([canal, t]) => ({ canal, nome: t.nome }))} />
+            <button onClick={() => setRestaurar('entradas')} className={btnSecondarySm}>Restaurar textos padrão</button>
+          </div>
         </div>
         <p className="text-[10px] text-texto-3 mb-2">
           Como cada entrada aparece nas regras, no Validar entradas e no detalhe da máquina. Mudar o texto não muda o que é alarme em cada sensor.

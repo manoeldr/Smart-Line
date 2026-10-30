@@ -191,6 +191,7 @@ Só o nível Desenvolvedor vê o item "Desenvolvedor" no menu, em qualquer insta
 - O F5 mantém o que estava aberto: modais, abas, item em edição (pela URL), tema escuro e posição da rolagem
 - Gráficos sem área de seleção nem moldura de foco ao clicar
 - Textos das telas sem termos técnicos para o usuário administrador
+- **Ligações do WISE**: botão "?" no Configurar medição (IoT) e na aba Semi Automático da máquina abre um desenho esquemático do WISE-4051 (`components/iot/MapaWiseModal.tsx`, SVG) com a régua de bornes na ordem do aparelho e uma linha de cada entrada DI até o nome do sensor daquela máquina
 - Abrir o sistema **começa sem cliente escolhido** (o seletor já abre para escolher; quem tem cliente fixo usa o dele) — o cliente vale enquanto o programa está aberto (`sessionStorage`), para ninguém apontar no cliente errado sem perceber. Pelo mesmo motivo, os blocos do relatório voltam **todos marcados** a cada abertura
 - Escolher o cliente pela caixa do seletor já o seleciona; o programa se chama `SmartLineScan.exe` e cria o próprio atalho na área de trabalho (Configurações → Geral)
 
