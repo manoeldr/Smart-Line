@@ -157,8 +157,9 @@ export default function AbaLicenca() {
   const registradaDoMac = chave ? instalacoes.find(i => i.macAddress === chave.macAddress) : undefined
 
   return (
-    <div className="flex flex-col gap-4 max-w-4xl">
-      <div className={`${cardPadded} flex flex-col gap-3 max-w-2xl`}>
+    <div className="grid grid-cols-2 gap-4 items-stretch">
+      <div className="flex flex-col gap-4">
+      <div className={`${cardPadded} flex flex-col gap-3 flex-1`}>
         <p className="text-xs font-medium text-texto">Gerar chave de licença</p>
         <p className="text-xs text-texto-2">
           Digite o MAC que aparece na tela de ativação do computador do cliente. A chave vale para aquele MAC;
@@ -215,8 +216,35 @@ export default function AbaLicenca() {
         )}
       </div>
 
+      {situacao && (
+        <div className={`${cardPadded} flex flex-col gap-2 flex-1`}>
+          <p className="text-xs font-medium text-texto">Este computador</p>
+          <p className="text-xs text-texto-2">
+            Licença: <span className={situacao.licencaAtiva ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
+              {situacao.licencaAtiva ? 'ativa' : 'não ativada'}
+            </span>
+          </p>
+          <p className="text-xs text-texto-2">
+            Senha do Desenvolvedor aqui: <span className="font-mono text-texto select-all">{situacao.senhaDesenvolvedor}</span>
+          </p>
+          <div className="text-xs text-texto-2">
+            Placas de rede físicas:
+            <ul className="mt-1 flex flex-col gap-1">
+              {situacao.macsFisicos.map(m => (
+                <li key={m} className="flex items-center gap-2">
+                  <span className="font-mono text-texto">{formatarMac(m)}</span>
+                  {m === situacao.macPreferido && <span className="text-[10px] text-texto-3">(a tela de ativação mostra este)</span>}
+                  <button onClick={() => { setMac(m); setChave(null) }} className="text-[10px] text-accent-600 dark:text-accent-400 hover:underline">usar</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+      </div>
+
       {/* ── Caderninho de instalações ──────────────────────────────────────── */}
-      <div className={`${cardPadded} flex flex-col gap-3`}>
+      <div className={`${cardPadded} flex flex-col gap-3 h-full`}>
         <div className="flex items-center gap-3 flex-wrap">
           <p className="text-xs font-medium text-texto">Instalações</p>
           <span className="text-[10px] text-texto-3">
@@ -341,32 +369,6 @@ export default function AbaLicenca() {
           </div>
         )}
       </div>
-
-      {situacao && (
-        <div className={`${cardPadded} flex flex-col gap-2 max-w-2xl`}>
-          <p className="text-xs font-medium text-texto">Este computador</p>
-          <p className="text-xs text-texto-2">
-            Licença: <span className={situacao.licencaAtiva ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
-              {situacao.licencaAtiva ? 'ativa' : 'não ativada'}
-            </span>
-          </p>
-          <p className="text-xs text-texto-2">
-            Senha do Desenvolvedor aqui: <span className="font-mono text-texto select-all">{situacao.senhaDesenvolvedor}</span>
-          </p>
-          <div className="text-xs text-texto-2">
-            Placas de rede físicas:
-            <ul className="mt-1 flex flex-col gap-1">
-              {situacao.macsFisicos.map(m => (
-                <li key={m} className="flex items-center gap-2">
-                  <span className="font-mono text-texto">{formatarMac(m)}</span>
-                  {m === situacao.macPreferido && <span className="text-[10px] text-texto-3">(a tela de ativação mostra este)</span>}
-                  <button onClick={() => { setMac(m); setChave(null) }} className="text-[10px] text-accent-600 dark:text-accent-400 hover:underline">usar</button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
 
       <ConfirmModal
         open={removendo !== null}
