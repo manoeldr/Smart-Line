@@ -32,6 +32,7 @@ erDiagram
     MaquinaLinha ||--o{ Acompanhamento : "coleta IoT"
     MaquinaLinha ||--o{ PeriodoSemComunicacao : registra
     Acompanhamento ||--o{ AcompanhamentoCanal : "canais marcados"
+    Acompanhamento ||--o{ AcompanhamentoWise : "aparelhos"
     Acompanhamento ||--o{ Sessao : "sessões diárias"
     Usuario ||--o{ Sessao : inicia
     Sessao ||--o{ Producao : leituras
@@ -57,7 +58,7 @@ erDiagram
 | `TipoMedicao` / `Medicao` | — | Legado; sem uso nas telas atuais. Candidato a remoção numa migration futura. |
 | `TextoEntradaWise` | `MaquinaId`, `Canal` (S1–S8), `Nome`, `TextoAtivo`, `TextoNormal` | Como a tela chama cada entrada do WISE naquela máquina. |
 | `ConjuntoRegras` | `MaquinaId` **ou** `MaquinaLinhaId` (exclusivos) | Conjunto do catálogo (padrão da máquina) ou personalizado para a máquina de uma linha. |
-| `RegraClassificacao` | `Prioridade`, `Nome`, `MotivoParadaId`, `Ativa` | Avaliadas em ordem de prioridade; a primeira cujas condições batem decide. |
+| `RegraClassificacao` | `Prioridade`, `Nome`, `MotivoParadaId`, `Ativa`, `NumeroWise` (1–4) | Avaliadas em ordem de prioridade, entre todos os WISE; a primeira cujas condições batem decide. As condições leem os sensores do WISE da regra. |
 | `CondicaoRegra` | `Tipo` (`SensorEmAlarme` = ativo/1, `SensorForaDeAlarme` = normal/0, `TempoParadaMinimo`), `Canal`, `TempoMinimoSegundos` | Todas as condições de uma regra precisam valer. |
 | `Licenca` | `Chave`, `MacAddress`, `AtivadaEm` | Registro único por instalação. |
 
@@ -81,15 +82,16 @@ erDiagram
 | `HistoricoClassificacaoParada` | `MotivoAnteriorId?`, `MotivoNovoId?`, `UsuarioId?`, `AlteradoEm` | Auditoria de cada troca de motivo (automática ou manual). |
 | `SessaoCampo` | `SessaoId`, `CampoMaquinaId` | Quais campos extras o auditor escolheu coletar nesta sessão. |
 | `LeituraExtra` | `SessaoId`, `CampoMaquinaId`, `Hora`, `Valor` (decimal) | Valor do campo extra em cada apontamento. |
-| `Acompanhamento` | `MaquinaLinhaId`, `UsuarioId`, `IniciadoEm`, `FinalizadoEm?`, `FinalizadoPorId?`, `TempoDeteccaoParadaSegundos`, `EnderecoIpWise?`, `UltimaMensagemWiseEm?` | Uma **coleta IoT contínua**: começa quando alguém inicia a medição Semi Automática e só acaba quando alguém finaliza. Gera uma `Sessao` por dia (virada à meia-noite). |
-| `AcompanhamentoCanal` | `Canal`, `Multiplicador`, `UltimoValorBruto?`, `UltimoValorEm?` | Canais do WISE marcados na medição, com o fator garrafas/pulso e o último contador visto (base da retomada). |
+| `Acompanhamento` | `MaquinaLinhaId`, `UsuarioId`, `IniciadoEm`, `FinalizadoEm?`, `FinalizadoPorId?`, `TempoDeteccaoParadaSegundos`, `EnderecoIpWise?` (IP do WISE 1), `UltimaMensagemWiseEm?` | Uma **coleta IoT contínua**: começa quando alguém inicia a medição Semi Automática e só acaba quando alguém finaliza. Gera uma `Sessao` por dia (virada à meia-noite). |
+| `AcompanhamentoWise` | `AcompanhamentoId`, `Numero` (1–4), `EnderecoIp`, `EmUso`, `UltimaMensagemEm?` | Cada WISE da medição (03/11). `EmUso` cai ao finalizar; índice único de `EnderecoIp` com `EmUso = 1` garante um aparelho por medição em andamento. |
+| `AcompanhamentoCanal` | `NumeroWise`, `Canal`, `Multiplicador`, `UltimoValorBruto?`, `UltimoValorEm?` | Canais marcados na medição, por WISE, com o fator garrafas/pulso e o último contador visto (base da retomada). |
 | `PeriodoSemComunicacao` | `MaquinaLinhaId`, `Inicio`, `Fim?`, `ProducaoNaoRecuperada` | Trechos em que o WISE silenciou. Por máquina da linha, não por sessão: atravessa a virada do dia. |
 
 ## 2.4 Invariantes e regras que o código assume
 
 - **Toda data é UTC.** Grava-se `DateTime.UtcNow`; na leitura, o `ValueConverter` global do `SmartLineDbContext` força `DateTimeKind.Utc` em todo `DateTime` e `DateTime?`. Sem isso o JSON sai sem `Z` e o navegador interpreta como hora local. O "dia" da fábrica (virada da sessão IoT) é calculado em `America/Sao_Paulo` por `CalendarioColeta` (com o id do Windows como reserva).
 - **Uma sessão em andamento por `MaquinaLinha`.** No Manual, uma por usuário também (`GET /api/sessoes/ativa-do-usuario`).
-- **Um acompanhamento em andamento por `MaquinaLinha` e um por `EnderecoIpWise`.** Um WISE em uso não pode ser escolhido para outra medição nem ter o IP trocado.
+- **Um acompanhamento em andamento por `MaquinaLinha` e cada WISE (`AcompanhamentoWise.EnderecoIp` em uso) em uma medição só.** Um WISE em uso não pode ser escolhido para outra medição nem ter o IP trocado. A máquina do catálogo diz quantos WISE a medição pede (`Maquina.QuantidadeWise`, 1 a 4) e cada regra de classificação pertence a um deles (`RegraClassificacao.NumeroWise`).
 - **Uma parada aberta por sessão** (`Fim` nulo). No IoT, a parada tem a *primeira causa* identificada e não troca de motivo sozinha depois.
 - **`Producao` é leitura de contador.** Produção do turno = última − primeira (menos as marcadas sem comunicação). Nunca somar `Quantidade`.
 - **Enums gravados como `int`** (`TipoColeta`, `TipoParada`, `NivelUsuario`, `StatusSessao`, `CanalWise`, `TipoCondicao`): valores novos sempre no fim; nunca reordenar.

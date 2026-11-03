@@ -66,7 +66,8 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 | `GET/POST /api/configuracao/usuarios`, `PUT/DELETE …/usuarios/{id}` | AD | Usuários (Desenvolvedores invisíveis ao Administrador). |
 | `GET/POST /api/configuracao/clientes`, `PUT/DELETE …/clientes/{id}` | * | Clientes. A restrição "Auditor só mexe em linhas" é feita na tela, não no backend. |
 | `GET/POST /api/configuracao/linhas`, `PUT/DELETE …/linhas/{id}` | * | Linhas. |
-| `GET/POST /api/configuracao/maquinas`, `PUT/DELETE …/maquinas/{id}` | * | Máquinas do catálogo. |
+| `GET/POST /api/configuracao/maquinas`, `PUT/DELETE …/maquinas/{id}` | * | Máquinas do catálogo (`quantidadeWise` no DTO). |
+| `PUT /api/configuracao/maquinas/{id}/quantidade-wise` | * | `{quantidade}` (1–4): quantidade de WISE dedicados para a máquina. |
 | `GET/POST /api/configuracao/maquinas/{maquinaId}/campos`, `PUT/DELETE /api/configuracao/campos/{id}` | * | Campos extras. |
 | `GET/POST /api/configuracao/linhas/{linhaId}/maquinas` | * | Máquinas da linha (`MaquinaLinha`). |
 | `PUT/DELETE /api/configuracao/linhas/{linhaId}/maquinas/{maquinaLinhaId}` | * | Editar (velocidade, crítica, mede produção, Z — recarrega a coleta em andamento) / remover. |
@@ -101,7 +102,7 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 | `GET /api/coleta-iot/canais` | * | Mapa fixo S1–S8 (tipo, função, descrição). |
 | `GET /api/coleta-iot` | * | Coletas em andamento (com situação ao vivo). |
 | `GET /api/coleta-iot/maquina/{maquinaLinhaId}` | * | Situação ao vivo de uma máquina (bloco da coleta). |
-| `POST /api/coleta-iot/iniciar` | Op | Inicia acompanhamento (`IniciarAcompanhamentoRequest`): `maquinaLinhaId`, `enderecoIpWise`, `velocidadeNominal`, `sobreVelocidade`, `canais[] {canal, multiplicador}` (contadores e sensores marcados), `producaoInicial`. Tenta zerar os contadores do WISE por HTTP; devolve `avisoContadores` se não conseguir. |
+| `POST /api/coleta-iot/iniciar` | Op | Inicia acompanhamento (`IniciarAcompanhamentoRequest`): `maquinaLinhaId`, `enderecoIpWise`, `velocidadeNominal`, `sobreVelocidade`, `canais[] {canal, multiplicador}` (contadores e sensores marcados), `producaoInicial` e, na máquina com mais de um WISE, `wises[] {numero, enderecoIp, canais[]}` (aí `enderecoIpWise`/`canais` são ignorados). Tenta zerar os contadores de cada WISE por HTTP; devolve `avisoContadores` se não conseguir (diz qual WISE). |
 | `POST /api/coleta-iot/{acompanhamentoId}/finalizar` | Op | Grava a produção pendente e encerra. |
 | `GET /api/coleta-iot/paradas/pendentes?maquinaLinhaId=&linhaId=&clienteId=&desde=&ate=&limite=200` | * | Paradas de coleta automática sem motivo. |
 | `PUT /api/coleta-iot/paradas/{paradaId}/motivo` | Op | Classifica/reclassifica (gera histórico). |
@@ -114,7 +115,7 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 | `GET /api/maquinas/{maquinaId}/entradas-wise` | * | Textos das entradas da máquina. |
 | `PUT …/entradas-wise`, `POST …/entradas-wise/restaurar-padrao` | Op | Editar/restaurar textos. |
 | `GET /api/regras-classificacao/catalogo/{maquinaId}` | * | Regras padrão da máquina. |
-| `PUT …/catalogo/{maquinaId}`, `POST …/catalogo/{maquinaId}/restaurar-padrao` | Op | Salvar/restaurar — recarrega a coleta em andamento. |
+| `PUT …/catalogo/{maquinaId}`, `POST …/catalogo/{maquinaId}/restaurar-padrao` | Op | Salvar/restaurar — recarrega a coleta em andamento. Cada regra leva `numeroWise`; o conjunto devolve `quantidadeWise` da máquina. |
 | `GET /api/regras-classificacao/maquina-linha/{maquinaLinhaId}` | * | Regras efetivas da máquina da linha (personalizadas ou herdadas). |
 | `PUT …/maquina-linha/{id}`, `DELETE …/maquina-linha/{id}` | Op | Personalizar / remover personalização. |
 

@@ -17,15 +17,20 @@ interface Props {
   wises: WiseDto[] | null
   erroLista: string | null
   agora: Date
+  // Título do bloco (padrão "WISE desta medição"; com vários WISE, "Aparelho do WISE n")
+  titulo?: string
+  // IP → número do WISE da mesma medição que já escolheu aquele aparelho (não pode repetir)
+  escolhidosEmOutros?: Record<string, number>
 }
 
-export default function WiseDaMedicao({ ip, onChangeIp, wises, erroLista, agora }: Props) {
+export default function WiseDaMedicao({ ip, onChangeIp, wises, erroLista, agora, titulo, escolhidosEmOutros = {} }: Props) {
   const { usuario } = useAuth()
   const podeCadastrar = ['Administrador', 'Desenvolvedor'].includes(usuario?.nivel ?? '')
   const cadastrados = (wises ?? []).filter(w => w.cadastrado)
 
   // Desconectado não tem detalhe: a palavra "desconectado" em amarelo já diz tudo.
   function detalhe(w: WiseDto) {
+    if (escolhidosEmOutros[w.enderecoIp]) return `já escolhido como WISE ${escolhidosEmOutros[w.enderecoIp]} desta medição`
     if (w.medicao) return `em medição na ${w.medicao.maquina} (${w.medicao.linha} · ${w.medicao.cliente}), iniciada por ${w.medicao.usuario}`
     if (w.conectado) return `última mensagem ${tempoDesde(w.ultimaMensagemUtc, agora)}`
     return null
@@ -33,7 +38,7 @@ export default function WiseDaMedicao({ ip, onChangeIp, wises, erroLista, agora 
 
   return (
     <div className="border border-borda px-3 py-2.5 flex flex-col gap-2 text-xs">
-      <label className={label}>WISE desta medição</label>
+      <label className={label}>{titulo ?? 'WISE desta medição'}</label>
 
       {!wises ? (
         <p className="text-texto-3">{erroLista ?? 'Consultando os WISE...'}</p>
@@ -46,8 +51,8 @@ export default function WiseDaMedicao({ ip, onChangeIp, wises, erroLista, agora 
         <div className="flex flex-col border border-borda divide-y divide-borda max-h-48 overflow-y-auto">
           {cadastrados.map(w => {
             const { situacao } = situacaoDoIp(w.enderecoIp, cadastrados)
-            const disponivel = situacao === 'Conectado'
             const escolhido = w.enderecoIp === ip
+            const disponivel = situacao === 'Conectado' && !escolhidosEmOutros[w.enderecoIp]
             return (
               <button
                 key={w.enderecoIp}

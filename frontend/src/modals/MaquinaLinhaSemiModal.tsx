@@ -9,7 +9,7 @@ import { regrasClassificacaoService, type RegraDto } from '../services/regrasCla
 import { entradasWiseService } from '../services/entradasWiseService'
 import { maquinaService } from '../services/maquinaService'
 import { mensagemErro } from '../services/api'
-import EditorRegras from '../components/iot/EditorRegras'
+import RegrasPorWise from '../components/iot/RegrasPorWise'
 import { paraEdicao, paraSalvar, textoCondicao, validarRegras, type MotivoOpcao, type RegraEdit } from '../components/iot/regrasEdicao'
 import { TEXTOS_PADRAO_WISE, type TextoEntrada } from '../utils/entradasWise'
 import { btnPrimary, btnSecondarySm } from '../styles/buttons'
@@ -35,6 +35,7 @@ export default function MaquinaLinhaSemiModal({ item, onFechar, onSalvo }: Props
   const [personalizado, setPersonalizado] = useState(false)
   const [regrasCatalogo, setRegrasCatalogo] = useState<RegraDto[]>([])
   const [regras, setRegras] = useState<RegraEdit[]>([])
+  const [quantidadeWise, setQuantidadeWise] = useState(1)
   const [carregado, setCarregado] = useState(false)
 
   const [salvando, setSalvando] = useState(false)
@@ -54,6 +55,7 @@ export default function MaquinaLinhaSemiModal({ item, onFechar, onSalvo }: Props
         setPersonalizado(vigentes.personalizado)
         setRegrasCatalogo(catalogo.regras)
         setRegras(paraEdicao(vigentes.regras))
+        setQuantidadeWise(catalogo.quantidadeWise ?? 1)
         setTextos(Object.fromEntries(entradas.map(e => [e.canal, { nome: e.nome, ativo: e.textoAtivo, normal: e.textoNormal }])))
         const lista: MotivoOpcao[] = m.filter(x => x.tipo !== 'Planejada').map(x => ({ ...x, ativo: true }))
         for (const r of [...vigentes.regras, ...catalogo.regras]) {
@@ -79,7 +81,7 @@ export default function MaquinaLinhaSemiModal({ item, onFechar, onSalvo }: Props
     setErro(null)
     if (!zValido) { setErro(`Tempo para detectar parada deve ficar entre ${Z_MINIMO} e ${Z_MAXIMO} segundos.`); return }
     if (personalizado) {
-      const problema = validarRegras(regras)
+      const problema = validarRegras(regras, quantidadeWise)
       if (problema) { setErro(problema); return }
     }
 
@@ -138,7 +140,7 @@ export default function MaquinaLinhaSemiModal({ item, onFechar, onSalvo }: Props
             {!carregado ? (
               !erro && <p className="text-xs text-texto-3">Carregando...</p>
             ) : personalizado ? (
-              <EditorRegras regras={regras} onChange={setRegras} motivos={motivos} textos={textos} />
+              <RegrasPorWise regras={regras} onChange={setRegras} motivos={motivos} textos={textos} quantidadeWise={quantidadeWise} />
             ) : (
               <div className="flex flex-col gap-1">
                 <p className="text-[10px] text-texto-3 mb-1">
@@ -148,7 +150,7 @@ export default function MaquinaLinhaSemiModal({ item, onFechar, onSalvo }: Props
                   const motivo = motivos.find(m => m.id === r.motivoParadaId)
                   return (
                     <p key={r.chave} className={`text-xs ${r.ativa ? 'text-texto-2' : 'text-texto-3 line-through'}`}>
-                      {i + 1}. Se {r.condicoes.map(c => textoCondicao(c, textos)).join(' e ')}
+                      {i + 1}. {quantidadeWise > 1 ? `WISE ${r.numeroWise} · ` : ''}Se {r.condicoes.map(c => textoCondicao(c, textos)).join(' e ')}
                       {' -> '}{motivo ? `${motivo.nome} (${motivo.tipo.toLowerCase()})` : '—'}
                     </p>
                   )

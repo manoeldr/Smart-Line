@@ -75,7 +75,10 @@ export default function AbaColeta() {
               </tr>
             </thead>
             <tbody>
-              {coletas.map(({ coleta, situacao, ultimaMensagem, producaoSessao, refugoSessao, sensores, contadores, wiseConectado }) => (
+              {coletas.map(({ coleta, situacao, ultimaMensagem, producaoSessao, refugoSessao, sensores, contadores, wiseConectado, wises }) => {
+                // Com mais de um WISE, cada canal/contador/sensor diz de qual WISE é ("W2.S2")
+                const varios = wises.length > 1
+                return (
                 <tr key={coleta.acompanhamentoId} className={tableBodyRow}>
                   <td className={tableBodyCell}>
                     {coleta.maquina}
@@ -85,12 +88,18 @@ export default function AbaColeta() {
                     </span>
                   </td>
                   <td className={tableBodyCell}>
-                    <span className="font-mono">{coleta.enderecoIp ?? '—'}</span>
+                    {wises.length === 0 && <span className="font-mono">{coleta.enderecoIp ?? '—'}</span>}
+                    {wises.map(w => (
+                      <span key={w.numero} className="block font-mono">
+                        {varios ? `W${w.numero} ` : ''}{w.enderecoIp}
+                        {varios && w.calado && w.conectado && <span className="font-sans text-[10px] text-amber-600 dark:text-amber-400"> calado</span>}
+                      </span>
+                    ))}
                     <span className={`block text-[10px] ${wiseConectado ? 'text-emerald-600 dark:text-emerald-400' : 'text-texto-3'}`}>
-                      {wiseConectado ? 'conectado ao broker' : 'sem conexão'}
+                      {wiseConectado ? (varios ? 'todos conectados ao broker' : 'conectado ao broker') : (varios ? 'algum sem conexão' : 'sem conexão')}
                     </span>
                     <span className="block text-[10px] text-texto-3">
-                      {coleta.canais.map(c => c.multiplicador > 1 ? `${c.canal}×${c.multiplicador}` : c.canal).join(' ')}
+                      {coleta.canais.map(c => `${varios ? `W${c.wise}.` : ''}${c.canal}${c.multiplicador > 1 ? `×${c.multiplicador}` : ''}`).join(' ')}
                     </span>
                   </td>
                   <td className={tableBodyCell}>
@@ -121,20 +130,21 @@ export default function AbaColeta() {
                   <td className={tableBodyCellMuted}>
                     {sensores.length === 0 && '—'}
                     {sensores.map(s => (
-                      <span key={s.canal} className={`block text-[10px] ${s.emAlarme ? 'text-red-600 dark:text-red-400' : ''}`} title={s.texto}>
-                        {s.canal}={s.valorBruto ? 1 : 0} {s.nome}{s.emAlarme ? ' (falha pela regra)' : ''}
+                      <span key={`${s.wise}-${s.canal}`} className={`block text-[10px] ${s.emAlarme ? 'text-red-600 dark:text-red-400' : ''}`} title={s.texto}>
+                        {varios ? `W${s.wise}.` : ''}{s.canal}={s.valorBruto ? 1 : 0} {s.nome}{s.emAlarme ? ' (falha pela regra)' : ''}
                       </span>
                     ))}
                   </td>
                   <td className={tableBodyCellMuted}>
                     <span className="font-mono">
-                      {Object.entries(contadores).length === 0
+                      {contadores.length === 0
                         ? '—'
-                        : Object.entries(contadores).map(([canal, valor]) => `${canal}=${valor}`).join(' ')}
+                        : contadores.map(c => `${varios ? `W${c.wise}.` : ''}${c.canal}=${c.valor}`).join(' ')}
                     </span>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         )}

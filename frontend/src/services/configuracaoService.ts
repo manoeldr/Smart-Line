@@ -33,6 +33,8 @@ export interface MaquinaConfDto {
   fabricante: string | null
   descricao: string | null
   ativo: boolean
+  // Quantidade de WISE dedicados para a máquina (1 a 4)
+  quantidadeWise: number
 }
 
 export interface CampoMaquinaDto {
@@ -67,6 +69,8 @@ export const configuracaoService = {
   getMaquinas: () => api.get<MaquinaConfDto[]>('/configuracao/maquinas'),
   criarMaquina: (data: object) => api.post<MaquinaConfDto>('/configuracao/maquinas', data),
   editarMaquina: (id: string, data: object) => api.put<MaquinaConfDto>(`/configuracao/maquinas/${id}`, data),
+  atualizarQuantidadeWise: (id: string, quantidade: number) =>
+    api.put<MaquinaConfDto>(`/configuracao/maquinas/${id}/quantidade-wise`, { quantidade }),
   deletarMaquina: (id: string) => api.delete(`/configuracao/maquinas/${id}`),
 
   // Campos de Máquina

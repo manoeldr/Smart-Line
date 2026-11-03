@@ -5,7 +5,7 @@
 // guardada neste navegador. Começa fechado.
 // Não mostra nada se a máquina não está em coleta automática. Finalizar: quem iniciou,
 // Administrador ou Desenvolvedor (o backend confere de novo).
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { coletaIotService, type ColetaIotPainelDto } from '../../services/coletaIotService'
 import { mensagemErro } from '../../services/api'
@@ -131,11 +131,27 @@ export default function PainelColetaIot({ maquinaLinhaId, onFinalizada }: Props)
       <div className="px-3 py-2.5 text-xs">
         {/* Duas colunas: rótulo | valor */}
         <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 items-baseline">
-          <span className="text-texto-3">WISE</span>
-          <span className="text-texto-2">
-            {c.enderecoIp ?? ''} <SituacaoWiseTexto situacao={painel.wiseConectado ? 'Conectado' : 'Desconectado'} />
-            {painel.ultimaMensagem && <span className="text-texto-3"> · última mensagem {tempoDesde(painel.ultimaMensagem, agora)}</span>}
-          </span>
+          {/* Um WISE: uma linha; vários: uma linha por WISE, com a situação de cada um */}
+          {painel.wises.length <= 1 ? (
+            <>
+              <span className="text-texto-3">WISE</span>
+              <span className="text-texto-2">
+                {painel.wises[0]?.enderecoIp ?? c.enderecoIp ?? ''} <SituacaoWiseTexto situacao={painel.wiseConectado ? 'Conectado' : 'Desconectado'} />
+                {painel.ultimaMensagem && <span className="text-texto-3"> · última mensagem {tempoDesde(painel.ultimaMensagem, agora)}</span>}
+              </span>
+            </>
+          ) : painel.wises.map(w => (
+            <Fragment key={w.numero}>
+              <span className="text-texto-3">WISE {w.numero}</span>
+              <span className="text-texto-2">
+                {w.enderecoIp} <SituacaoWiseTexto situacao={w.conectado ? 'Conectado' : 'Desconectado'} />
+                {w.calado && w.conectado && <span className="text-amber-600 dark:text-amber-400"> · sem mensagens há tempo demais</span>}
+                {w.numero === painel.wises.length && painel.ultimaMensagem && (
+                  <span className="text-texto-3"> · última mensagem {tempoDesde(painel.ultimaMensagem, agora)}</span>
+                )}
+              </span>
+            </Fragment>
+          ))}
 
           <span className="text-texto-3">Produção</span>
           <span className="font-medium text-texto">{painel.producaoSessao.toLocaleString('pt-BR')}</span>
@@ -156,7 +172,9 @@ export default function PainelColetaIot({ maquinaLinhaId, onFinalizada }: Props)
           {c.semComunicacaoDesde && (
             <>
               <span className="text-texto-3">Comunicação</span>
-              <span className="text-texto-2">sem comunicação com o WISE desde {dataHora(c.semComunicacaoDesde)}</span>
+              <span className="text-texto-2">
+                sem comunicação com {painel.wises.length > 1 ? 'algum dos WISE' : 'o WISE'} desde {dataHora(c.semComunicacaoDesde)}
+              </span>
             </>
           )}
 
@@ -175,7 +193,7 @@ export default function PainelColetaIot({ maquinaLinhaId, onFinalizada }: Props)
               <span className="flex flex-wrap gap-1.5">
                 {painel.sensores.map(s => (
                   <span
-                    key={s.canal}
+                    key={`${s.wise}-${s.canal}`}
                     title={s.nome}
                     className={`text-[10px] px-1.5 py-0.5 border ${
                       s.emAlarme
@@ -183,7 +201,7 @@ export default function PainelColetaIot({ maquinaLinhaId, onFinalizada }: Props)
                         : 'border-borda-forte text-texto-2'
                     }`}
                   >
-                    {s.canal} - {s.texto}
+                    {painel.wises.length > 1 ? `WISE ${s.wise} · ` : ''}{s.canal} - {s.texto}
                   </span>
                 ))}
               </span>

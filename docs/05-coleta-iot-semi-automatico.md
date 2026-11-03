@@ -19,6 +19,18 @@ flowchart LR
     Z[ZeradorContadoresWise] -- HTTP PATCH --> W
 ```
 
+### Um ou mais WISE por máquina (03/11)
+
+Uma máquina pode ter até **4 WISE dedicados** (`Maquina.QuantidadeWise`, campo "Quantidade de WISE dedicados para a máquina" na aba IoT do cadastro). Todos têm o **mesmo mapa fixo** de entradas; o que muda é o ponto da máquina em que cada um está ligado. Cada ponto lido é identificado por `EntradaWise(Wise, Canal)` ("W2.S2"), e `AmostraWise.Wise` diz de qual aparelho a mensagem veio (o `LocalizadorColetaIot` acha a medição e o número do WISE pelo IP, em `AcompanhamentoWises`).
+
+- **Produção** = soma dos contadores marcados em todos os WISE (cada um com o seu multiplicador). **Refugo** idem.
+- **Regras** são por WISE (`RegraClassificacao.NumeroWise`): uma regra só lê os sensores do próprio WISE. A prioridade continua sendo uma lista só (as do WISE 1 antes das do 2); a primeira que bate, em qualquer WISE, decide. Regras de um WISE que não está na medição são ignoradas (`ConfiguracaoColetaIot`).
+- **Comunicação** é acompanhada por WISE (`EstadoMaquinaIot.WisesCalados`): **um** calado por 90 s já põe a máquina sem comunicação, e ela só volta quando **todos** voltam a falar. A produção que chega dos outros nesse meio-tempo é gravada como sem comunicação (fora do OEE), igual à recuperada na volta.
+- **Iniciar** recebe `wises: [{numero, enderecoIp, canais}]` (máquina com um WISE só continua mandando `enderecoIpWise` + `canais`); cada WISE precisa estar cadastrado, conectado e livre, e dois WISE da mesma medição não podem ser o mesmo aparelho. O zerar dos contadores é feito aparelho por aparelho e o aviso diz qual falhou.
+- **Telas**: Configurar medição com uma aba por WISE (mesmo seletor do Manual/IoT/Automático); regras com abas WISE 1/WISE 2… e "Copiar as regras do WISE 1" (`components/iot/RegrasPorWise.tsx`); painel da coleta com uma linha por WISE (`ColetaIotPainelDto.Wises`, cada um conectado/calado); sensores e contadores dizem o WISE (`SensorAoVivoDto.Wise`, `ContadorAoVivoDto`).
+- **Banco**: `AcompanhamentoWises` (um registro por WISE da medição, índice único de IP em uso), `AcompanhamentoCanais.NumeroWise`, `RegrasClassificacao.NumeroWise`, `Maquinas.QuantidadeWise`. A migration `VariosWisePorMaquina` cria o WISE 1 das medições antigas a partir de `EnderecoIpWise`, que continua preenchido com o IP do WISE 1.
+- Testes: `EstadoMaquinaIotVariosWiseTests`.
+
 ## 5.2 Mapa fixo das entradas (`CanalWise`, `MapaWise`)
 
 O mapa é constante no código, não cadastro ([ADR 0004](adr/0004-mapa-fixo-de-entradas-wise.md)). `Sn` = entrada física `DI(n−1)` = `ch_(n−1)` na interface HTTP do WISE.
@@ -71,7 +83,7 @@ Salvar regras (catálogo ou máquina da linha, inclusive restaurar padrão/remov
 ## 5.5 Regras de classificação
 
 - Um `ConjuntoRegras` por máquina do catálogo (padrão) e, opcionalmente, um por `MaquinaLinha` (personalizado, que substitui o do catálogo naquela linha).
-- Regras avaliadas por `Prioridade`; a primeira cujas condições **todas** valem decide o `MotivoParada`. Condições: `SensorEmAlarme` (ativo/1) ou `SensorForaDeAlarme` (normal/0) sobre um canal de estado, e `TempoParadaMinimo` (a parada já dura N segundos — reavaliada pelo relógio).
+- Regras avaliadas por `Prioridade`, entre todos os WISE da máquina; a primeira cujas condições **todas** valem decide o `MotivoParada`. Cada regra pertence a um WISE (`NumeroWise`) e as condições leem os sensores dele. Condições: `SensorEmAlarme` (ativo/1) ou `SensorForaDeAlarme` (normal/0) sobre um canal de estado, e `TempoParadaMinimo` (a parada já dura N segundos — reavaliada pelo relógio).
 - **Regras padrão** (`RegrasPadraoIot`), criadas para toda máquina na subida e todas **Externas**: 1 S8 "Falta de garrafas na entrada"; 2 S1 "Abaixo do acúmulo mínimo"; 3 S7 "Acúmulo na saída de garrafas"; 4 S4 "Acúmulo na saída (caixas/pallets)". Condição padrão: "Sensor ativo". Na instalação, quem tem sensor que acusa em 0 troca para "Sensor normal". Ids determinísticos para a importação não duplicar.
 - Textos das entradas (`TextoEntradaWise`) são só rótulo por máquina; não mudam a lógica.
 - Edição pela tela: Configurações → Máquinas → aba IoT (catálogo) e Configurações → Clientes → máquina da linha → IoT (personalizado). Editor em `components/iot/EditorRegras.tsx`.

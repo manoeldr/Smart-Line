@@ -21,6 +21,8 @@ interface Props {
   motivos: MotivoOpcao[]
   // Textos das entradas (os que estão sendo editados, para os rótulos acompanharem)
   textos: Record<string, TextoEntrada>
+  // WISE das regras novas criadas aqui (1 com um WISE só)
+  numeroWise?: number
 }
 
 const TIPOS: { valor: TipoCondicao; texto: string }[] = [
@@ -29,7 +31,7 @@ const TIPOS: { valor: TipoCondicao; texto: string }[] = [
   { valor: 'TempoParadaMinimo', texto: 'Parada há pelo menos' },
 ]
 
-export default function EditorRegras({ regras, onChange, motivos, textos }: Props) {
+export default function EditorRegras({ regras, onChange, motivos, textos, numeroWise = 1 }: Props) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
   function alterar(chave: string, mudanca: Partial<RegraEdit>) {
@@ -42,7 +44,7 @@ export default function EditorRegras({ regras, onChange, motivos, textos }: Prop
 
   function adicionar() {
     onChange([...regras, {
-      chave: chaveNova(), id: null, nome: '', motivoParadaId: '', ativa: true,
+      chave: chaveNova(), id: null, nome: '', motivoParadaId: '', ativa: true, numeroWise,
       condicoes: [{ tipo: 'SensorEmAlarme', canal: 'S8', minutos: '' }],
     }])
   }

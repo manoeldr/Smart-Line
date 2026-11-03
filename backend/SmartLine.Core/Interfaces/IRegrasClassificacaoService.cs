@@ -40,13 +40,15 @@ public interface IRegrasClassificacaoService
 /// <param name="ConjuntoId">Nulo só se a máquina ainda não tem conjunto (não deveria acontecer).</param>
 /// <param name="MaquinaLinhaId">Preenchido quando o conjunto é o personalizado da máquina da linha.</param>
 /// <param name="Personalizado">True: regras próprias da máquina da linha. False: as do catálogo.</param>
+/// <param name="QuantidadeWise">Quantidade de WISE dedicados para a máquina: as telas mostram uma aba de regras por WISE.</param>
 public record ConjuntoRegrasDto(
     Guid? ConjuntoId,
     Guid MaquinaId,
     string Maquina,
     Guid? MaquinaLinhaId,
     bool Personalizado,
-    IReadOnlyList<RegraDto> Regras);
+    IReadOnlyList<RegraDto> Regras,
+    int QuantidadeWise = 1);
 
 /// <param name="Prioridade">1 = avaliada primeiro. A primeira regra com todas as condições verdadeiras dá o motivo.</param>
 /// <param name="NumeroWise">De qual WISE da máquina a regra é (1 com um WISE só); ela só lê os sensores dele.</param>

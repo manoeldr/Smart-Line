@@ -19,6 +19,8 @@ export interface RegraDto {
   motivoAtivo: boolean
   ativa: boolean
   condicoes: CondicaoDto[]
+  // De qual WISE da máquina a regra é (1 com um WISE só); ela só lê os sensores dele
+  numeroWise: number
 }
 
 export interface ConjuntoRegrasDto {
@@ -28,15 +30,18 @@ export interface ConjuntoRegrasDto {
   maquinaLinhaId: string | null
   personalizado: boolean
   regras: RegraDto[]
+  // Quantidade de WISE dedicados para a máquina (uma aba de regras por WISE)
+  quantidadeWise: number
 }
 
-// Uma regra na lista enviada ao salvar (a ordem da lista é a prioridade).
+// Uma regra na lista enviada ao salvar (a ordem da lista é a prioridade, WISE 1 antes do 2).
 export interface SalvarRegraRequest {
   id: string | null
   nome: string | null
   motivoParadaId: string
   ativa: boolean
   condicoes: CondicaoDto[]
+  numeroWise: number
 }
 
 export const regrasClassificacaoService = {

@@ -1,11 +1,14 @@
-// Configuração da medição IoTmática (WISE), dentro do modal "Configurar medição".
-// O usuário escolhe o WISE instalado na máquina na lista de cadastrados, com a situação de
-// cada um (só em texto: conectado em verde, desconectado em amarelo, em uso em outra medição
-// em vermelho); só dá para iniciar com ele conectado e livre. O WISE fica associado à máquina
-// até finalizar a medição e depois fica livre para outra. O usuário escolhe
-// o que ler: contadores de produção (S2, S5, S6) e refugo (S3), cada um com o seu
-// multiplicador opcional (garrafas por ciclo), e os sensores (S1, S4, S7, S8) liga/desliga.
-// Abre sempre no padrão: S2 e S3 sem multiplicador e os quatro sensores ligados.
+// Configuração da medição IoT (WISE), dentro do modal "Configurar medição".
+// A máquina pode ter um ou mais WISE dedicados (Configurações → Máquina → IoT, até 4). Com
+// mais de um, o modal mostra uma aba por WISE (WISE 1, WISE 2...) e cada aba tem a sua própria
+// escolha de aparelho e de entradas; a produção é a soma dos contadores marcados em todos.
+// Em cada aba o usuário escolhe o WISE na lista de cadastrados, com a situação de cada um (só
+// em texto: conectado em verde, desconectado em amarelo, em uso em outra medição em vermelho);
+// só dá para iniciar com todos conectados e livres. O WISE fica associado à máquina até
+// finalizar a medição e depois fica livre para outra. O usuário escolhe o que ler: contadores
+// de produção (S2, S5, S6) e refugo (S3), cada um com o seu multiplicador opcional (garrafas
+// por ciclo), e os sensores (S1, S4, S7, S8) liga/desliga.
+// Abre sempre no padrão: S2 e S3 sem multiplicador e os quatro sensores ligados, em cada WISE.
 // "Produção até então" (como no Manual): a leitura do contador da máquina ao iniciar; a
 // produção do WISE soma a partir dela.
 import { useEffect, useState, type ReactNode } from 'react'
@@ -18,7 +21,7 @@ import { mensagemErro } from '../../services/api'
 import Switch from '../../components/Switch'
 import WiseDaMedicao from '../../components/iot/WiseDaMedicao'
 import { situacaoDoIp } from '../../components/iot/situacaoWise'
-import { btnPrimary, btnSecondarySm } from '../../styles/buttons'
+import { btnPrimary, btnSecondarySm, btnToggle } from '../../styles/buttons'
 import { inputBase, inputMdFull, label } from '../../styles/inputs'
 import { modalBody, modalFooter } from '../../styles/modals'
 
@@ -51,6 +54,18 @@ function configuracaoPadrao(): Record<string, CanalConfig> {
   )
 }
 
+// Escolhas de um dos WISE da medição: o aparelho (IP) e as entradas marcadas nele.
+interface WiseConfig {
+  ip: string
+  canais: Record<string, CanalConfig>
+}
+
+function wisesPadrao(quantidade: number): Record<number, WiseConfig> {
+  return Object.fromEntries(
+    Array.from({ length: quantidade }, (_, i) => [i + 1, { ip: '', canais: configuracaoPadrao() }])
+  )
+}
+
 const INTERVALO_WISE_MS = 5000
 
 interface Props {
@@ -65,9 +80,15 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
   const [velocidadeNominal, setVelocidadeNominal] = useState(String(maquina.velocidadeNominal ?? ''))
   const [sobreVelocidade, setSobreVelocidade] = useState(String(maquina.sobreVelocidade ?? 0))
   const [producaoInicial, setProducaoInicial] = useState('')
-  const [canais, setCanais] = useState<Record<string, CanalConfig>>(configuracaoPadrao)
+  // Quantos WISE a máquina tem (1 a 4) e as escolhas de cada um; a aba aberta é o "WISE atual".
+  const quantidadeWise = Math.min(4, Math.max(1, maquina.quantidadeWise ?? 1))
+  const numeros = Array.from({ length: quantidadeWise }, (_, i) => i + 1)
+  const [porWise, setPorWise] = useState<Record<number, WiseConfig>>(() => wisesPadrao(quantidadeWise))
+  const [wiseAtual, setWiseAtual] = useState(1)
+  const atual = porWise[wiseAtual]
+  const canais = atual.canais
+  const ipWise = atual.ip
 
-  const [ipWise, setIpWise] = useState('')
   const [wises, setWises] = useState<WiseDto[] | null>(null)
   const [erroWises, setErroWises] = useState<string | null>(null)
   const [agora, setAgora] = useState(new Date())
@@ -111,7 +132,14 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
   }
 
   function alterar(canal: string, mudanca: Partial<CanalConfig>) {
-    setCanais(c => ({ ...c, [canal]: { ...c[canal], ...mudanca } }))
+    setPorWise(p => ({
+      ...p,
+      [wiseAtual]: { ...p[wiseAtual], canais: { ...p[wiseAtual].canais, [canal]: { ...p[wiseAtual].canais[canal], ...mudanca } } },
+    }))
+  }
+
+  function setIpWise(ip: string) {
+    setPorWise(p => ({ ...p, [wiseAtual]: { ...p[wiseAtual], ip } }))
   }
 
   function multiplicadorValido(c: CanalConfig) {
@@ -120,32 +148,59 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
     return Number.isInteger(n) && n >= 1
   }
 
-  const semProducao = !CONTADORES_PRODUCAO.some(c => canais[c].ligado)
-  const multiplicadorInvalido = [...CONTADORES_PRODUCAO, ...CONTADORES_REJEITO].some(c => !multiplicadorValido(canais[c]))
+  // Produção: ao menos um contador em qualquer WISE. Multiplicadores: válidos em todos.
+  const semProducao = !numeros.some(n => CONTADORES_PRODUCAO.some(c => porWise[n].canais[c].ligado))
+  const multiplicadorInvalido = numeros.some(n =>
+    [...CONTADORES_PRODUCAO, ...CONTADORES_REJEITO].some(c => !multiplicadorValido(porWise[n].canais[c])))
   const velocidadeInvalida = !(Number(velocidadeNominal) > 0)
   // Vazio = 0; senão um número inteiro, sem negativo.
   const producaoInicialInvalida = producaoInicial !== ''
     && !(Number.isInteger(Number(producaoInicial)) && Number(producaoInicial) >= 0)
 
-  const wiseOk = wises !== null && wises.some(w => w.enderecoIp === ipWise && w.cadastrado)
-    && situacaoDoIp(ipWise, wises).situacao === 'Conectado'
-  const podeIniciar = wiseOk && !semProducao && !multiplicadorInvalido && !velocidadeInvalida && !producaoInicialInvalida && !iniciando
+  // Cada WISE precisa de um aparelho cadastrado, conectado e livre; dois WISE não podem ser o mesmo aparelho.
+  function wiseEscolhidoOk(n: number) {
+    const ip = porWise[n].ip
+    return wises !== null && wises.some(w => w.enderecoIp === ip && w.cadastrado)
+      && situacaoDoIp(ip, wises).situacao === 'Conectado'
+  }
+  const wisesOk = numeros.every(wiseEscolhidoOk)
+    && new Set(numeros.map(n => porWise[n].ip)).size === numeros.length
+  // Nos outros WISE, o aparelho já escolhido aqui aparece como ocupado
+  const ipsEscolhidosEmOutros = Object.fromEntries(
+    numeros.filter(n => n !== wiseAtual && porWise[n].ip).map(n => [porWise[n].ip, n]))
+  const podeIniciar = wisesOk && !semProducao && !multiplicadorInvalido && !velocidadeInvalida && !producaoInicialInvalida && !iniciando
+
+  // Para marcar a aba: WISE sem aparelho escolhido, ou com algo inválido nele.
+  function abaIncompleta(n: number) {
+    const c = porWise[n].canais
+    return !wiseEscolhidoOk(n)
+      || [...CONTADORES_PRODUCAO, ...CONTADORES_REJEITO].some(k => !multiplicadorValido(c[k]))
+  }
+
+  function canaisDoPedido(c: Record<string, CanalConfig>) {
+    return Object.entries(c)
+      .filter(([, x]) => x.ligado)
+      .map(([canal, x]) => ({ canal, multiplicador: x.comMultiplicador ? Number(x.multiplicador) : 1 }))
+  }
 
   async function iniciar() {
     setIniciando(true)
     setErro(null)
     try {
+      const lista = numeros.map(n => ({ numero: n, enderecoIp: porWise[n].ip.trim(), canais: canaisDoPedido(porWise[n].canais) }))
       const iniciada = await coletaIotService.iniciar({
         maquinaLinhaId: maquina.id,
-        enderecoIpWise: ipWise.trim(),
+        enderecoIpWise: lista[0].enderecoIp,
         velocidadeNominal: Number(velocidadeNominal),
         sobreVelocidade: Number(sobreVelocidade) || 0,
         producaoInicial: maquina.medeProducao ? Number(producaoInicial) || 0 : null,
-        canais: Object.entries(canais)
-          .filter(([, c]) => c.ligado)
-          .map(([canal, c]) => ({ canal, multiplicador: c.comMultiplicador ? Number(c.multiplicador) : 1 })),
+        canais: lista[0].canais,
+        wises: lista,
       })
-      onIniciada(`Coleta IoT iniciada na ${maquina.maquinaNome} com o WISE ${ipWise.trim()}.`, iniciada.avisoContadores)
+      const quais = quantidadeWise === 1
+        ? `o WISE ${lista[0].enderecoIp}`
+        : `os WISE ${lista.map(w => w.enderecoIp).join(', ')}`
+      onIniciada(`Coleta IoT iniciada na ${maquina.maquinaNome} com ${quais}.`, iniciada.avisoContadores)
     } catch (e) {
       setErro(mensagemErro(e, 'Não foi possível iniciar a coleta.'))
     } finally {
@@ -196,9 +251,6 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
           </div>
         )}
 
-        {/* WISE desta medição: escolhido da lista de cadastrados */}
-        <WiseDaMedicao ip={ipWise} onChangeIp={setIpWise} wises={wises} erroLista={erroWises} agora={agora} />
-
         {/* Velocidade */}
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -225,23 +277,54 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
           </div>
         )}
 
+        {/* Com mais de um WISE, uma aba por aparelho: cada uma com o seu WISE e as suas entradas */}
+        {quantidadeWise > 1 && (
+          <div>
+            <label className="text-xs text-texto-2 mb-2 block">WISE da máquina</label>
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${quantidadeWise}, minmax(0, 1fr))` }}>
+              {numeros.map(n => (
+                <button key={n} type="button" onClick={() => setWiseAtual(n)} className={btnToggle(wiseAtual === n)}>
+                  WISE {n}
+                  {wiseAtual !== n && abaIncompleta(n) && (
+                    <span className="ml-1 text-amber-600 dark:text-amber-400" title="Falta escolher o aparelho ou há algo a corrigir">•</span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-texto-3 mt-1">
+              A produção soma os contadores marcados em todos os WISE. As regras de parada de cada WISE olham só os sensores dele.
+            </p>
+          </div>
+        )}
+
+        {/* WISE desta medição (da aba atual): escolhido da lista de cadastrados */}
+        <WiseDaMedicao
+          ip={ipWise}
+          onChangeIp={setIpWise}
+          wises={wises}
+          erroLista={erroWises}
+          agora={agora}
+          titulo={quantidadeWise > 1 ? `Aparelho do WISE ${wiseAtual}` : undefined}
+          escolhidosEmOutros={ipsEscolhidosEmOutros}
+        />
+
         {/* Contadores */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="text-xs text-texto-2 block">Produção</label>
+            <label className="text-xs text-texto-2 block">Produção{quantidadeWise > 1 ? ` · WISE ${wiseAtual}` : ''}</label>
             <BotaoAjudaWise entradas={textos.map(t => ({ canal: t.canal, nome: t.nome }))} />
           </div>
           {CONTADORES_PRODUCAO.map(linhaContador)}
-          {semProducao && <p className="text-[10px] text-red-600 dark:text-red-400 mt-1">Marque ao menos um contador de produção.</p>}
+          {semProducao && <p className="text-[10px] text-red-600 dark:text-red-400 mt-1">Marque ao menos um contador de produção{quantidadeWise > 1 ? ' em algum dos WISE' : ''}.</p>}
         </div>
         <div>
-          <label className="text-xs text-texto-2 mb-1 block">Refugo</label>
+          <label className="text-xs text-texto-2 mb-1 block">Refugo{quantidadeWise > 1 ? ` · WISE ${wiseAtual}` : ''}</label>
           {CONTADORES_REJEITO.map(linhaContador)}
         </div>
 
         {/* Sensores */}
         <div>
-          <label className="text-xs text-texto-2 mb-1 block">Sensores</label>
+          <label className="text-xs text-texto-2 mb-1 block">Sensores{quantidadeWise > 1 ? ` · WISE ${wiseAtual}` : ''}</label>
           {SENSORES.map(canal => (
             <div key={canal} className="flex items-center justify-between gap-2 py-1.5">
               <span className="text-xs text-texto truncate">{canal} - {nome(canal)}</span>

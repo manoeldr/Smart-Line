@@ -102,9 +102,10 @@ Nas máquinas com aparelho instalado, ninguém precisa ficar na frente dela.
 **Iniciar coleta**
 1. Menu **Medição** → escolha a máquina (etiqueta IoT).
 2. Escolha o **aparelho** da lista (só os **conectados** e **livres** podem ser escolhidos).
+   Se a máquina tem **mais de um aparelho** (Configurações → Máquinas → aba IoT → "Quantidade de WISE dedicados para a máquina"), aparecem as abas **WISE 1, WISE 2…**: em cada uma, escolha o aparelho e marque as entradas dele. A produção soma os contadores de todos; só dá para iniciar com todos escolhidos e conectados.
    Na dúvida de qual borne do WISE recebe cada sensor, o botão **"? Ligações do WISE"** (aqui e na aba Semi Automático da máquina, em Configurações → Máquinas) abre o desenho do aparelho com uma linha de cada entrada até o sensor desta máquina.
 3. Informe a **produção até então** (o contador da máquina agora).
-4. Confira os **contadores** (produção e refugo) e, se a máquina conta caixas, o **multiplicador** (unidades por caixa). Ligue ou desligue os **sensores** que existem naquela máquina.
+4. Confira os **contadores** (produção e refugo) e, se a máquina conta caixas, o **multiplicador** (unidades por caixa). Ligue ou desligue os **sensores** que existem naquela máquina (em cada aba, quando há mais de um aparelho).
 5. **Iniciar coleta**. O sistema zera os contadores do aparelho; se não conseguir, avisa em amarelo — a medição funciona do mesmo jeito.
 
 **O que acontece sozinho**
@@ -150,7 +151,7 @@ Se a empresa tiver **folha timbrada**, o Administrador a cadastra em Configuraç
 | **Geral** | O que é deste computador: criar o **atalho** na área de trabalho e ver a versão instalada. |
 | **Usuários** | Criar e editar usuários, nível, cliente e e-mail; desativar. |
 | **Clientes** | Clientes (nome, estado) e, dentro de cada um, as **Linhas**: quais máquinas, em que ordem (arraste), velocidade nominal, sobre velocidade, se é **crítica**, se **mede produção**, modo (Manual/IoT), tempo para detectar parada e regras de classificação específicas daquela linha. |
-| **Máquinas** | Catálogo de máquinas: nome, fabricante, **campos extras** da coleta Manual, **motivos de parada** (interno/externo/programado) e, na aba IoT, os nomes dos sensores e as **regras** padrão que dão motivo às paradas automáticas. |
+| **Máquinas** | Catálogo de máquinas: nome, fabricante, **campos extras** da coleta Manual, **motivos de parada** (interno/externo/programado) e, na aba IoT, a **quantidade de WISE dedicados para a máquina**, os nomes dos sensores e as **regras** padrão que dão motivo às paradas automáticas. |
 | **Dispositivos IoT** | Cadastrar os aparelhos (endereço e nome), ver quais estão conectados, **Validar entradas** (ver os 8 sinais ao vivo) e **Ping** ("conectado"/"desconectado"). Um aparelho em uso numa medição não pode ser removido. |
 | **Relatório** | Folha timbrada (imagem) e margens do conteúdo. |
 | **Exportar/Importar** | Levar e trazer cadastros e medições entre computadores, num arquivo `.zip`. A importação mostra uma prévia e não duplica o que já existe. |
@@ -160,6 +161,8 @@ Em todos os formulários, nada é gravado até clicar em **Salvar**. Exclusões 
 
 ### Regras de classificação (IoT), em palavras simples
 Uma regra diz: "se este sensor estiver **ativo** (ou **normal**) — e, se quiser, a parada já durar X segundos — então o motivo é tal". As regras são testadas na ordem; a primeira que bate decide. As quatro regras padrão são externas: falta de garrafas na entrada, abaixo do acúmulo mínimo, acúmulo na saída de garrafas, acúmulo na saída de caixas/pallets. Se na sua máquina um sensor "acusa" quando está em 0, troque a condição para **Sensor normal**. Alterações valem na hora, inclusive para medições em andamento.
+
+Máquina com **mais de um aparelho**: as regras ficam em abas (WISE 1, WISE 2…), e cada regra olha só os sensores do seu aparelho. O botão **Copiar as regras do WISE 1** preenche a aba de outro aparelho com as mesmas regras, para ajustar depois. Entre os aparelhos, as regras do WISE 1 são testadas antes das do WISE 2, e assim por diante. Se um dos aparelhos para de falar, a máquina fica **sem comunicação** até todos voltarem.
 
 ## 11.12 Dicas rápidas
 

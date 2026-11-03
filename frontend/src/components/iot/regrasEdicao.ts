@@ -18,6 +18,8 @@ export interface RegraEdit {
   motivoParadaId: string
   ativa: boolean
   condicoes: CondicaoEdit[]
+  // De qual WISE da máquina (1 com um WISE só)
+  numeroWise: number
 }
 
 // Motivo que pode ser escolhido numa regra
@@ -42,6 +44,7 @@ export function paraEdicao(regras: RegraDto[]): RegraEdit[] {
     nome: r.nome === r.motivo ? '' : r.nome,
     motivoParadaId: r.motivoParadaId,
     ativa: r.ativa,
+    numeroWise: r.numeroWise ?? 1,
     condicoes: r.condicoes.map(c => ({
       tipo: c.tipo,
       canal: c.canal ?? 'S8',
@@ -50,12 +53,15 @@ export function paraEdicao(regras: RegraDto[]): RegraEdit[] {
   }))
 }
 
+// A lista vai na ordem de prioridade: as regras do WISE 1 primeiro, depois as do 2, e assim por
+// diante (dentro de cada WISE, a ordem em que aparecem na aba).
 export function paraSalvar(regras: RegraEdit[]): SalvarRegraRequest[] {
-  return regras.map(r => ({
+  return [...regras].sort((a, b) => a.numeroWise - b.numeroWise).map(r => ({
     id: r.id,
     nome: r.nome.trim() || null,
     motivoParadaId: r.motivoParadaId,
     ativa: r.ativa,
+    numeroWise: r.numeroWise,
     condicoes: r.condicoes.map(c => c.tipo === 'TempoParadaMinimo'
       ? { tipo: c.tipo, canal: null, tempoMinimoSegundos: Math.round(Number(c.minutos) * 60) }
       : { tipo: c.tipo, canal: c.canal, tempoMinimoSegundos: null }),
@@ -63,10 +69,11 @@ export function paraSalvar(regras: RegraEdit[]): SalvarRegraRequest[] {
 }
 
 // Mesmas regras do backend, para avisar antes de salvar. Nulo = tudo certo.
-export function validarRegras(regras: RegraEdit[]): string | null {
+export function validarRegras(regras: RegraEdit[], quantidadeWise = 1): string | null {
   for (let i = 0; i < regras.length; i++) {
     const r = regras[i]
-    const n = `Regra ${i + 1}`
+    const posicao = regras.filter(x => x.numeroWise === r.numeroWise).indexOf(r) + 1
+    const n = quantidadeWise > 1 ? `WISE ${r.numeroWise}, regra ${posicao}` : `Regra ${posicao}`
     if (!r.motivoParadaId) return `${n}: escolha o motivo.`
     if (r.condicoes.length === 0) return `${n}: informe ao menos uma condição (sem condição, a regra classificaria qualquer parada).`
     for (const c of r.condicoes) {
@@ -79,6 +86,23 @@ export function validarRegras(regras: RegraEdit[]): string | null {
     }
   }
   return null
+}
+
+// Regras de um WISE, na ordem em que estão na lista (a ordem dentro do WISE é a prioridade).
+export function regrasDoWise(regras: RegraEdit[], numeroWise: number): RegraEdit[] {
+  return regras.filter(r => r.numeroWise === numeroWise)
+}
+
+// Troca as regras de um WISE pelas novas, mantendo as dos outros WISE como estão.
+export function comRegrasDoWise(regras: RegraEdit[], numeroWise: number, novas: RegraEdit[]): RegraEdit[] {
+  return [...regras.filter(r => r.numeroWise !== numeroWise), ...novas.map(r => ({ ...r, numeroWise }))]
+}
+
+// Cópias (como regras novas) das regras de um WISE para outro.
+export function copiarRegras(regras: RegraEdit[], de: number, para: number): RegraEdit[] {
+  return regrasDoWise(regras, de).map(r => ({
+    ...r, chave: chaveNova(), id: null, numeroWise: para, condicoes: r.condicoes.map(c => ({ ...c })),
+  }))
 }
 
 // Como a condição aparece para as pessoas: "S8 - Falta de garrafas na entrada", "parada há 10 min ou mais".

@@ -49,8 +49,11 @@ export interface MaquinaLinha {
   acompanhamentoId?: string | null
   motivoParadaAtual?: string | null
   paradasSemMotivo?: number
-  // IP do WISE da coleta IoT em andamento (nulo sem coleta)
+  // IP do WISE 1 da coleta IoT em andamento (nulo sem coleta); todos os WISE em `enderecosIpWise`
   enderecoIpWise?: string | null
+  enderecosIpWise?: string[] | null
+  // Quantidade de WISE dedicados para a máquina (cadastro da máquina, 1 a 4)
+  quantidadeWise?: number
   situacaoColeta?: 'Rodando' | 'Parada' | 'SemComunicacao' | 'AguardandoPrimeiraAmostra' | null
   // Coleta automática sem comunicação: há quantos minutos (a API calcula a cada atualização)
   semComunicacaoMinutos?: number | null

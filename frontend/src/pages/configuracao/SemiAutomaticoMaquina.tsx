@@ -1,19 +1,23 @@
-// Aba "Semi Automático" do modal da máquina (catálogo): textos das entradas do WISE e as
-// regras padrão que dão o motivo das paradas. Segue o "staged changes" do modal: nada vai
+// Aba "IoT" do modal da máquina (catálogo): quantidade de WISE dedicados para a máquina,
+// textos das entradas do WISE e as regras padrão que dão o motivo das paradas (uma aba de
+// regras por WISE quando há mais de um). Segue o "staged changes" do modal: nada vai
 // para o banco até o Salvar do modal (que chama a função registrada em salvarRef).
 // "Restaurar padrão" é a exceção: pede confirmação e grava na hora.
 import { useEffect, useState, type RefObject } from 'react'
 import { entradasWiseService, type EntradaWiseDto } from '../../services/entradasWiseService'
 import { regrasClassificacaoService, type ConjuntoRegrasDto } from '../../services/regrasClassificacaoService'
 import { maquinaService } from '../../services/maquinaService'
+import { configuracaoService } from '../../services/configuracaoService'
 import { mensagemErro } from '../../services/api'
-import EditorRegras from '../../components/iot/EditorRegras'
+import RegrasPorWise from '../../components/iot/RegrasPorWise'
 import { paraEdicao, paraSalvar, validarRegras, type MotivoOpcao, type RegraEdit } from '../../components/iot/regrasEdicao'
 import ConfirmModal from '../../components/ConfirmModal'
 import BotaoAjudaWise from '../../components/iot/BotaoAjudaWise'
 import { TAMANHO_MAXIMO_TEXTO, TEXTOS_PADRAO_WISE, type TextoEntrada } from '../../utils/entradasWise'
 import { btnSecondarySm } from '../../styles/buttons'
-import { inputBase } from '../../styles/inputs'
+import { inputBase, inputMdFull, label } from '../../styles/inputs'
+
+const QUANTIDADE_WISE_MAXIMA = 4
 
 interface Props {
   maquinaId: string
@@ -45,6 +49,10 @@ export default function SemiAutomaticoMaquina({ maquinaId, salvarRef }: Props) {
   const [motivos, setMotivos] = useState<MotivoOpcao[]>([])
   const [erro, setErro] = useState<string | null>(null)
 
+  // Quantidade de WISE dedicados para a máquina: a do banco e a escolhida (gravada no Salvar)
+  const [quantidadeWiseNoBanco, setQuantidadeWiseNoBanco] = useState(1)
+  const [quantidadeWise, setQuantidadeWise] = useState(1)
+
   const [textosAlterados, setTextosAlterados] = useState(false)
   const [regrasAlteradas, setRegrasAlteradas] = useState(false)
   const [restaurar, setRestaurar] = useState<Restaurar>(null)
@@ -62,6 +70,8 @@ export default function SemiAutomaticoMaquina({ maquinaId, salvarRef }: Props) {
         setTextos(textosDe(e))
         setRegras(paraEdicao(r.regras))
         setMotivos(motivosDe(m, r))
+        setQuantidadeWiseNoBanco(r.quantidadeWise ?? 1)
+        setQuantidadeWise(r.quantidadeWise ?? 1)
       })
       .catch(e => { if (ativo) setErro(mensagemErro(e, 'Erro ao carregar a configuração IoT.')) })
     return () => { ativo = false }
@@ -70,9 +80,17 @@ export default function SemiAutomaticoMaquina({ maquinaId, salvarRef }: Props) {
   // Gravação chamada pelo Salvar do modal. Só manda o que mudou.
   useEffect(() => {
     salvarRef.current = async () => {
-      if (regrasAlteradas) {
-        const problema = validarRegras(regras)
+      // Ao diminuir a quantidade, as regras dos WISE que deixaram de existir saem junto
+      const regrasValidas = regras.filter(r => r.numeroWise <= quantidadeWise)
+      const quantidadeAlterada = quantidadeWise !== quantidadeWiseNoBanco
+      const salvarRegras = regrasAlteradas || regrasValidas.length !== regras.length
+      if (salvarRegras) {
+        const problema = validarRegras(regrasValidas, quantidadeWise)
         if (problema) throw new Error(`IoT: ${problema}`)
+      }
+      if (quantidadeAlterada) {
+        await configuracaoService.atualizarQuantidadeWise(maquinaId, quantidadeWise)
+        setQuantidadeWiseNoBanco(quantidadeWise)
       }
       if (textosAlterados) {
         const problema = validarTextos(textos)
@@ -81,8 +99,8 @@ export default function SemiAutomaticoMaquina({ maquinaId, salvarRef }: Props) {
           canal, nome: t.nome.trim(), textoAtivo: t.ativo?.trim() ?? null, textoNormal: t.normal?.trim() ?? null,
         })))
       }
-      if (regrasAlteradas) {
-        await regrasClassificacaoService.salvarDoCatalogo(maquinaId, paraSalvar(regras))
+      if (salvarRegras) {
+        await regrasClassificacaoService.salvarDoCatalogo(maquinaId, paraSalvar(regrasValidas))
       }
     }
     return () => { salvarRef.current = null }
@@ -126,6 +144,20 @@ export default function SemiAutomaticoMaquina({ maquinaId, salvarRef }: Props) {
   return (
     <div className="flex flex-col gap-6">
       {erro && <p className="text-xs text-red-600 dark:text-red-400">{erro}</p>}
+
+      {/* Quantos WISE a máquina usa: define as abas do Configurar medição e das regras */}
+      <div className="max-w-xs">
+        <label className={label}>Quantidade de WISE dedicados para a máquina</label>
+        <select value={quantidadeWise} onChange={e => setQuantidadeWise(Number(e.target.value))} className={inputMdFull}>
+          {Array.from({ length: QUANTIDADE_WISE_MAXIMA }, (_, i) => i + 1).map(n => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+        <p className="text-[10px] text-texto-3 mt-1">
+          Com mais de um, cada medição IoT pede um aparelho por WISE e a produção soma os contadores de todos.
+          {quantidadeWise < quantidadeWiseNoBanco && ' Ao salvar, as regras dos WISE a mais são removidas.'}
+        </p>
+      </div>
 
       {/* Entradas do WISE */}
       <div>
@@ -183,7 +215,7 @@ export default function SemiAutomaticoMaquina({ maquinaId, salvarRef }: Props) {
           Quando a máquina para, as regras são testadas de cima para baixo: a primeira com todas as condições verdadeiras dá o motivo.
           Sem nenhuma, a parada fica sem motivo (conta como interna). Vale para as coletas iniciadas depois de salvar; uma máquina da linha pode ter regras próprias.
         </p>
-        <EditorRegras regras={regras} onChange={alterarRegras} motivos={motivos} textos={textos} />
+        <RegrasPorWise regras={regras} onChange={alterarRegras} motivos={motivos} textos={textos} quantidadeWise={quantidadeWise} />
         <p className="text-[10px] text-texto-3 mt-2">Motivos novos criados na aba Manual aparecem aqui depois de salvar a máquina.</p>
       </div>
 

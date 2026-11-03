@@ -23,13 +23,13 @@ public class RegrasClassificacaoService : IRegrasClassificacaoService
 
     public async Task<ResultadoCadastro<ConjuntoRegrasDto>> DoCatalogoAsync(Guid maquinaId, CancellationToken cancellationToken = default)
     {
-        var maquina = await NomeDaMaquinaAsync(maquinaId, cancellationToken);
+        var maquina = await DadosDaMaquinaAsync(maquinaId, cancellationToken);
         if (maquina is null)
             return ResultadoCadastro<ConjuntoRegrasDto>.Inexistente();
 
         await _regrasPadrao.GarantirAsync(maquinaId, cancellationToken);
         var conjunto = await Conjuntos().FirstOrDefaultAsync(c => c.MaquinaId == maquinaId, cancellationToken);
-        return ResultadoCadastro<ConjuntoRegrasDto>.Ok(ParaDto(conjunto, maquinaId, maquina, null));
+        return ResultadoCadastro<ConjuntoRegrasDto>.Ok(ParaDto(conjunto, maquinaId, maquina.Nome, null, maquina.QuantidadeWise));
     }
 
     public async Task<ResultadoCadastro<ConjuntoRegrasDto>> SalvarDoCatalogoAsync(
@@ -81,14 +81,14 @@ public class RegrasClassificacaoService : IRegrasClassificacaoService
     {
         var ml = await _context.MaquinasLinha.AsNoTracking()
             .Where(m => m.Id == maquinaLinhaId)
-            .Select(m => new { m.MaquinaId, Maquina = m.Maquina.Nome })
+            .Select(m => new { m.MaquinaId, Maquina = m.Maquina.Nome, m.Maquina.QuantidadeWise })
             .FirstOrDefaultAsync(cancellationToken);
         if (ml is null)
             return ResultadoCadastro<ConjuntoRegrasDto>.Inexistente();
 
         var personalizado = await Conjuntos().FirstOrDefaultAsync(c => c.MaquinaLinhaId == maquinaLinhaId, cancellationToken);
         if (personalizado is not null)
-            return ResultadoCadastro<ConjuntoRegrasDto>.Ok(ParaDto(personalizado, ml.MaquinaId, ml.Maquina, maquinaLinhaId));
+            return ResultadoCadastro<ConjuntoRegrasDto>.Ok(ParaDto(personalizado, ml.MaquinaId, ml.Maquina, maquinaLinhaId, ml.QuantidadeWise));
 
         return await DoCatalogoAsync(ml.MaquinaId, cancellationToken);
     }
@@ -250,7 +250,12 @@ public class RegrasClassificacaoService : IRegrasClassificacaoService
     private Task<string?> NomeDaMaquinaAsync(Guid maquinaId, CancellationToken cancellationToken) =>
         _context.Maquinas.Where(m => m.Id == maquinaId).Select(m => (string?)m.Nome).FirstOrDefaultAsync(cancellationToken);
 
-    private static ConjuntoRegrasDto ParaDto(ConjuntoRegras? conjunto, Guid maquinaId, string maquina, Guid? maquinaLinhaId) =>
+    private sealed record DadosMaquina(string Nome, int QuantidadeWise);
+
+    private Task<DadosMaquina?> DadosDaMaquinaAsync(Guid maquinaId, CancellationToken cancellationToken) =>
+        _context.Maquinas.Where(m => m.Id == maquinaId).Select(m => new DadosMaquina(m.Nome, m.QuantidadeWise)).FirstOrDefaultAsync(cancellationToken);
+
+    private static ConjuntoRegrasDto ParaDto(ConjuntoRegras? conjunto, Guid maquinaId, string maquina, Guid? maquinaLinhaId, int quantidadeWise) =>
         new(
             conjunto?.Id,
             maquinaId,
@@ -267,5 +272,6 @@ public class RegrasClassificacaoService : IRegrasClassificacaoService
                         .Select(c => new CondicaoDto(c.Tipo, c.Canal, c.TempoMinimoSegundos))
                         .ToList(),
                     r.NumeroWise))
-                .ToList());
+                .ToList(),
+            quantidadeWise);
 }
