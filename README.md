@@ -503,6 +503,7 @@ No Semi Automático, cadastrar WISE, validar entradas e ping são do Administrad
 - **Rede em produção (27/10)**: medição presa ao usuário e ao computador que a iniciou (o servidor é exceção), Auditor e Cliente sempre atrelados a um cliente, estação que perde o servidor guarda as gravações e envia quando a conexão volta (estado do servidor sempre na barra do topo), atualização automática pelo GitHub Releases (repositório público `smartline-atualizacoes`, só Administrador e Desenvolvedor, com aviso das máquinas medindo) e o primeiro teste em campo com servidor, estação e painel no navegador — ciclo 1.1.0 → 1.1.1 validado
 - Overview preenchendo a tela (gauges alternando entre as máquinas em medição quando a crítica não mede, produção da crítica no lugar da linha do tempo, cards sempre com os quatro números), detalhe da máquina ocupando a área toda com a linha do tempo fixa, versão no menu lateral, importação tolerante a sessões de usuários que não vieram no pacote
 - **Estação de verdade (28/10, 1.1.4 → 1.1.7)**: toda abertura começa no modo local e conectar-se a um servidor (ou voltar) é na hora, sem fechar o programa; estação sem servidor inicia e aponta medição Manual com o que tem guardado, com foto e início/fim pela fila; `SmartLineScan.exe` com atalho pela aba Geral; tema do computador; cliente em branco ao abrir; tela nova na hora depois de atualizar (cache); dados da tela de cada PC fora do pacote
+- **03/11**: a leitura inicial da medição Manual (contador e campos extras ao iniciar) passa a ir para o servidor como primeira leitura da sessão — antes ficava só na tela e a primeira hora de produção se perdia no cálculo; o pacote deixa de levar a cópia `SmartLine.Desktop.exe` (todas as instalações na 1.1.4+; `-ComExeAntigo` para uma que tenha ficado)
 - **Acabamento (30/10)**: ajuda "Ligações do WISE" (foto do aparelho com uma linha de cada borne até o sensor da máquina, nos três lugares), tela "Carregando…" na abertura e na troca de servidor, abas Geral/Servidor/Exportar-Importar/Licença em cards lado a lado, versão só na aba Geral, e o script de publicação com backup datado do banco (depois de perder o banco do PC de desenvolvimento numa publicação que falhou)
 
 ### Próximo
@@ -511,8 +512,6 @@ No Semi Automático, cadastrar WISE, validar entradas e ping são do Administrad
 ### Em aberto
 - [ ] Rede/Multi-usuário — primeiro teste em campo feito (27/10: servidor, uma estação e o painel no navegador); falta rodar um turno inteiro com várias estações medindo ao mesmo tempo
 - [ ] Levantar os valores numéricos de `WS_Cur_Mode_00100` e `WS_Cur_Prog_00200` (Networks 26 e 27 da FC)
-- [ ] Medição Manual: a leitura inicial de produção digitada ao iniciar não é gravada no servidor (só fica na tela); a produção do turno usa a primeira leitura horária
-- [ ] Transição do nome do .exe: quando todos os PCs estiverem na 1.1.4+, publicar com `-SemExeAntigo`
 
 ---
 

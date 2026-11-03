@@ -72,7 +72,7 @@ Você acompanha a máquina presencialmente e registra o que acontece.
 
 **Iniciar**
 1. Menu **Medição** → escolha a **máquina** da linha.
-2. **Configurar medição**: forma de medição, **velocidade nominal** (unidades por hora), **sobre velocidade (%)**, **produção até então** (o número que o contador da máquina mostra agora), quais **campos extras** você vai anotar (temperatura, pressão…) e a **previsão de término**.
+2. **Configurar medição**: forma de medição, **velocidade nominal** (unidades por hora), **sobre velocidade (%)**, **produção até então** (o número que o contador da máquina mostra agora — é a primeira leitura da medição; a produção do turno é contada a partir dela), quais **campos extras** você vai anotar (temperatura, pressão…) e a **previsão de término**.
 3. **Iniciar medição**.
 
 **Durante a medição**

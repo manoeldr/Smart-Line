@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import type { Linha, MaquinaLinha } from '../../types'
 import { sessaoService, type SessaoDto } from '../../services/sessaoService'
+import { producaoService } from '../../services/producaoService'
+import { leituraExtraService } from '../../services/leituraExtraService'
 import { ehFalhaDeRede } from '../../services/api'
 import { ehIdLocal, traduzirId } from '../../services/fila'
 import { marcarSemConexao } from '../../services/conexaoServidor'
@@ -179,6 +181,26 @@ export default function Medicao() {
         tipoColeta: params.tipoColeta,
         campoMaquinaIds: params.campoMaquinaIds,
       })
+      // A leitura inicial (o contador e os campos extras no momento do início) vai para o
+      // servidor como a primeira leitura da sessão, na hora do início: é dela que a produção
+      // do turno ("última − inicial") parte. Antes ficava só na tela, e a primeira hora de
+      // produção se perdia no cálculo. Sem servidor, entra na fila atrás do iniciar.
+      const inicio = new Date(sessao.inicio)
+      const gravacoes: Promise<unknown>[] = []
+      if (maquina.medeProducao && leiturasIniciais.producao !== undefined) {
+        gravacoes.push(producaoService.registrar(sessao.id, leiturasIniciais.producao, 0, inicio))
+      }
+      for (const [campoId, valor] of Object.entries(leiturasIniciais)) {
+        if (campoId !== 'producao') gravacoes.push(leituraExtraService.registrar(sessao.id, campoId, valor, inicio))
+      }
+      try {
+        await Promise.all(gravacoes)
+      } catch {
+        // A medição já começou; a leitura inicial pode ser conferida na tela (o servidor
+        // guarda as seguintes normalmente).
+        console.error('Erro ao gravar a leitura inicial')
+      }
+
       const nova: SessaoAtiva = { maquina, linha, sessao, leiturasIniciais }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(nova))
       setSessaoAtiva(nova)

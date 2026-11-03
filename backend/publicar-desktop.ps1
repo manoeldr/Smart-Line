@@ -4,7 +4,7 @@
 param(
     [switch]$Zip,            # também gera ..\SmartLine-v<versão>.zip
     [switch]$SemFrontend,    # pula o npm run build (usa o wwwroot que já está na API)
-    [switch]$SemExeAntigo    # não inclui a cópia SmartLine.Desktop.exe (ver passo 4)
+    [switch]$ComExeAntigo    # inclui a cópia SmartLine.Desktop.exe (só para atualizar instalação até a 1.1.3; ver passo 4)
 )
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot        # D:\Smart Line
@@ -116,12 +116,12 @@ Get-ChildItem $destino -Filter 'Microsoft.Web.WebView2.*.xml' | Remove-Item -For
 Set-Content (Join-Path $destino 'servidor.txt') '' -NoNewline
 
 # O .exe passou a se chamar SmartLineScan.exe (28/10). Quem faz a troca numa atualização é o
-# programa ANTIGO, que exige e abre SmartLine.Desktop.exe: enquanto houver instalação até a
-# 1.1.3 para atualizar, o pacote leva uma cópia com o nome antigo (o programa novo apaga o que
-# sobrou dela quando o pacote parar de trazê-la). Com todas atualizadas, publique com -SemExeAntigo.
-if (-not $SemExeAntigo) {
+# programa ANTIGO, e até a 1.1.3 ele exigia e abria SmartLine.Desktop.exe. Desde 03/11 todas as
+# instalações estão na 1.1.4+, então a cópia com o nome antigo só vai com -ComExeAntigo (uma
+# instalação parada na 1.1.3 ou anterior). O programa novo apaga o que sobrou dela.
+if ($ComExeAntigo) {
     Copy-Item (Join-Path $destino 'SmartLineScan.exe') (Join-Path $destino 'SmartLine.Desktop.exe')
-    Write-Host 'Cópia SmartLine.Desktop.exe incluída para as instalações antigas atualizarem (-SemExeAntigo para não incluir).' -ForegroundColor Yellow
+    Write-Host 'Cópia SmartLine.Desktop.exe incluída (só para instalações até a 1.1.3).' -ForegroundColor Yellow
 }
 
 # Devolve os dados do pacote anterior (banco, fotos das paradas, tela e preferências)

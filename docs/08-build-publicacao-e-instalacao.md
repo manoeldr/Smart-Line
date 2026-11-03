@@ -9,7 +9,7 @@ O pacote é a pasta `backend/publish-desktop/`:
 ```
 publish-desktop/
 ├── SmartLineScan.exe       ← o programa (WinForms + WebView2, self-contained, arquivo único; projeto SmartLine.Desktop)
-├── SmartLine.Desktop.exe   ← cópia com o nome antigo, só enquanto houver instalações até a 1.1.3 (publique com -SemExeAntigo para não incluir)
+├── SmartLine.Desktop.exe   ← só com -ComExeAntigo: cópia com o nome antigo, para uma instalação parada na 1.1.3 ou anterior
 ├── navegador/              ← dados da tela deste PC (login, fila sem servidor); nunca vai no zip
 ├── SmartLine.API.exe       ← backend self-contained, arquivo único; sobe como processo filho
 ├── wwwroot/                ← frontend buildado (npm run build)
