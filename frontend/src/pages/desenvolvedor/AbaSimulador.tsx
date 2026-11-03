@@ -38,6 +38,7 @@ const OPCOES_PADRAO: OpcoesSimuladorDto = {
   quedaMinimaMin: 3,
   quedaMaximaMin: 10,
   portaHttp: 80,
+  esvaziamentoSegundos: 30,
 }
 
 const NOME_CENARIO: Record<CenarioSimulado, string> = {
@@ -217,6 +218,13 @@ export default function AbaSimulador() {
             <Campo rotulo="Porta HTTP dos WISE (0 desliga)">
               <input type="number" min={0} max={65535} className={inputBase} value={form.portaHttp} onChange={e => numero('portaHttp', e.target.value)} />
             </Campo>
+            <Campo rotulo="Esvaziamento (s)">
+              <input
+                type="number" min={0} max={600} className={inputBase} value={form.esvaziamentoSegundos}
+                onChange={e => numero('esvaziamentoSegundos', e.target.value)}
+                title="Depois de uma falta na entrada, o contador ainda anda este tempo (o produto que está dentro da máquina) e demora o mesmo para voltar. 0 = imediato"
+              />
+            </Campo>
           </div>
 
           <div className="flex flex-wrap gap-6 pt-3 border-t border-borda-suave">
@@ -296,6 +304,11 @@ export default function AbaSimulador() {
                     <span className={`block text-[10px] ${m.conectada ? 'text-emerald-600 dark:text-emerald-400' : 'text-texto-3'}`}>
                       {m.conectada ? 'conectado ao broker' : 'sem conexão'}
                     </span>
+                    {m.mesmaMaquina && m.mesmaMaquina.length > 0 && (
+                      <span className="block text-[10px] text-texto-3" title="Estão na mesma medição: param e voltam juntos na contagem">
+                        mesma máquina que {m.mesmaMaquina.map(n => `#${n}`).join(', ')}
+                      </span>
+                    )}
                   </td>
                   <td className={tableBodyCell}>
                     <SituacaoMaquina m={m} />
@@ -343,6 +356,7 @@ function SituacaoMaquina({ m }: { m: MaquinaSimuladaDto }) {
       {NOME_CENARIO[m.cenario] ?? m.cenario}
       {m.falha === 'SemRede' && <span className="block text-[10px]">sem rede (continua contando)</span>}
       {m.falha === 'SemEnergia' && <span className="block text-[10px]">sem energia (não conta)</span>}
+      {!m.falha && m.contagem && <span className="block text-[10px]">{m.contagem}</span>}
     </span>
   )
 }

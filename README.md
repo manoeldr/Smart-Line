@@ -38,6 +38,7 @@ Cada máquina recebe um módulo **Advantech WISE-4051** que conta a produção e
 - Cadastro de WISE em Configurações → Dispositivos IoT: IP fixo e nome opcional, com **ping antes de adicionar** (se não responder, avisa e deixa adicionar mesmo assim)
 - Ao iniciar a medição, o WISE é escolhido da lista (conectado / desconectado / em uso em outra medição); só inicia com ele conectado e livre. Fica associado à medição até ela ser finalizada
 - **Um ou mais WISE por máquina (03/11)**: em Configurações → Máquinas → aba IoT, "Quantidade de WISE dedicados para a máquina" (1 a 4). Com mais de um, o Configurar medição mostra uma aba por WISE (aparelho e entradas de cada um), a produção é a soma dos contadores marcados em todos, e as regras de classificação são **por WISE** (abas WISE 1/WISE 2… com "Copiar as regras do WISE 1"): cada regra olha só os sensores do seu WISE e a prioridade vale entre todos. Um WISE calado já deixa a máquina sem comunicação; ela só volta quando todos falam
+- O Configurar medição abre **como na última medição IoT daquela máquina** (entradas marcadas, multiplicadores e, se ainda estiver conectado e livre, o mesmo aparelho) — vale em qualquer computador, porque vem do servidor; na primeira vez, o padrão (S2, S3 e os quatro sensores)
 - Mapa fixo das entradas: contadores de produção (S2, S5, S6) e de refugo (S3), cada um com multiplicador opcional (garrafas por pulso); sensores S1, S4, S7 e S8 liga/desliga. **Sem polaridade fixa**: sensor **ativo** = entrada em 1 e **normal** = em 0, em todos; se a falha é com o sensor ativo ou normal, quem diz é a regra de classificação da máquina
 - "Produção até então" informada ao iniciar, como no Manual: a primeira leitura da sessão é o contador da máquina e o WISE soma a partir dele
 - Ao iniciar, o SmartLine **zera os contadores do WISE** pela interface HTTP do aparelho (usuário e senha únicos da instalação), sem ninguém precisar abrir o WISE em campo — o mesmo comando da tela do WISE (`PATCH /di_value/slot_0` com `{"DIVal":[{"ClrCnt":1,"Ch":N}]}`, confirmado na bancada), conferindo depois se o contador caiu; se não conseguir, a medição começa mesmo assim e a tela avisa
@@ -341,9 +342,12 @@ Cada máquina simulada publica de um IP próprio (`127.0.0.21`, `.22`…), que d
 | `rodando` / `paradaMin` / `paradaMax` | 10 / 1 / 5 | Minutos médios entre paradas e duração delas |
 | `desligar` | sim | Quedas de comunicação automáticas |
 | `http` | 80 | Porta da interface HTTP de cada WISE simulado (zerar contadores); `0` desliga |
+| `esvaziamento` | 30 | Segundos que o contador ainda anda depois de uma falta na entrada (S8, S1), como o produto que ainda está dentro da máquina, e que demora a voltar quando a falta acaba; bloqueio na saída para na hora. `0` = imediato |
 | `quedas` / `quedaMin` / `quedaMax` | 60 / 3 / 10 | Minutos médios entre quedas e duração delas |
 
 Comandos no console (número da máquina ou `todas` + ação): `rodando`, `falta`, `minimo`, `saida`, `caixas`, `parada`, `desligar`, `semrede`, `reiniciar`, `auto`, `manual`, além de `status` e `sair`.
+
+Dentro do backend, WISE simulados que estão **na mesma medição** (máquina com mais de um WISE) se comportam como uma máquina só: o comando ou a parada automática num deles põe o sensor nele e faz a contagem dos outros parar junto (com o esvaziamento) e voltar junto; no automático, só o de menor número sorteia as paradas e os outros acompanham. As quedas de comunicação continuam de cada aparelho.
 
 ### 7. Ativação da licença
 

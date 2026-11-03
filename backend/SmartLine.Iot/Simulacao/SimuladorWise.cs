@@ -12,6 +12,7 @@ namespace SmartLine.Iot.Simulacao;
 /// <param name="PrimeiroIp">Máquina 1 sai por 127.0.0.{PrimeiroIp}, a 2 pelo seguinte…</param>
 /// <param name="Automatico">Paradas e quedas de comunicação automáticas desde o início.</param>
 /// <param name="PortaHttp">Interface HTTP de cada WISE simulado (zerar contadores); 0 desliga.</param>
+/// <param name="EsvaziamentoSegundos">Depois de uma falta na entrada, quanto o contador ainda anda (e demora a voltar); 0 = imediato.</param>
 public sealed record OpcoesSimulador(
     int Maquinas = 2,
     int IntervaloSegundos = 20,
@@ -23,7 +24,8 @@ public sealed record OpcoesSimulador(
     int PrimeiroIp = 21,
     bool Automatico = true,
     OpcoesParadasAleatorias? Paradas = null,
-    int PortaHttp = 80)
+    int PortaHttp = 80,
+    int EsvaziamentoSegundos = 30)
 {
     public static double Da(IReadOnlyList<double>? lista, int maquina, double padrao) =>
         lista is null || lista.Count == 0 ? padrao : lista[Math.Min(maquina - 1, lista.Count - 1)];
@@ -49,7 +51,12 @@ public sealed record SituacaoMaquinaSimulada(
     DateTime? ProximaMudancaComunicacaoUtc,
     double GarrafasPorMinuto,
     double GarrafasPorPulso,
-    bool InterfaceHttp);
+    bool InterfaceHttp,
+    // O contador anda agora? E, se está esvaziando/enchendo ou seguindo outro WISE da mesma máquina, o texto disso
+    bool Contando = true,
+    string? Contagem = null,
+    // Outros WISE simulados que estão na mesma medição (mesma máquina) que este
+    IReadOnlyList<int>? MesmaMaquina = null);
 
 /// <summary>Ação sobre uma máquina simulada (as mesmas do console).</summary>
 public enum AcaoSimulada
@@ -77,6 +84,14 @@ public sealed class SimuladorWise : IAsyncDisposable
     /// <summary>Cada publicação periódica (uma linha por máquina a cada intervalo): o console mostra; o backend só em Debug.</summary>
     public event Action<string>? Publicacao;
 
+    /// <summary>
+    /// Quem diz quais WISE estão na mesma máquina: grupos de IPs das medições em andamento (o
+    /// backend responde com os WISE de cada coleta IoT). Os WISE de um grupo param e voltam
+    /// juntos na contagem (<see cref="MaquinaSimulada.SeguirMaquina"/>); o sensor da causa fica só
+    /// no que recebeu o comando. Nulo (console) = cada WISE é uma máquina.
+    /// </summary>
+    public Func<CancellationToken, Task<IReadOnlyList<IReadOnlyList<string>>>>? GruposDeWise { get; set; }
+
     public bool Ligado => _execucao is not null;
     public OpcoesSimulador? Opcoes => _execucao?.Opcoes;
     public DateTime? LigadoEmUtc => _execucao?.LigadoEmUtc;
@@ -87,6 +102,8 @@ public sealed class SimuladorWise : IAsyncDisposable
             throw new ArgumentOutOfRangeException(nameof(opcoes), "Simule de 1 a 50 máquinas.");
         if (opcoes.IntervaloSegundos is < 1 or > 3600)
             throw new ArgumentOutOfRangeException(nameof(opcoes), "O intervalo de publicação vai de 1 s a 1 h.");
+        if (opcoes.EsvaziamentoSegundos is < 0 or > 600)
+            throw new ArgumentOutOfRangeException(nameof(opcoes), "O esvaziamento vai de 0 a 600 s.");
 
         await DesligarAsync();
 
@@ -132,11 +149,14 @@ public sealed class SimuladorWise : IAsyncDisposable
             p.Maquina.ContadorRejeito,
             p.Conectado,
             execucao.Automatico.Ligado(p.Maquina),
-            execucao.Automatico.ProximaMudanca(p.Maquina),
+            execucao.SorteiaParadas(p) ? execucao.Automatico.ProximaMudanca(p.Maquina) : null,
             execucao.Automatico.ProximaMudancaComunicacao(p.Maquina),
             execucao.Opcoes.GarrafasPorMinutoDa(p.Maquina.Numero),
             execucao.Opcoes.GarrafasPorPulsoDa(p.Maquina.Numero),
-            execucao.ServidoresHttp.Any(s => s.Maquina == p.Maquina))).ToList();
+            execucao.ServidoresHttp.Any(s => s.Maquina == p.Maquina),
+            p.Maquina.Contando,
+            p.Maquina.SituacaoContagem,
+            execucao.Companheiros(p).Select(c => c.Maquina.Numero).ToList())).ToList();
     }
 
     /// <summary>Aplica uma ação a uma máquina (<paramref name="numero"/> 1..N) ou a todas (0).</summary>
@@ -181,6 +201,10 @@ public sealed class SimuladorWise : IAsyncDisposable
                         if (p.Maquina.Falha is not null)
                             p.Maquina.RecuperarComunicacao(agora);
                         p.Maquina.MudarCenario(Cenario(acao), agora);
+                        // Os outros WISE da mesma máquina param/voltam na contagem (sem o sensor)
+                        if (numero != 0)
+                            foreach (var c in execucao.Companheiros(p))
+                                c.Maquina.SeguirMaquina(Cenario(acao), agora);
                         break;
                 }
             }
@@ -197,6 +221,9 @@ public sealed class SimuladorWise : IAsyncDisposable
 
             if (publica)
                 await Publicar(execucao, p, "mudança", cancellationToken);
+            if (publica && numero != 0 && acao is not (AcaoSimulada.Reiniciar or AcaoSimulada.SemRede))
+                foreach (var c in execucao.Companheiros(p))
+                    await Publicar(execucao, c, "mesma máquina", cancellationToken);
         }
     }
 
@@ -250,7 +277,7 @@ public sealed class SimuladorWise : IAsyncDisposable
                     FalhaComunicacao.SemEnergia => "WISE sem energia (não conta; volta zerado)",
                     _ => "desligada",
                 })
-                : $"Máquina {p.Maquina.Numero} ({p.EnderecoOrigem}) {motivo}: {p.Maquina.Cenario}, S2={p.Maquina.ContadorProducao} S3={p.Maquina.ContadorRejeito}";
+                : $"Máquina {p.Maquina.Numero} ({p.EnderecoOrigem}) {motivo}: {p.Maquina.Cenario}{(p.Maquina.SituacaoContagem is { } contagem ? $" ({contagem})" : "")}, S2={p.Maquina.ContadorProducao} S3={p.Maquina.ContadorRejeito}";
             // A linha de cada intervalo vai para quem quiser acompanhar (console); as demais são avisos.
             if (motivo == "periódica") Publicacao?.Invoke(linha);
             else Avisar(linha);
@@ -283,6 +310,46 @@ public sealed class SimuladorWise : IAsyncDisposable
         public List<PublicadorWiseSimulado> Publicadores { get; } = [];
         public List<ServidorHttpWise> ServidoresHttp { get; } = [];
 
+        // IP → os outros IPs da mesma medição (atualizado pelo laço automático a cada 10 s)
+        private volatile Dictionary<string, IReadOnlyList<string>> _companheiros = new();
+        private DateTime _companheirosEm = DateTime.MinValue;
+
+        /// <summary>
+        /// Numa máquina com vários WISE no automático, só o de menor número sorteia as paradas;
+        /// os outros acompanham. Sozinho, sorteia.
+        /// </summary>
+        public bool SorteiaParadas(PublicadorWiseSimulado p) =>
+            Companheiros(p).All(c => c.Maquina.Numero > p.Maquina.Numero || !Automatico.Ligado(c.Maquina));
+
+        /// <summary>Os outros WISE simulados que estão na mesma medição (máquina) que este.</summary>
+        public IReadOnlyList<PublicadorWiseSimulado> Companheiros(PublicadorWiseSimulado p) =>
+            _companheiros.TryGetValue(p.EnderecoOrigem, out var ips)
+                ? Publicadores.Where(o => o != p && ips.Contains(o.EnderecoOrigem)).ToList()
+                : [];
+
+        // Pergunta ao SmartLine quem está junto com quem (só com GruposDeWise, dentro do backend).
+        private async Task AtualizarCompanheirosAsync(DateTime agora, CancellationToken cancellationToken)
+        {
+            var consulta = _dono.GruposDeWise;
+            if (consulta is null || agora - _companheirosEm < TimeSpan.FromSeconds(10))
+                return;
+            _companheirosEm = agora;
+            try
+            {
+                var grupos = await consulta(cancellationToken);
+                var novo = new Dictionary<string, IReadOnlyList<string>>();
+                foreach (var grupo in grupos.Where(g => g.Count > 1))
+                    foreach (var ip in grupo)
+                        novo[ip] = grupo;
+                _companheiros = novo;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                _dono.Avisar($"Simulador: não consultou as medições para saber quais WISE estão juntos ({ex.GetBaseException().Message}).");
+            }
+        }
+
         public Execucao(SimuladorWise dono, OpcoesSimulador opcoes, SemaphoreSlim trava)
         {
             _dono = dono;
@@ -294,7 +361,7 @@ public sealed class SimuladorWise : IAsyncDisposable
             var primeiroIp = Math.Clamp(opcoes.PrimeiroIp, 2, 250 - opcoes.Maquinas);
             for (var n = 1; n <= opcoes.Maquinas; n++)
             {
-                var maquina = new MaquinaSimulada(n, opcoes.PulsosPorMinutoDa(n), opcoes.RejeitoPercentual, agora);
+                var maquina = new MaquinaSimulada(n, opcoes.PulsosPorMinutoDa(n), opcoes.RejeitoPercentual, agora, TimeSpan.FromSeconds(opcoes.EsvaziamentoSegundos));
                 Publicadores.Add(new PublicadorWiseSimulado(maquina, $"127.0.0.{primeiroIp + n - 1}", opcoes.Broker, opcoes.PortaBroker));
                 if (opcoes.Automatico)
                     Automatico.Ligar(maquina, agora);
@@ -345,17 +412,26 @@ public sealed class SimuladorWise : IAsyncDisposable
                 using var relogio = new PeriodicTimer(TimeSpan.FromSeconds(1));
                 while (await relogio.WaitForNextTickAsync(_cancelamento.Token))
                 {
+                    await AtualizarCompanheirosAsync(DateTime.UtcNow, _cancelamento.Token);
+
                     foreach (var p in Publicadores)
                     {
                         CenarioSimulado? novo;
                         MudancaComunicacao? comunicacao;
                         DateTime ate;
+                        IReadOnlyList<PublicadorWiseSimulado> companheiros;
                         await _trava.WaitAsync(_cancelamento.Token);
                         try
                         {
                             var agora = DateTime.UtcNow;
-                            novo = Automatico.Verificar(p.Maquina, agora);
+                            companheiros = Companheiros(p);
+                            // Numa máquina com vários WISE, só o de menor número sorteia as paradas;
+                            // os outros acompanham (as quedas de comunicação continuam de cada um).
+                            novo = SorteiaParadas(p) ? Automatico.Verificar(p.Maquina, agora) : null;
                             ate = Automatico.ProximaMudanca(p.Maquina) ?? agora;
+                            if (novo is { } mudou)
+                                foreach (var c in companheiros)
+                                    c.Maquina.SeguirMaquina(mudou, agora);
                             comunicacao = Automatico.VerificarComunicacao(p.Maquina, agora);
                         }
                         finally { _trava.Release(); }
@@ -366,6 +442,8 @@ public sealed class SimuladorWise : IAsyncDisposable
                                 ? $"Máquina {p.Maquina.Numero}: volta a produzir (próxima parada em ~{Duracao(ate - DateTime.UtcNow)})"
                                 : $"Máquina {p.Maquina.Numero}: parada automática {cenario} por {Duracao(ate - DateTime.UtcNow)}");
                             await _dono.Publicar(this, p, "auto", _cancelamento.Token);
+                            foreach (var c in companheiros)
+                                await _dono.Publicar(this, c, "mesma máquina", _cancelamento.Token);
                         }
 
                         if (comunicacao is { } mudanca)

@@ -49,6 +49,17 @@ public enum FalhaComunicacao
 /// Guarda o tempo rodando em ticks (inteiro, exato) e calcula os pulsos em
 /// decimal na hora de ler, para não acumular erro de arredondamento.
 /// Sensores: 1 = ativo (situação de falha do cenário), 0 = normal, em todos.
+/// <para>
+/// Esvaziamento: numa máquina de verdade a falta na entrada (S8, S1) só chega ao contador
+/// depois que o que está dentro dela sai — o contador anda mais um tempo e para; na volta,
+/// demora o mesmo tempo para o produto chegar nele. Bloqueio na saída (S7, S4) e parada sem
+/// causa param o contador na hora. Com <c>esvaziamento</c> zero, tudo é imediato.
+/// </para>
+/// <para>
+/// Vários WISE na mesma máquina: o sensor da causa está num deles, mas a máquina é uma. Os
+/// outros acompanham com <see cref="SeguirMaquina"/>: a contagem deles para e volta junto,
+/// sem mexer nos sensores próprios.
+/// </para>
 /// </remarks>
 public sealed class MaquinaSimulada
 {
@@ -56,15 +67,22 @@ public sealed class MaquinaSimulada
 
     private readonly decimal _pulsosPorMinuto;
     private readonly decimal _percentualRejeito;
+    private readonly TimeSpan _esvaziamento;
     private long _ticksRodando; // tempo total produzindo desde o último reinício do WISE
     private DateTime _ultimoAvancoUtc;
     private int _sequencia;
+
+    // Contagem: o contador anda? E quando inverte (esvaziando → para; enchendo → volta a andar).
+    private bool _contando = true;
+    private DateTime? _trocaContagemUtc;
+    private bool _paradaPelaEntrada;
 
     /// <param name="numero">Identificação (1, 2, 3...), usada no ClientId e no tópico.</param>
     /// <param name="pulsosPorMinuto">Ritmo do contador de produção (S2) rodando.</param>
     /// <param name="percentualRejeito">Pulsos no S3 como percentual da produção.</param>
     /// <param name="inicioUtc">Instante inicial da simulação.</param>
-    public MaquinaSimulada(int numero, double pulsosPorMinuto, double percentualRejeito, DateTime inicioUtc)
+    /// <param name="esvaziamento">Quanto o contador ainda anda depois de uma falta na entrada (e demora a voltar); nulo = imediato.</param>
+    public MaquinaSimulada(int numero, double pulsosPorMinuto, double percentualRejeito, DateTime inicioUtc, TimeSpan? esvaziamento = null)
     {
         if (pulsosPorMinuto <= 0) throw new ArgumentOutOfRangeException(nameof(pulsosPorMinuto));
         if (percentualRejeito is < 0 or > 100) throw new ArgumentOutOfRangeException(nameof(percentualRejeito));
@@ -73,6 +91,7 @@ public sealed class MaquinaSimulada
         _pulsosPorMinuto = (decimal)pulsosPorMinuto;
         _percentualRejeito = (decimal)percentualRejeito;
         _ultimoAvancoUtc = inicioUtc;
+        _esvaziamento = esvaziamento is { } e && e > TimeSpan.Zero ? e : TimeSpan.Zero;
     }
 
     public int Numero { get; }
@@ -84,6 +103,18 @@ public sealed class MaquinaSimulada
 
     /// <summary>Publica? Desligado ou com falha de comunicação não publica.</summary>
     public bool Publica => Cenario != CenarioSimulado.Desligado && Falha is null;
+
+    /// <summary>O contador de produção está andando agora?</summary>
+    public bool Contando => _contando;
+
+    /// <summary>Quando a contagem inverte (para de andar, ao esvaziar; volta a andar, ao encher); nulo = nada pendente.</summary>
+    public DateTime? TrocaContagemUtc => _trocaContagemUtc;
+
+    /// <summary>Como está a contagem, para a tela: nulo quando não há nada a dizer.</summary>
+    public string? SituacaoContagem =>
+        _trocaContagemUtc is not null ? (_contando ? "esvaziando" : "enchendo")
+        : Cenario == CenarioSimulado.Rodando && !_contando ? "parada pela máquina (outro WISE)"
+        : null;
 
     /// <summary>Começa uma falha de comunicação (a máquina segue no cenário em que está).</summary>
     public void PerderComunicacao(FalhaComunicacao falha, DateTime agoraUtc)
@@ -112,6 +143,49 @@ public sealed class MaquinaSimulada
     {
         Avancar(agoraUtc);
         Cenario = cenario;
+        AplicarContagem(cenario, agoraUtc);
+    }
+
+    /// <summary>
+    /// A máquina em que este WISE está parou ou voltou por causa vista em outro WISE: a contagem
+    /// acompanha (com o esvaziamento), os sensores deste ficam como estão.
+    /// </summary>
+    public void SeguirMaquina(CenarioSimulado cenarioDaMaquina, DateTime agoraUtc)
+    {
+        if (cenarioDaMaquina == CenarioSimulado.Desligado)
+            cenarioDaMaquina = CenarioSimulado.ParadaSemCausa; // a máquina parou; este WISE continua publicando
+        Avancar(agoraUtc);
+        AplicarContagem(cenarioDaMaquina, agoraUtc);
+    }
+
+    // Decide se o contador anda, agora ou daqui a um tempo, conforme a causa.
+    private void AplicarContagem(CenarioSimulado cenario, DateTime agoraUtc)
+    {
+        var rodando = cenario == CenarioSimulado.Rodando;
+        var causaNaEntrada = cenario is CenarioSimulado.FaltaGarrafas or CenarioSimulado.AbaixoAcumuloMinimo;
+
+        if (rodando)
+        {
+            // Parou por falta na entrada: o produto leva o esvaziamento para chegar ao contador.
+            // Qualquer outra volta (ou nunca chegou a parar de contar) é imediata.
+            if (!_contando && _paradaPelaEntrada && _esvaziamento > TimeSpan.Zero)
+                _trocaContagemUtc = agoraUtc + _esvaziamento;
+            else
+            {
+                _contando = true;
+                _trocaContagemUtc = null;
+            }
+        }
+        else if (causaNaEntrada && _contando && _esvaziamento > TimeSpan.Zero)
+        {
+            _trocaContagemUtc = agoraUtc + _esvaziamento; // esvaziando: ainda conta até lá
+        }
+        else
+        {
+            _contando = false;
+            _trocaContagemUtc = null;
+        }
+        _paradaPelaEntrada = !rodando && causaNaEntrada;
     }
 
     /// <summary>Simula o WISE reiniciando: contadores voltam a zero.</summary>
@@ -127,10 +201,25 @@ public sealed class MaquinaSimulada
         if (agoraUtc <= _ultimoAvancoUtc)
             return;
 
-        // Sem energia o WISE não conta; sem rede ele continua contando.
-        if (Cenario == CenarioSimulado.Rodando && Falha != FalhaComunicacao.SemEnergia)
-            _ticksRodando += (agoraUtc - _ultimoAvancoUtc).Ticks;
+        if (_trocaContagemUtc is { } troca && troca <= agoraUtc)
+        {
+            Acumular(_ultimoAvancoUtc, troca);
+            _contando = !_contando;
+            _trocaContagemUtc = null;
+            Acumular(troca, agoraUtc);
+        }
+        else
+        {
+            Acumular(_ultimoAvancoUtc, agoraUtc);
+        }
         _ultimoAvancoUtc = agoraUtc;
+    }
+
+    // Sem energia o WISE não conta; sem rede ele continua contando.
+    private void Acumular(DateTime deUtc, DateTime ateUtc)
+    {
+        if (_contando && Falha != FalhaComunicacao.SemEnergia && ateUtc > deUtc)
+            _ticksRodando += (ateUtc - deUtc).Ticks;
     }
 
     /// <summary>

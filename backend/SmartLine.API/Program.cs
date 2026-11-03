@@ -99,6 +99,20 @@ builder.Services.AddSingleton(sp =>
     var log = sp.GetRequiredService<ILogger<SmartLine.Iot.Simulacao.SimuladorWise>>();
     simulador.Mensagem += texto => log.LogInformation("{Texto}", texto);
     simulador.Publicacao += texto => log.LogDebug("{Texto}", texto);
+    // WISE simulados que estão na mesma medição são a mesma máquina: param e voltam juntos.
+    var escopos = sp.GetRequiredService<IServiceScopeFactory>();
+    simulador.GruposDeWise = async ct =>
+    {
+        using var escopo = escopos.CreateScope();
+        var db = escopo.ServiceProvider.GetRequiredService<SmartLine.Infrastructure.Data.SmartLineDbContext>();
+        var wises = await db.AcompanhamentoWises.AsNoTracking()
+            .Where(w => w.EmUso)
+            .Select(w => new { w.AcompanhamentoId, w.EnderecoIp })
+            .ToListAsync(ct);
+        return wises.GroupBy(w => w.AcompanhamentoId)
+            .Select(g => (IReadOnlyList<string>)g.Select(w => w.EnderecoIp).ToList())
+            .ToList();
+    };
     return simulador;
 });
 builder.Services.AddHostedService(sp => sp.GetRequiredService<BrokerMqttService>());

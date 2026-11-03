@@ -102,6 +102,7 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 | `GET /api/coleta-iot/canais` | * | Mapa fixo S1–S8 (tipo, função, descrição). |
 | `GET /api/coleta-iot` | * | Coletas em andamento (com situação ao vivo). |
 | `GET /api/coleta-iot/maquina/{maquinaLinhaId}` | * | Situação ao vivo de uma máquina (bloco da coleta). |
+| `GET /api/coleta-iot/maquina/{maquinaLinhaId}/ultima-configuracao` | * | WISE, entradas e multiplicadores da última medição IoT da máquina (o Configurar medição abre preenchido); 204 se nunca mediu. |
 | `POST /api/coleta-iot/iniciar` | Op | Inicia acompanhamento (`IniciarAcompanhamentoRequest`): `maquinaLinhaId`, `enderecoIpWise`, `velocidadeNominal`, `sobreVelocidade`, `canais[] {canal, multiplicador}` (contadores e sensores marcados), `producaoInicial` e, na máquina com mais de um WISE, `wises[] {numero, enderecoIp, canais[]}` (aí `enderecoIpWise`/`canais` são ignorados). Tenta zerar os contadores de cada WISE por HTTP; devolve `avisoContadores` se não conseguir (diz qual WISE). |
 | `POST /api/coleta-iot/{acompanhamentoId}/finalizar` | Op | Grava a produção pendente e encerra. |
 | `GET /api/coleta-iot/paradas/pendentes?maquinaLinhaId=&linhaId=&clienteId=&desde=&ate=&limite=200` | * | Paradas de coleta automática sem motivo. |

@@ -51,7 +51,19 @@ public interface IAcompanhamentoService
     Task<IReadOnlyList<ColetaIotResumoDto>> ListarEmAndamentoAsync(
         Guid? maquinaLinhaId = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Como foi a última medição IoT desta máquina (em andamento ou já finalizada): os WISE,
+    /// as entradas marcadas e os multiplicadores. O Configurar medição abre com isso preenchido,
+    /// para não precisar marcar tudo de novo. Nulo se a máquina nunca mediu por IoT.
+    /// </summary>
+    Task<UltimaConfiguracaoIotDto?> UltimaConfiguracaoAsync(
+        Guid maquinaLinhaId,
+        CancellationToken cancellationToken = default);
 }
+
+/// <summary>Configuração da última medição IoT de uma máquina, no formato do pedido de iniciar.</summary>
+public record UltimaConfiguracaoIotDto(DateTime IniciadoEm, IReadOnlyList<WiseMedicaoRequest> Wises);
 
 /// <summary>Máquina a iniciar, o(s) WISE que estão nela e o que ler.</summary>
 /// <param name="EnderecoIpWise">IP fixo do WISE instalado na máquina, como digitado (ex.: "192.168.10.21"). Com <paramref name="Wises"/>, ignorado.</param>

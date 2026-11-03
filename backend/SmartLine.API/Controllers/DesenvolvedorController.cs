@@ -120,12 +120,17 @@ public class DesenvolvedorController : ControllerBase
         double QuedaMediaMin = 60,
         double QuedaMinimaMin = 3,
         double QuedaMaximaMin = 10,
-        int PortaHttp = 80);
+        int PortaHttp = 80,
+        // Depois de uma falta na entrada, quanto o contador ainda anda (e demora a voltar); 0 = imediato
+        int EsvaziamentoSegundos = 30);
 
+    /// <param name="Contagem">"esvaziando", "enchendo" ou "parada pela máquina (outro WISE)"; nulo quando não há nada a dizer.</param>
+    /// <param name="MesmaMaquina">Números dos outros WISE simulados que estão na mesma medição (máquina).</param>
     public sealed record MaquinaSimuladaDto(
         int Numero, string EnderecoIp, string Cenario, string? Falha, uint ContadorProducao, uint ContadorRejeito,
         bool Conectada, bool Automatico, DateTime? ProximaMudanca, DateTime? ProximaMudancaComunicacao,
-        double GarrafasPorMinuto, double GarrafasPorPulso, bool InterfaceHttp);
+        double GarrafasPorMinuto, double GarrafasPorPulso, bool InterfaceHttp,
+        bool Contando = true, string? Contagem = null, IReadOnlyList<int>? MesmaMaquina = null);
 
     public sealed record SimuladorDto(bool Ligado, DateTime? LigadoEm, int PortaBroker, LigarSimuladorRequest? Opcoes, IReadOnlyList<MaquinaSimuladaDto> Maquinas, string? Aviso = null);
 
@@ -141,6 +146,8 @@ public class DesenvolvedorController : ControllerBase
             return BadRequest(new { mensagem = "O intervalo de publicação vai de 1 s a 1 h." });
         if (pedido.PortaHttp is < 0 or > 65535)
             return BadRequest(new { mensagem = "Porta HTTP inválida." });
+        if (pedido.EsvaziamentoSegundos is < 0 or > 600)
+            return BadRequest(new { mensagem = "O esvaziamento vai de 0 a 600 segundos." });
 
         static TimeSpan Minutos(double v, double minimo) => TimeSpan.FromMinutes(Math.Clamp(v, minimo, 1440));
         var paradas = new OpcoesParadasAleatorias(
@@ -163,7 +170,8 @@ public class DesenvolvedorController : ControllerBase
             pedido.PrimeiroIp,
             pedido.Automatico,
             paradas,
-            pedido.PortaHttp);
+            pedido.PortaHttp,
+            pedido.EsvaziamentoSegundos);
 
         await _simulador.LigarAsync(opcoes, cancellationToken);
         await CadastrarSimuladosAsync(cancellationToken);
@@ -239,12 +247,13 @@ public class DesenvolvedorController : ControllerBase
             o.PrimeiroIp, o.Automatico,
             p?.RodandoMedio.TotalMinutes ?? 10, p?.ParadaMinima.TotalMinutes ?? 1, p?.ParadaMaxima.TotalMinutes ?? 5,
             p?.IncluirDesligado ?? true, p?.EntreQuedas.TotalMinutes ?? 60, p?.QuedaMin.TotalMinutes ?? 3, p?.QuedaMax.TotalMinutes ?? 10,
-            o.PortaHttp);
+            o.PortaHttp, o.EsvaziamentoSegundos);
 
         var maquinas = _simulador.Situacao().Select(m => new MaquinaSimuladaDto(
             m.Numero, m.EnderecoIp, m.Cenario.ToString(), m.Falha?.ToString(), m.ContadorProducao, m.ContadorRejeito,
             m.Conectada, m.Automatico, m.ProximaMudancaUtc, m.ProximaMudancaComunicacaoUtc,
-            m.GarrafasPorMinuto, m.GarrafasPorPulso, m.InterfaceHttp)).ToList();
+            m.GarrafasPorMinuto, m.GarrafasPorPulso, m.InterfaceHttp,
+            m.Contando, m.Contagem, m.MesmaMaquina)).ToList();
 
         return new SimuladorDto(_simulador.Ligado, _simulador.LigadoEmUtc, _broker.Porta, opcoes, maquinas);
     }

@@ -105,7 +105,7 @@ Nas máquinas com aparelho instalado, ninguém precisa ficar na frente dela.
    Se a máquina tem **mais de um aparelho** (Configurações → Máquinas → aba IoT → "Quantidade de WISE dedicados para a máquina"), aparecem as abas **WISE 1, WISE 2…**: em cada uma, escolha o aparelho e marque as entradas dele. A produção soma os contadores de todos; só dá para iniciar com todos escolhidos e conectados.
    Na dúvida de qual borne do WISE recebe cada sensor, o botão **"? Ligações do WISE"** (aqui e na aba Semi Automático da máquina, em Configurações → Máquinas) abre o desenho do aparelho com uma linha de cada entrada até o sensor desta máquina.
 3. Informe a **produção até então** (o contador da máquina agora).
-4. Confira os **contadores** (produção e refugo) e, se a máquina conta caixas, o **multiplicador** (unidades por caixa). Ligue ou desligue os **sensores** que existem naquela máquina (em cada aba, quando há mais de um aparelho).
+4. Confira os **contadores** (produção e refugo) e, se a máquina conta caixas, o **multiplicador** (unidades por caixa). Ligue ou desligue os **sensores** que existem naquela máquina (em cada aba, quando há mais de um aparelho). A tela já abre do jeito que ficou na **última medição** desta máquina (entradas, multiplicadores e aparelho); só mude o que for diferente desta vez.
 5. **Iniciar coleta**. O sistema zera os contadores do aparelho; se não conseguir, avisa em amarelo — a medição funciona do mesmo jeito.
 
 **O que acontece sozinho**

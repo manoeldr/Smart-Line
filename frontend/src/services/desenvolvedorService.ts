@@ -35,6 +35,8 @@ export interface OpcoesSimuladorDto {
   quedaMinimaMin: number
   quedaMaximaMin: number
   portaHttp: number
+  // Depois de uma falta na entrada, quanto o contador ainda anda (e demora a voltar); 0 = imediato
+  esvaziamentoSegundos: number
 }
 
 export type CenarioSimulado =
@@ -55,6 +57,11 @@ export interface MaquinaSimuladaDto {
   garrafasPorMinuto: number
   garrafasPorPulso: number
   interfaceHttp: boolean
+  // O contador anda agora? "esvaziando", "enchendo" ou "parada pela máquina (outro WISE)"
+  contando: boolean
+  contagem: string | null
+  // Outros WISE simulados que estão na mesma medição (máquina)
+  mesmaMaquina: number[] | null
 }
 
 export interface SimuladorDto {

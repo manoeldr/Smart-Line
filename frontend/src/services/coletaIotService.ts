@@ -120,7 +120,17 @@ export interface ColetaIotPainelDto {
   wises: WiseDoPainelDto[]
 }
 
+// Como foi a última medição IoT de uma máquina (WISE, entradas e multiplicadores).
+export interface UltimaConfiguracaoIotDto {
+  iniciadoEm: string
+  wises: WiseMedicaoRequest[]
+}
+
 export const coletaIotService = {
+  // Última configuração usada na máquina; indefinida se ela nunca mediu por IoT (204).
+  ultimaConfiguracao: (maquinaLinhaId: string) =>
+    api.get<UltimaConfiguracaoIotDto | undefined>(`/coleta-iot/maquina/${maquinaLinhaId}/ultima-configuracao`),
+
   // Todas as coletas ligadas (Área do Desenvolvedor)
   painel: () => api.get<ColetaIotPainelDto[]>('/coleta-iot'),
 

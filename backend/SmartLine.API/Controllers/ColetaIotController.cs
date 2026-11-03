@@ -70,6 +70,17 @@ public class ColetaIotController : ControllerBase
     }
 
     /// <summary>
+    /// Como foi a última medição IoT da máquina (WISE, entradas e multiplicadores), para o
+    /// Configurar medição abrir já preenchido. 204 se a máquina nunca mediu por IoT.
+    /// </summary>
+    [HttpGet("maquina/{maquinaLinhaId:guid}/ultima-configuracao")]
+    public async Task<IActionResult> UltimaConfiguracao(Guid maquinaLinhaId, CancellationToken cancellationToken)
+    {
+        var ultima = await _acompanhamentos.UltimaConfiguracaoAsync(maquinaLinhaId, cancellationToken);
+        return ultima is null ? NoContent() : Ok(ultima);
+    }
+
+    /// <summary>
     /// Liga a coleta numa máquina com o WISE informado (pelo IP). Uma por
     /// chamada; várias podem rodar ao mesmo tempo. O motor começa a acompanhar
     /// em até um segundo. O WISE fica associado à máquina até finalizar.

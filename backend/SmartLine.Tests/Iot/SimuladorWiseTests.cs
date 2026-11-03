@@ -93,6 +93,81 @@ public class MaquinaSimuladaTests
     }
 
     [Fact]
+    public void FaltaNaEntrada_ComEsvaziamento_AindaContaUmTempo_EDemoraAVoltar()
+    {
+        var m = new MaquinaSimulada(1, 600, 0, T0, esvaziamento: TimeSpan.FromSeconds(30));
+
+        m.MudarCenario(CenarioSimulado.FaltaGarrafas, T0.AddMinutes(1)); // 600 até aqui
+        Assert.True(m.Contando);
+        Assert.Equal("esvaziando", m.SituacaoContagem);
+
+        m.Avancar(T0.AddMinutes(5));
+        Assert.Equal(900u, m.ContadorProducao); // andou mais 30 s (300) e parou
+        Assert.False(m.Contando);
+        Assert.Null(m.SituacaoContagem);
+        Assert.True(Ler(m.GerarPayload(T0.AddMinutes(5)), T0.AddMinutes(5)).Estados[CanalWise.S8]); // o sensor acusa desde a falta
+
+        m.MudarCenario(CenarioSimulado.Rodando, T0.AddMinutes(5));
+        Assert.Equal("enchendo", m.SituacaoContagem);
+        m.Avancar(T0.AddMinutes(6));
+        Assert.Equal(1200u, m.ContadorProducao); // dos 60 s, só 30 contaram
+        Assert.True(m.Contando);
+    }
+
+    [Fact]
+    public void BloqueioNaSaida_ParaNaHora_MesmoComEsvaziamento()
+    {
+        var m = new MaquinaSimulada(1, 600, 0, T0, esvaziamento: TimeSpan.FromSeconds(30));
+        m.MudarCenario(CenarioSimulado.SaidaGarrafasBloqueada, T0.AddMinutes(1));
+        m.Avancar(T0.AddMinutes(5));
+        Assert.Equal(600u, m.ContadorProducao);
+
+        m.MudarCenario(CenarioSimulado.Rodando, T0.AddMinutes(5)); // volta na hora
+        m.Avancar(T0.AddMinutes(6));
+        Assert.Equal(1200u, m.ContadorProducao);
+    }
+
+    [Fact]
+    public void FaltaQueAcabaAntesDeEsvaziar_NuncaParaDeContar()
+    {
+        var m = new MaquinaSimulada(1, 600, 0, T0, esvaziamento: TimeSpan.FromSeconds(30));
+        m.MudarCenario(CenarioSimulado.FaltaGarrafas, T0.AddSeconds(60));
+        m.MudarCenario(CenarioSimulado.Rodando, T0.AddSeconds(70));
+        m.Avancar(T0.AddSeconds(120));
+        Assert.Equal(1200u, m.ContadorProducao);
+        Assert.Null(m.SituacaoContagem);
+    }
+
+    [Fact]
+    public void SeguirMaquina_ParaEVoltaAContagem_SemMexerNosSensores()
+    {
+        // WISE 2 da mesma máquina: a falta é vista no WISE 1; este só sente na contagem.
+        var m = new MaquinaSimulada(2, 600, 0, T0, esvaziamento: TimeSpan.FromSeconds(30));
+
+        m.SeguirMaquina(CenarioSimulado.FaltaGarrafas, T0.AddMinutes(1));
+        m.Avancar(T0.AddMinutes(5));
+        var a = Ler(m.GerarPayload(T0.AddMinutes(5)), T0.AddMinutes(5));
+        Assert.Equal(900u, a.Contadores[CanalWise.S2]);
+        Assert.Equal(CenarioSimulado.Rodando, m.Cenario);
+        Assert.All(a.Estados, e => Assert.False(e.Value)); // nenhum sensor deste WISE acusa
+        Assert.Equal("parada pela máquina (outro WISE)", m.SituacaoContagem);
+
+        m.SeguirMaquina(CenarioSimulado.Rodando, T0.AddMinutes(5));
+        m.Avancar(T0.AddMinutes(6));
+        Assert.Equal(1200u, m.ContadorProducao);
+    }
+
+    [Fact]
+    public void SeguirMaquina_Desligada_ParaAContagem_MasContinuaPublicando()
+    {
+        var m = new MaquinaSimulada(2, 600, 0, T0);
+        m.SeguirMaquina(CenarioSimulado.Desligado, T0.AddMinutes(1));
+        m.Avancar(T0.AddMinutes(2));
+        Assert.Equal(600u, m.ContadorProducao);
+        Assert.True(m.Publica);
+    }
+
+    [Fact]
     public void Reiniciar_ZeraOsContadores()
     {
         var m = Nova();

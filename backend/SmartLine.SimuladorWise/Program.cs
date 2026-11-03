@@ -21,6 +21,8 @@ using SmartLine.Iot.Simulacao;
 //   http=80              porta da interface HTTP de cada WISE simulado (o SmartLine zera os
 //                        contadores por ela ao iniciar a medição; WISE_HTTP_PORTA no backend
 //                        deve ser a mesma). http=0 desliga.
+//   esvaziamento=30      segundos que o contador ainda anda depois de uma falta na entrada (e
+//                        demora a voltar), como o produto que ainda está dentro da máquina. 0 = imediato.
 //   primeiroIp=21        máquina 1 sai por 127.0.0.21, a 2 por 127.0.0.22...
 //   auto=sim             paradas aleatórias automáticas em todas as máquinas (auto=nao: só por comando)
 //   rodando=10           minutos médios produzindo entre uma parada e outra (sorteado entre 50% e 150%)
@@ -70,7 +72,8 @@ var opcoes = new OpcoesSimulador(
         TimeSpan.FromMinutes(Math.Clamp(Real("quedas", 60), 0.5, 1440)),
         TimeSpan.FromMinutes(Math.Clamp(Real("quedamin", 3), 0.1, 1440)),
         TimeSpan.FromMinutes(Math.Clamp(Math.Max(Real("quedamax", 10), Real("quedamin", 3)), 0.1, 1440))),
-    PortaHttp: Math.Clamp(Inteiro("http", 80), 0, 65535));
+    PortaHttp: Math.Clamp(Inteiro("http", 80), 0, 65535),
+    EsvaziamentoSegundos: Math.Clamp(Inteiro("esvaziamento", 30), 0, 600));
 
 await using var simulador = new SimuladorWise();
 simulador.Mensagem += texto => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {texto}");

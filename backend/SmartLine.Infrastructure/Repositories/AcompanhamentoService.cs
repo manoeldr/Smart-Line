@@ -227,6 +227,37 @@ public class AcompanhamentoService : IAcompanhamentoService
         return ResultadoFinalizacao.Finalizado;
     }
 
+    public async Task<UltimaConfiguracaoIotDto?> UltimaConfiguracaoAsync(Guid maquinaLinhaId, CancellationToken cancellationToken = default)
+    {
+        var ultimo = await _context.Acompanhamentos
+            .AsNoTracking()
+            .Where(a => a.MaquinaLinhaId == maquinaLinhaId)
+            .OrderByDescending(a => a.IniciadoEm)
+            .Select(a => new
+            {
+                a.IniciadoEm,
+                a.EnderecoIpWise,
+                Wises = a.Wises.OrderBy(w => w.Numero).Select(w => new { w.Numero, w.EnderecoIp }).ToList(),
+                Canais = a.Canais.OrderBy(c => c.NumeroWise).ThenBy(c => c.Canal).Select(c => new { c.NumeroWise, c.Canal, c.Multiplicador }).ToList(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (ultimo is null)
+            return null;
+
+        // Medição anterior à tabela de WISE (só EnderecoIpWise): vale como WISE 1.
+        List<(int Numero, string EnderecoIp)> wises = ultimo.Wises.Count > 0
+            ? ultimo.Wises.Select(w => (w.Numero, w.EnderecoIp)).ToList()
+            : [(1, ultimo.EnderecoIpWise ?? "")];
+
+        return new UltimaConfiguracaoIotDto(
+            ultimo.IniciadoEm,
+            wises.Select(w => new WiseMedicaoRequest(
+                w.Numero,
+                w.EnderecoIp,
+                ultimo.Canais.Where(c => c.NumeroWise == w.Numero)
+                    .Select(c => new CanalMedicaoRequest(c.Canal, c.Multiplicador, c.NumeroWise)).ToList())).ToList());
+    }
+
     // ── Coletas em andamento ────────────────────────────────────────
 
     public async Task<IReadOnlyList<ColetaIotResumoDto>> ListarEmAndamentoAsync(

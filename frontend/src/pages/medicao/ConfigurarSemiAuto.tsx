@@ -8,12 +8,14 @@
 // finalizar a medição e depois fica livre para outra. O usuário escolhe o que ler: contadores
 // de produção (S2, S5, S6) e refugo (S3), cada um com o seu multiplicador opcional (garrafas
 // por ciclo), e os sensores (S1, S4, S7, S8) liga/desliga.
-// Abre sempre no padrão: S2 e S3 sem multiplicador e os quatro sensores ligados, em cada WISE.
+// Abre com a configuração da última medição IoT desta máquina (entradas, multiplicadores e,
+// se ainda estiver conectado e livre, o mesmo aparelho); na primeira vez, o padrão: S2 e S3
+// sem multiplicador e os quatro sensores ligados, em cada WISE.
 // "Produção até então" (como no Manual): a leitura do contador da máquina ao iniciar; a
 // produção do WISE soma a partir dela.
 import { useEffect, useState, type ReactNode } from 'react'
 import type { MaquinaLinha } from '../../types'
-import { coletaIotService } from '../../services/coletaIotService'
+import { coletaIotService, type UltimaConfiguracaoIotDto } from '../../services/coletaIotService'
 import { dispositivoIotService, type WiseDto } from '../../services/dispositivoIotService'
 import { entradasWiseService, type EntradaWiseDto } from '../../services/entradasWiseService'
 import BotaoAjudaWise from '../../components/iot/BotaoAjudaWise'
@@ -66,6 +68,23 @@ function wisesPadrao(quantidade: number): Record<number, WiseConfig> {
   )
 }
 
+// As escolhas da última medição desta máquina viram o estado inicial de cada WISE: as entradas
+// que estavam marcadas (com os multiplicadores) e o aparelho usado. WISE que não existia na
+// última medição fica no padrão.
+function wisesDaUltima(quantidade: number, ultima: UltimaConfiguracaoIotDto): Record<number, WiseConfig> {
+  const base = wisesPadrao(quantidade)
+  for (const w of ultima.wises) {
+    if (!(w.numero in base) || w.canais.length === 0) continue
+    const canais = Object.fromEntries(Object.keys(NOMES_PADRAO).map(c => {
+      const usado = w.canais.find(x => x.canal === c)
+      const comMultiplicador = !!usado && usado.multiplicador > 1
+      return [c, { ligado: !!usado, comMultiplicador, multiplicador: comMultiplicador ? String(usado!.multiplicador) : '' }]
+    }))
+    base[w.numero] = { ip: w.enderecoIp, canais }
+  }
+  return base
+}
+
 const INTERVALO_WISE_MS = 5000
 
 interface Props {
@@ -85,6 +104,10 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
   const numeros = Array.from({ length: quantidadeWise }, (_, i) => i + 1)
   const [porWise, setPorWise] = useState<Record<number, WiseConfig>>(() => wisesPadrao(quantidadeWise))
   const [wiseAtual, setWiseAtual] = useState(1)
+  // Enquanto a última configuração da máquina não chega, as entradas ficam escondidas (evita
+  // mostrar o padrão e trocar na cara da pessoa)
+  const [ultimaCarregada, setUltimaCarregada] = useState(false)
+  const [veioDaUltima, setVeioDaUltima] = useState<string | null>(null)
   const atual = porWise[wiseAtual]
   const canais = atual.canais
   const ipWise = atual.ip
@@ -117,6 +140,22 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
     const id = setInterval(atualizar, INTERVALO_WISE_MS)
     return () => { ativo = false; clearInterval(id) }
   }, [])
+
+  // Última medição IoT desta máquina: o modal abre do jeito que ela foi configurada.
+  useEffect(() => {
+    let ativo = true
+    coletaIotService.ultimaConfiguracao(maquina.id)
+      .then(ultima => {
+        if (!ativo) return
+        if (ultima && ultima.wises.length > 0) {
+          setPorWise(wisesDaUltima(quantidadeWise, ultima))
+          setVeioDaUltima(ultima.iniciadoEm)
+        }
+      })
+      .catch(() => { /* sem ela, fica o padrão */ })
+      .finally(() => { if (ativo) setUltimaCarregada(true) })
+    return () => { ativo = false }
+  }, [maquina.id, quantidadeWise])
 
   // Textos das entradas da máquina (catálogo): nomes dos canais.
   useEffect(() => {
@@ -168,7 +207,7 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
   // Nos outros WISE, o aparelho já escolhido aqui aparece como ocupado
   const ipsEscolhidosEmOutros = Object.fromEntries(
     numeros.filter(n => n !== wiseAtual && porWise[n].ip).map(n => [porWise[n].ip, n]))
-  const podeIniciar = wisesOk && !semProducao && !multiplicadorInvalido && !velocidadeInvalida && !producaoInicialInvalida && !iniciando
+  const podeIniciar = ultimaCarregada && wisesOk && !semProducao && !multiplicadorInvalido && !velocidadeInvalida && !producaoInicialInvalida && !iniciando
 
   // Para marcar a aba: WISE sem aparelho escolhido, ou com algo inválido nele.
   function abaIncompleta(n: number) {
@@ -308,6 +347,16 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
           escolhidosEmOutros={ipsEscolhidosEmOutros}
         />
 
+        {!ultimaCarregada ? (
+          <p className="text-xs text-texto-3">Carregando a configuração da última medição...</p>
+        ) : (
+        <>
+        {veioDaUltima && (
+          <p className="text-[10px] text-texto-3">
+            Entradas{quantidadeWise > 1 ? ', aparelhos' : ' e aparelho'} como na última medição desta máquina ({new Date(veioDaUltima).toLocaleDateString('pt-BR')}). Mude o que for diferente desta vez.
+          </p>
+        )}
+
         {/* Contadores */}
         <div>
           <div className="flex items-center justify-between mb-1">
@@ -332,6 +381,8 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
             </div>
           ))}
         </div>
+        </>
+        )}
       </div>
 
       <div className={modalFooter}>
