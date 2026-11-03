@@ -55,7 +55,7 @@ public class ColetaIotServiceTests : IAsyncLifetime
         Assert.Equal(acompanhamento, s.AcompanhamentoId);
         Assert.Equal(SituacaoMaquina.Rodando, s.Situacao);
         Assert.Equal(new ProducaoPendente(600, 6), s.ProducaoPendente);
-        Assert.Equal(1600u, s.Contadores[CanalWise.S2]);
+        Assert.Equal(1600u, s.Contadores[EntradaWise.De(CanalWise.S2)]);
         Assert.Equal(2, _amb.Servico.MensagensProcessadas);
     }
 

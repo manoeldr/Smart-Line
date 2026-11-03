@@ -56,7 +56,8 @@ internal static class Cenario
         bool abaixoAcumuloMinimo = false,
         bool saidaCaixasBloqueada = false,
         bool saidaGarrafasBloqueada = false,
-        bool semSensores = false)
+        bool semSensores = false,
+        int wise = 1)
     {
         var contadores = new Dictionary<CanalWise, uint>();
         if (s2 is { } v2) contadores[CanalWise.S2] = v2;
@@ -74,6 +75,6 @@ internal static class Cenario
             estados[CanalWise.S7] = saidaGarrafasBloqueada;
         }
 
-        return new AmostraWise { TimestampUtc = Em(segundos), Contadores = contadores, Estados = estados };
+        return new AmostraWise { TimestampUtc = Em(segundos), Wise = wise, Contadores = contadores, Estados = estados };
     }
 }

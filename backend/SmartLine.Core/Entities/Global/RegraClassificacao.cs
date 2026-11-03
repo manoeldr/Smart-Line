@@ -20,6 +20,12 @@ public class RegraClassificacao
     /// <summary>Regra desativada é ignorada sem precisar ser apagada.</summary>
     public bool Ativa { get; set; } = true;
 
+    /// <summary>
+    /// De qual dos WISE da máquina a regra é (1 com um WISE só). A regra só lê os sensores
+    /// desse aparelho; a lista de regras na tela é por WISE.
+    /// </summary>
+    public int NumeroWise { get; set; } = 1;
+
     // Navegação
     public ConjuntoRegras ConjuntoRegras { get; set; } = null!;
     public MotivoParada MotivoParada { get; set; } = null!;

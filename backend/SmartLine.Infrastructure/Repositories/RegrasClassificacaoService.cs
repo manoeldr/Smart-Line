@@ -178,6 +178,7 @@ public class RegrasClassificacaoService : IRegrasClassificacaoService
             }
 
             regra.Prioridade = i + 1;
+            regra.NumeroWise = pedido.NumeroWise;
             regra.Nome = string.IsNullOrWhiteSpace(pedido.Nome) ? motivos[pedido.MotivoParadaId].Nome : pedido.Nome.Trim();
             regra.MotivoParadaId = pedido.MotivoParadaId;
             regra.Ativa = pedido.Ativa;
@@ -209,6 +210,8 @@ public class RegrasClassificacaoService : IRegrasClassificacaoService
             return "motivo não encontrado para esta máquina.";
         if (regra.Ativa && !motivo.Ativo)
             return $"o motivo \"{motivo.Nome}\" está inativo. Escolha outro ou desative a regra.";
+        if (!EntradaWise.NumeroValido(regra.NumeroWise))
+            return $"o WISE da regra vai de 1 a {EntradaWise.Maximo}.";
 
         var condicoes = regra.Condicoes ?? [];
         if (condicoes.Count == 0)
@@ -262,6 +265,7 @@ public class RegrasClassificacaoService : IRegrasClassificacaoService
                     r.Condicoes
                         .OrderBy(c => c.Tipo).ThenBy(c => c.Canal)
                         .Select(c => new CondicaoDto(c.Tipo, c.Canal, c.TempoMinimoSegundos))
-                        .ToList()))
+                        .ToList(),
+                    r.NumeroWise))
                 .ToList());
 }

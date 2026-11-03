@@ -102,13 +102,15 @@ public class ClienteService : IClienteService
                         .FirstOrDefaultAsync();
                 }
 
-                // WISE só pertence à máquina enquanto a coleta dela está em andamento.
-                var enderecoIpWise = sessaoAtiva?.AcompanhamentoId is { } acompanhamentoId
-                    ? await _context.Acompanhamentos
-                        .Where(a => a.Id == acompanhamentoId)
-                        .Select(a => a.EnderecoIpWise)
-                        .FirstOrDefaultAsync()
+                // WISE só pertence à máquina enquanto a coleta dela está em andamento (todos os dela, na ordem).
+                var enderecosIpWise = sessaoAtiva?.AcompanhamentoId is { } acompanhamentoId
+                    ? await _context.AcompanhamentoWises
+                        .Where(w => w.AcompanhamentoId == acompanhamentoId)
+                        .OrderBy(w => w.Numero)
+                        .Select(w => w.EnderecoIp)
+                        .ToListAsync()
                     : null;
+                var enderecoIpWise = enderecosIpWise?.FirstOrDefault();
                 var paradaEmCurso = sessaoAtiva?.Paradas.FirstOrDefault(p => !p.Fim.HasValue);
                 var coletaAutomatica = sessaoAtiva?.AcompanhamentoId is not null;
 
@@ -149,7 +151,9 @@ public class ClienteService : IClienteService
                     Producao: resultadoOee?.Producao ?? 0,
                     Refugo: resultadoOee?.Refugo ?? 0,
                     TempoRodandoMs: resultadoOee?.TempoRodandoMs ?? 0,
-                    TempoParadoMs: resultadoOee is null ? 0 : resultadoOee.TempoInternoMs + resultadoOee.TempoExternoMs
+                    TempoParadoMs: resultadoOee is null ? 0 : resultadoOee.TempoInternoMs + resultadoOee.TempoExternoMs,
+                    QuantidadeWise: ml.Maquina.QuantidadeWise,
+                    EnderecosIpWise: enderecosIpWise
                 ));
             }
 
@@ -227,6 +231,7 @@ public class ClienteService : IClienteService
                     SessaoAtiva: false,
                     SessaoAtivaId: null,
                     UltimaSessaoFim: sessao?.Fim ?? (sessao is null ? null : agora),
+                    QuantidadeWise: ml.Maquina.QuantidadeWise,
                     SessaoDia: sessaoDia));
             }
 

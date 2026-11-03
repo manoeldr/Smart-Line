@@ -40,7 +40,7 @@ public class RetomadaColetaServiceTests : IDisposable
         Assert.Null(r.Erro);
         Assert.Equal((_c.Acompanhamento, _c.MaquinaLinha), (r.AcompanhamentoId, r.MaquinaLinhaId));
         Assert.Equal(Em(900), r.SemComunicacaoDesdeUtc);
-        Assert.Equal(5000u, r.Contadores[CanalWise.S2]);
+        Assert.Equal(5000u, r.Contadores[EntradaWise.De(CanalWise.S2)]);
         Assert.Equal((Em(600), Em(900)), (Assert.Single(_c.Paradas()).Inicio, _c.Paradas()[0].Fim!.Value));
         var periodo = Assert.Single(_c.Periodos());
         Assert.Equal(Em(900), periodo.Inicio);

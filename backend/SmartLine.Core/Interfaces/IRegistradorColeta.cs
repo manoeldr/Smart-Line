@@ -28,7 +28,7 @@ public interface IRegistradorColeta
         Guid acompanhamentoId,
         DateTime instanteUtc,
         ProducaoPendente pendente,
-        IReadOnlyDictionary<CanalWise, uint>? contadoresBrutos,
+        IReadOnlyDictionary<EntradaWise, uint>? contadoresBrutos,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -43,7 +43,7 @@ public interface IRegistradorColeta
         Guid acompanhamentoId,
         DateTime viradaUtc,
         ProducaoPendente pendente,
-        IReadOnlyDictionary<CanalWise, uint>? contadoresBrutos,
+        IReadOnlyDictionary<EntradaWise, uint>? contadoresBrutos,
         CancellationToken cancellationToken = default);
 }
 

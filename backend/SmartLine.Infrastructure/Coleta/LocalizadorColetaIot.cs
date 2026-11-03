@@ -14,15 +14,15 @@ public class LocalizadorColetaIot : ILocalizadorColetaIot
         _context = context;
     }
 
-    public async Task<Guid?> MaquinaDoWiseAsync(string enderecoIp, CancellationToken cancellationToken = default)
+    public async Task<WiseLocalizado?> MaquinaDoWiseAsync(string enderecoIp, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(enderecoIp))
             return null;
 
-        return await _context.Acompanhamentos
+        return await _context.AcompanhamentoWises
             .AsNoTracking()
-            .Where(a => a.FinalizadoEm == null && a.EnderecoIpWise == enderecoIp)
-            .Select(a => (Guid?)a.MaquinaLinhaId)
+            .Where(w => w.EmUso && w.EnderecoIp == enderecoIp && w.Acompanhamento.FinalizadoEm == null)
+            .Select(w => new WiseLocalizado(w.Acompanhamento.MaquinaLinhaId, w.Numero))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -47,34 +47,43 @@ public class LocalizadorColetaIot : ILocalizadorColetaIot
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<WiseEmMedicao>> WisesEmMedicaoAsync(CancellationToken cancellationToken = default) =>
-        await Wises(_context.Acompanhamentos.Where(a => a.FinalizadoEm == null && a.EnderecoIpWise != null))
+        await Wises(_context.AcompanhamentoWises.Where(w => w.EmUso && w.Acompanhamento.FinalizadoEm == null))
             .ToListAsync(cancellationToken);
 
     public async Task<WiseEmMedicao?> WiseEmMedicaoAsync(string enderecoIp, CancellationToken cancellationToken = default) =>
-        await Wises(_context.Acompanhamentos.Where(a => a.FinalizadoEm == null && a.EnderecoIpWise == enderecoIp))
+        await Wises(_context.AcompanhamentoWises.Where(w => w.EmUso && w.EnderecoIp == enderecoIp && w.Acompanhamento.FinalizadoEm == null))
             .FirstOrDefaultAsync(cancellationToken);
 
-    public async Task RegistrarUltimaMensagemAsync(string enderecoIp, DateTime instanteUtc, CancellationToken cancellationToken = default) =>
+    public async Task RegistrarUltimaMensagemAsync(string enderecoIp, DateTime instanteUtc, CancellationToken cancellationToken = default)
+    {
+        await _context.AcompanhamentoWises
+            .Where(w => w.EmUso && w.EnderecoIp == enderecoIp)
+            .ExecuteUpdateAsync(s => s.SetProperty(w => w.UltimaMensagemEm, instanteUtc), cancellationToken);
+        // A coluna antiga segue o WISE 1 (telas que mostram "o WISE da máquina")
         await _context.Acompanhamentos
             .Where(a => a.FinalizadoEm == null && a.EnderecoIpWise == enderecoIp)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.UltimaMensagemWiseEm, instanteUtc), cancellationToken);
+    }
 
     // Filtro antes da projeção: depois do construtor o EF não consegue mais traduzir.
     // As datas já saem em UTC (conversor do contexto).
-    private static IQueryable<WiseEmMedicao> Wises(IQueryable<Acompanhamento> consulta) =>
+    private static IQueryable<WiseEmMedicao> Wises(IQueryable<AcompanhamentoWise> consulta) =>
         consulta
             .AsNoTracking()
-            .Select(a => new WiseEmMedicao(
-                a.EnderecoIpWise!,
-                a.Id,
-                a.MaquinaLinhaId,
-                a.MaquinaLinha.MaquinaId,
-                a.MaquinaLinha.Maquina.Nome,
-                a.MaquinaLinha.Linha.Nome,
-                a.MaquinaLinha.Linha.Cliente.Nome,
-                a.Usuario.Nome,
-                a.IniciadoEm,
-                a.UltimaMensagemWiseEm));
+            .OrderBy(w => w.AcompanhamentoId).ThenBy(w => w.Numero)
+            .Select(w => new WiseEmMedicao(
+                w.EnderecoIp,
+                w.AcompanhamentoId,
+                w.Acompanhamento.MaquinaLinhaId,
+                w.Acompanhamento.MaquinaLinha.MaquinaId,
+                w.Acompanhamento.MaquinaLinha.Maquina.Nome,
+                w.Acompanhamento.MaquinaLinha.Linha.Nome,
+                w.Acompanhamento.MaquinaLinha.Linha.Cliente.Nome,
+                w.Acompanhamento.Usuario.Nome,
+                w.Acompanhamento.IniciadoEm,
+                w.UltimaMensagemEm,
+                w.Numero,
+                w.Acompanhamento.Wises.Count));
 
     private IQueryable<ColetaEmAndamento> EmAndamento(Guid? maquinaLinhaId) =>
         _context.Acompanhamentos

@@ -81,7 +81,7 @@ public class RetomadaColetaService : IRetomadaColetaService
         // 4. O que o coletor precisa.
         var contadores = canais
             .Where(c => c.UltimoValorBruto is >= 0 and <= uint.MaxValue)
-            .ToDictionary(c => c.Canal, c => (uint)c.UltimoValorBruto!.Value);
+            .ToDictionary(c => c.Entrada, c => (uint)c.UltimoValorBruto!.Value);
         var semComunicacaoDesde = periodoAberto?.Inicio ?? evidencia;
 
         try

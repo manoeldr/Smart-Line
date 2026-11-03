@@ -80,14 +80,19 @@ public class ColetaIotController : ControllerBase
     {
         // Sem WISE conectado a coleta começaria já sem comunicação: melhor avisar agora.
         // IP vazio ou inválido fica para o serviço, que explica o que falta.
-        var enderecoIp = EnderecoRede.Normalizar(request.EnderecoIpWise);
-        if (enderecoIp is not null && !_broker.IpsConectados().Contains(enderecoIp))
+        var wises = request.WisesDoPedido();
+        var varios = wises.Count > 1;
+        foreach (var wise in wises)
         {
-            return BadRequest(new
+            var ip = EnderecoRede.Normalizar(wise.EnderecoIp);
+            if (ip is not null && !_broker.IpsConectados().Contains(ip))
             {
-                mensagem = $"O WISE {enderecoIp} não está conectado ao SmartLine. Verifique energia, rede e a " +
-                           "configuração MQTT do WISE antes de iniciar (o teste de ping fica em Configuração → Dispositivos IoT)."
-            });
+                return BadRequest(new
+                {
+                    mensagem = $"O WISE {ip}{(varios ? $" (WISE {wise.Numero})" : "")} não está conectado ao SmartLine. Verifique energia, rede e a " +
+                               "configuração MQTT do WISE antes de iniciar (o teste de ping fica em Configuração → Dispositivos IoT)."
+                });
+            }
         }
 
         // A coleta também fica presa ao computador que a iniciou (ver IGuardaDeMedicao).
@@ -96,24 +101,34 @@ public class ColetaIotController : ControllerBase
         if (!resultado.Sucesso)
             return BadRequest(new { mensagem = resultado.Erro });
 
-        // Contadores do WISE zerados a cada medição, para quem está em campo não precisar abrir
+        // Contadores de cada WISE zerados a cada medição, para quem está em campo não precisar abrir
         // o aparelho. Se não der (porta HTTP fechada, senha trocada), a medição segue mesmo
         // assim — a produção é a diferença entre leituras, então continua certa — e a tela avisa.
-        var contadores = request.Canais
-            .Select(c => c.Canal)
-            .Where(c => MapaWise.Definicao(c).Tipo == TipoCanal.Contador)
-            .ToList();
-        var zerar = await _zerador.ZerarAsync(enderecoIp!, contadores, cancellationToken);
+        var naoZerados = new List<string>();
+        foreach (var wise in wises)
+        {
+            var ip = EnderecoRede.Normalizar(wise.EnderecoIp)!;
+            var contadores = wise.Canais
+                .Select(c => c.Canal)
+                .Where(c => MapaWise.Definicao(c).Tipo == TipoCanal.Contador)
+                .ToList();
+            var zerar = await _zerador.ZerarAsync(ip, contadores, cancellationToken);
 
-        // O motivo técnico vai para o log (Área do Desenvolvedor); a tela recebe uma frase simples.
-        if (zerar.Sucesso)
-            _log.LogInformation("Contadores do WISE {EnderecoIp} zerados ao iniciar a medição: {Canais}", enderecoIp, string.Join(", ", contadores));
-        else
-            _log.LogWarning("Não zerou os contadores do WISE {EnderecoIp} ao iniciar a medição: {Erro}", enderecoIp, zerar.Erro);
+            // O motivo técnico vai para o log (Área do Desenvolvedor); a tela recebe uma frase simples.
+            if (zerar.Sucesso)
+                _log.LogInformation("Contadores do WISE {EnderecoIp} zerados ao iniciar a medição: {Canais}", ip, string.Join(", ", contadores));
+            else
+            {
+                _log.LogWarning("Não zerou os contadores do WISE {EnderecoIp} ao iniciar a medição: {Erro}", ip, zerar.Erro);
+                naoZerados.Add(varios ? $"WISE {wise.Numero} ({ip})" : ip);
+            }
+        }
 
         return Ok(resultado.Iniciado! with
         {
-            AvisoContadores = zerar.Sucesso ? null : "Não foi possível zerar os contadores do WISE."
+            AvisoContadores = naoZerados.Count == 0 ? null
+                : varios ? $"Não foi possível zerar os contadores de: {string.Join(", ", naoZerados)}."
+                : "Não foi possível zerar os contadores do WISE."
         });
     }
 
@@ -164,27 +179,42 @@ public class ColetaIotController : ControllerBase
         var situacao = _coleta.Situacao(coleta.MaquinaLinhaId);
         var aoVivo = situacao?.AcompanhamentoId == coleta.AcompanhamentoId ? situacao : null;
 
-        var lidos = coleta.Canais.Select(c => c.Canal).ToHashSet();
+        // Os sensores marcados, na ordem WISE 1 → 4 e S1 → S8, só os que já mandaram valor
+        var lidos = coleta.Canais.Select(c => new EntradaWise(c.Wise, c.Canal)).ToHashSet();
         IReadOnlyList<SensorAoVivoDto> sensores = aoVivo is null
             ? []
-            : MapaWise.Canais
-                .Where(d => d.Tipo == TipoCanal.Estado && lidos.Contains(d.Canal) && aoVivo.Sensores.ContainsKey(d.Canal))
-                .Select(d =>
+            : lidos
+                .Where(e => MapaWise.Definicao(e.Canal).Tipo == TipoCanal.Estado && aoVivo.Sensores.ContainsKey(e))
+                .OrderBy(e => e.Wise).ThenBy(e => e.Canal)
+                .Select(e =>
                 {
-                    // O texto segue o sensor (ativo = 1, normal = 0); a cor segue a regra da máquina:
+                    // O texto segue o sensor (ativo = 1, normal = 0); a cor segue a regra do WISE:
                     // "em falha" é estar do lado que alguma regra usa para classificar a parada.
-                    var bruto = aoVivo.Sensores[d.Canal];
+                    var d = MapaWise.Definicao(e.Canal);
+                    var bruto = aoVivo.Sensores[e];
                     var ativo = d.EstaEmAlarme(bruto);
-                    var emFalha = aoVivo.SensoresEmFalha.Contains(d.Canal);
-                    var texto = textos.GetValueOrDefault(d.Canal);
+                    var emFalha = aoVivo.SensoresEmFalha.Contains(e);
+                    var texto = textos.GetValueOrDefault(e.Canal);
                     return new SensorAoVivoDto(
-                        d.Canal,
+                        e.Canal,
                         texto?.Nome ?? d.Descricao,
                         bruto,
                         emFalha,
-                        (ativo ? texto?.TextoAtivo : texto?.TextoNormal) ?? d.Descricao);
+                        (ativo ? texto?.TextoAtivo : texto?.TextoNormal) ?? d.Descricao,
+                        e.Wise);
                 })
                 .ToList();
+
+        var contadores = (aoVivo?.Contadores ?? new Dictionary<EntradaWise, uint>())
+            .OrderBy(c => c.Key.Wise).ThenBy(c => c.Key.Canal)
+            .Select(c => new ContadorAoVivoDto(c.Key.Wise, c.Key.Canal, c.Value))
+            .ToList();
+
+        IReadOnlyList<WiseDaColetaDto> wisesDaColeta = coleta.Wises
+            ?? (coleta.EnderecoIp is null ? Array.Empty<WiseDaColetaDto>() : new[] { new WiseDaColetaDto(1, coleta.EnderecoIp, null) });
+        var wises = wisesDaColeta
+            .Select(w => new WiseDoPainelDto(w.Numero, w.EnderecoIp, conectados.Contains(w.EnderecoIp), aoVivo?.WisesCalados?.Contains(w.Numero) ?? false))
+            .ToList();
 
         return new ColetaIotPainelDto(
             coleta,
@@ -193,8 +223,9 @@ public class ColetaIotController : ControllerBase
             coleta.ProducaoConsolidada + (aoVivo?.ProducaoPendente.Garrafas ?? 0),
             coleta.RefugoConsolidado + (aoVivo?.ProducaoPendente.Rejeito ?? 0),
             sensores,
-            aoVivo?.Contadores ?? new Dictionary<CanalWise, uint>(),
-            coleta.EnderecoIp is not null && conectados.Contains(coleta.EnderecoIp));
+            contadores,
+            wises.Count > 0 && wises.All(w => w.Conectado),
+            wises);
     }
 
     private Guid ObterUsuarioId() => Guid.Parse(
@@ -208,8 +239,9 @@ public record CanalWiseDto(CanalWise Canal, int Entrada, TipoCanal Tipo, FuncaoC
 /// <param name="Situacao">Nulo enquanto o motor não pegou a coleta (no primeiro segundo depois de iniciar).</param>
 /// <param name="ProducaoSessao">Garrafas da sessão do dia: consolidadas + apuradas e ainda não gravadas.</param>
 /// <param name="Sensores">Sensores de estado marcados na medição, com o último valor e se está em alarme.</param>
-/// <param name="Contadores">Último valor bruto de cada contador, como veio do WISE.</param>
-/// <param name="WiseConectado">Conexão MQTT aberta agora.</param>
+/// <param name="Contadores">Último valor bruto de cada contador, como veio do WISE (por WISE e canal).</param>
+/// <param name="WiseConectado">Conexão MQTT aberta agora, em todos os WISE da coleta.</param>
+/// <param name="Wises">Cada WISE da coleta: conectado agora e se está calado para o motor.</param>
 public record ColetaIotPainelDto(
     ColetaIotResumoDto Coleta,
     SituacaoMaquina? Situacao,
@@ -217,11 +249,18 @@ public record ColetaIotPainelDto(
     long ProducaoSessao,
     long RefugoSessao,
     IReadOnlyList<SensorAoVivoDto> Sensores,
-    IReadOnlyDictionary<CanalWise, uint> Contadores,
-    bool WiseConectado);
+    IReadOnlyList<ContadorAoVivoDto> Contadores,
+    bool WiseConectado,
+    IReadOnlyList<WiseDoPainelDto> Wises);
+
+public record ContadorAoVivoDto(int Wise, CanalWise Canal, uint Valor);
+
+/// <param name="Calado">O motor não recebe nada dele há mais que o tempo limite (a máquina fica sem comunicação).</param>
+public record WiseDoPainelDto(int Numero, string EnderecoIp, bool Conectado, bool Calado);
 
 /// <param name="Nome">Nome da entrada (personalizável por máquina do catálogo).</param>
 /// <param name="ValorBruto">Como veio do WISE (sensores invertidos: true = sem presença).</param>
 /// <param name="Texto">O que o sensor está dizendo agora: o texto de ativo ou de normal (ex.: "Com garrafas na entrada").</param>
 /// <param name="EmAlarme">Do lado da falha segundo as regras da máquina (a tela pinta). O texto segue ativo/normal.</param>
-public record SensorAoVivoDto(CanalWise Canal, string Nome, bool ValorBruto, bool EmAlarme, string Texto);
+/// <param name="Wise">De qual WISE da máquina (1 com um WISE só).</param>
+public record SensorAoVivoDto(CanalWise Canal, string Nome, bool ValorBruto, bool EmAlarme, string Texto, int Wise = 1);

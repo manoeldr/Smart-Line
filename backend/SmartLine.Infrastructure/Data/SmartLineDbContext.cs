@@ -38,6 +38,7 @@ public class SmartLineDbContext : DbContext
     public DbSet<CondicaoRegra> CondicoesRegra => Set<CondicaoRegra>();
     public DbSet<Acompanhamento> Acompanhamentos => Set<Acompanhamento>();
     public DbSet<AcompanhamentoCanal> AcompanhamentoCanais => Set<AcompanhamentoCanal>();
+    public DbSet<AcompanhamentoWise> AcompanhamentoWises => Set<AcompanhamentoWise>();
     public DbSet<HistoricoClassificacaoParada> HistoricosClassificacaoParada => Set<HistoricoClassificacaoParada>();
     public DbSet<PeriodoSemComunicacao> PeriodosSemComunicacao => Set<PeriodoSemComunicacao>();
     public DbSet<TextoEntradaWise> TextosEntradasWise => Set<TextoEntradaWise>();

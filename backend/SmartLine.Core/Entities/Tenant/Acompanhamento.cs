@@ -35,6 +35,10 @@ public class Acompanhamento
     /// de WISE; o histórico de qual WISE mediu cada coleta fica aqui.
     /// Nulo só em coletas sem WISE (reservado para o Automático).
     /// </summary>
+    /// <summary>
+    /// IP do WISE 1 (o primeiro). Desde 03/11 os WISE da coleta estão em <see cref="Wises"/>;
+    /// esta coluna fica igual ao número 1 para as telas que mostram "o WISE da máquina".
+    /// </summary>
     public string? EnderecoIpWise { get; set; }
 
     /// <summary>
@@ -52,5 +56,6 @@ public class Acompanhamento
     public Usuario Usuario { get; set; } = null!;
     public Usuario? FinalizadoPor { get; set; }
     public ICollection<AcompanhamentoCanal> Canais { get; set; } = [];
+    public ICollection<AcompanhamentoWise> Wises { get; set; } = [];
     public ICollection<Sessao> Sessoes { get; set; } = [];
 }

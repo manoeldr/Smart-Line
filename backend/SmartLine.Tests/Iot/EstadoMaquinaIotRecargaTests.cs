@@ -35,9 +35,9 @@ public class EstadoMaquinaIotRecargaTests
         Assert.Equal(MotivoFaltaGarrafas, reclass.Classificacao.MotivoParadaId);
         Assert.Equal(TipoParada.Externa, estado.ClassificacaoAtual!.Tipo);
         Assert.Equal(Em(60), estado.InicioParadaUtc);                    // a parada não recomeçou
-        Assert.Equal(1300u, estado.ContadoresBrutos[CanalWise.S2]);      // contadores preservados
-        Assert.True(estado.EstadosSensores[CanalWise.S8]);               // sensores preservados
-        Assert.Contains(CanalWise.S8, estado.SensoresEmFalha());         // a cor já segue a regra nova
+        Assert.Equal(1300u, estado.ContadoresBrutos[EntradaWise.De(CanalWise.S2)]);      // contadores preservados
+        Assert.True(estado.EstadosSensores[EntradaWise.De(CanalWise.S8)]);               // sensores preservados
+        Assert.Contains(EntradaWise.De(CanalWise.S8), estado.SensoresEmFalha());         // a cor já segue a regra nova
     }
 
     [Fact]

@@ -56,6 +56,7 @@ public class RegraClassificacaoConfiguration : IEntityTypeConfiguration<RegraCla
             .OnDelete(DeleteBehavior.Restrict);
 
         b.HasIndex(r => new { r.ConjuntoRegrasId, r.Prioridade });
+        b.Property(r => r.NumeroWise).HasDefaultValue(1); // regras antigas pertencem ao WISE 1
     }
 }
 
@@ -112,7 +113,29 @@ public class AcompanhamentoCanalConfiguration : IEntityTypeConfiguration<Acompan
             .HasForeignKey(c => c.AcompanhamentoId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        b.HasIndex(c => new { c.AcompanhamentoId, c.Canal }).IsUnique();
+        b.Ignore(c => c.Entrada);
+        b.Property(c => c.NumeroWise).HasDefaultValue(1); // canais de coletas antigas sao do WISE 1
+        b.HasIndex(c => new { c.AcompanhamentoId, c.NumeroWise, c.Canal }).IsUnique();
+    }
+}
+
+public class AcompanhamentoWiseConfiguration : IEntityTypeConfiguration<AcompanhamentoWise>
+{
+    public void Configure(EntityTypeBuilder<AcompanhamentoWise> b)
+    {
+        b.HasOne(w => w.Acompanhamento).WithMany(a => a.Wises)
+            .HasForeignKey(w => w.AcompanhamentoId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.Property(w => w.EnderecoIp).HasMaxLength(45);
+        b.HasIndex(w => new { w.AcompanhamentoId, w.Numero }).IsUnique();
+
+        // Um WISE mede uma máquina por vez: o mesmo IP não pode estar em duas coletas em
+        // andamento (EmUso cai para falso ao finalizar; o IP fica só como histórico).
+        b.HasIndex(w => w.EnderecoIp)
+            .IsUnique()
+            .HasFilter("\"EmUso\" = 1")
+            .HasDatabaseName("IX_AcompanhamentoWises_EnderecoIp_EmUso");
     }
 }
 
@@ -199,5 +222,13 @@ public class WiseConfiguration : IEntityTypeConfiguration<Wise>
         b.Property(w => w.EnderecoIp).HasMaxLength(45).IsRequired();
         b.HasIndex(w => w.EnderecoIp).IsUnique();
         b.Property(w => w.Nome).HasMaxLength(LimitesWise.TamanhoMaximoNome);
+    }
+}
+
+public class MaquinaWiseConfiguration : IEntityTypeConfiguration<Maquina>
+{
+    public void Configure(EntityTypeBuilder<Maquina> b)
+    {
+        b.Property(m => m.QuantidadeWise).HasDefaultValue(1); // maquinas antigas usam um WISE
     }
 }

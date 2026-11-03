@@ -53,14 +53,18 @@ public interface IAcompanhamentoService
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>Máquina a iniciar, o WISE que está nela e o que ler.</summary>
-/// <param name="EnderecoIpWise">IP fixo do WISE instalado na máquina, como digitado (ex.: "192.168.10.21").</param>
+/// <summary>Máquina a iniciar, o(s) WISE que estão nela e o que ler.</summary>
+/// <param name="EnderecoIpWise">IP fixo do WISE instalado na máquina, como digitado (ex.: "192.168.10.21"). Com <paramref name="Wises"/>, ignorado.</param>
 /// <param name="VelocidadeNominal">Nulo = a cadastrada na máquina da linha.</param>
 /// <param name="SobreVelocidade">Nulo = a cadastrada na máquina da linha.</param>
-/// <param name="Canais">Canais marcados na medição (contadores e sensores).</param>
+/// <param name="Canais">Canais marcados na medição (contadores e sensores) do WISE 1. Com <paramref name="Wises"/>, ignorado.</param>
 /// <param name="ProducaoInicial">
 /// Leitura do contador da máquina ao iniciar ("produção até então", como no Manual); a
 /// produção do WISE soma a partir dela. Nula = 0. Ignorada nas máquinas que não medem produção.
+/// </param>
+/// <param name="Wises">
+/// Os WISE da medição, cada um com número (1..4), IP e canais (03/11). Nulo ou vazio = um WISE só,
+/// o de <paramref name="EnderecoIpWise"/> com <paramref name="Canais"/>.
 /// </param>
 public record IniciarAcompanhamentoRequest(
     Guid MaquinaLinhaId,
@@ -70,10 +74,25 @@ public record IniciarAcompanhamentoRequest(
     IList<CanalMedicaoRequest> Canais,
     int? ProducaoInicial = null,
     // Computador em que a coleta está sendo iniciada (ver IGuardaDeMedicao); nulo pelo navegador
-    string? Computador = null);
+    string? Computador = null,
+    IList<WiseMedicaoRequest>? Wises = null)
+{
+    /// <summary>Os WISE do pedido, no formato novo: o de um WISE só vira a lista com o número 1.</summary>
+    public IReadOnlyList<WiseMedicaoRequest> WisesDoPedido() =>
+        Wises is { Count: > 0 }
+            ? Wises.Select(w => w with { Canais = w.Canais.Select(c => c with { Wise = w.Numero }).ToList() }).ToList()
+            : [new WiseMedicaoRequest(1, EnderecoIpWise, Canais.Select(c => c with { Wise = 1 }).ToList())];
+}
+
+/// <summary>Um dos WISE da medição: a posição na máquina (1..4), o IP e os canais marcados nele.</summary>
+public record WiseMedicaoRequest(int Numero, string? EnderecoIp, IList<CanalMedicaoRequest> Canais);
 
 /// <param name="Multiplicador">Garrafas por pulso; ignorado (1) nos sensores de estado.</param>
-public record CanalMedicaoRequest(CanalWise Canal, int Multiplicador = 1);
+/// <param name="Wise">Em qual dos WISE da máquina (1 com um WISE só).</param>
+public record CanalMedicaoRequest(CanalWise Canal, int Multiplicador = 1, int Wise = 1);
+
+/// <summary>Um WISE de uma coleta em andamento, para as telas.</summary>
+public record WiseDaColetaDto(int Numero, string EnderecoIp, DateTime? UltimaMensagemEm);
 
 /// <summary>Resultado de iniciar: <see cref="Iniciado"/> no sucesso, <see cref="Erro"/> na recusa.</summary>
 public record ResultadoIniciarAcompanhamento(AcompanhamentoIniciadoDto? Iniciado, string? Erro)
@@ -112,7 +131,9 @@ public record ColetaIotResumoDto(
     ParadaAbertaDto? ParadaAberta,
     DateTime? SemComunicacaoDesde,
     int ParadasNaoClassificadas,
-    Guid MaquinaId);
+    Guid MaquinaId,
+    /// <summary>Todos os WISE da coleta, na ordem (o <c>EnderecoIp</c> acima é o do número 1).</summary>
+    IReadOnlyList<WiseDaColetaDto>? Wises = null);
 
 /// <param name="Motivo">Nome do motivo; nulo = não classificada (conta como Interna).</param>
 public record ParadaAbertaDto(Guid ParadaId, DateTime Inicio, Guid? MotivoId, string? Motivo, TipoParada Tipo);

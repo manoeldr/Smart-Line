@@ -347,8 +347,8 @@ public class AcompanhamentoServiceTests : IDisposable
         var config = await Servico(leitura).CarregarConfiguracaoAsync(id);
 
         Assert.Equal(TimeSpan.FromSeconds(45), config.TempoDeteccaoParada);
-        Assert.Equal(12, config.Multiplicadores[CanalWise.S2]);
-        Assert.True(config.SensoresLidos.SetEquals([CanalWise.S7, CanalWise.S8]));
+        Assert.Equal(12, config.Multiplicadores[EntradaWise.De(CanalWise.S2)]);
+        Assert.True(config.SensoresLidos.SetEquals([EntradaWise.De(CanalWise.S7), EntradaWise.De(CanalWise.S8)]));
         Assert.Equal(4, config.Regras.Count); // padrão do catálogo, criado na hora por não existir
     }
 

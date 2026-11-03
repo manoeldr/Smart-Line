@@ -49,6 +49,7 @@ public record ConjuntoRegrasDto(
     IReadOnlyList<RegraDto> Regras);
 
 /// <param name="Prioridade">1 = avaliada primeiro. A primeira regra com todas as condições verdadeiras dá o motivo.</param>
+/// <param name="NumeroWise">De qual WISE da máquina a regra é (1 com um WISE só); ela só lê os sensores dele.</param>
 public record RegraDto(
     Guid Id,
     int Prioridade,
@@ -58,7 +59,8 @@ public record RegraDto(
     TipoParada Tipo,
     bool MotivoAtivo,
     bool Ativa,
-    IReadOnlyList<CondicaoDto> Condicoes);
+    IReadOnlyList<CondicaoDto> Condicoes,
+    int NumeroWise = 1);
 
 /// <param name="Canal">Sensor de estado (S1, S4, S7, S8) nas condições de sensor; nulo na de tempo.</param>
 /// <param name="TempoMinimoSegundos">Só na condição de tempo: parada há pelo menos este tempo.</param>
@@ -69,4 +71,5 @@ public record SalvarRegrasRequest(IList<SalvarRegraRequest> Regras);
 
 /// <param name="Id">Da regra existente a atualizar; nulo para criar.</param>
 /// <param name="Nome">Vazio = nome do motivo.</param>
-public record SalvarRegraRequest(Guid? Id, string? Nome, Guid MotivoParadaId, bool Ativa, IList<CondicaoDto> Condicoes);
+/// <param name="NumeroWise">De qual WISE da máquina (1..4). A lista vai na ordem de prioridade, WISE 1 antes do 2.</param>
+public record SalvarRegraRequest(Guid? Id, string? Nome, Guid MotivoParadaId, bool Ativa, IList<CondicaoDto> Condicoes, int NumeroWise = 1);

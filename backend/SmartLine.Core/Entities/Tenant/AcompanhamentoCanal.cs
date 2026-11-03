@@ -11,6 +11,9 @@ public class AcompanhamentoCanal
     public Guid Id { get; set; }
     public Guid AcompanhamentoId { get; set; }
     public CanalWise Canal { get; set; }
+    /// <summary>Em qual dos WISE da coleta (1 com um WISE só).</summary>
+    public int NumeroWise { get; set; } = 1;
+    public EntradaWise Entrada => new(NumeroWise, Canal);
 
     /// <summary>Garrafas por pulso (só contadores; 1 nos sensores de estado).</summary>
     public int Multiplicador { get; set; } = 1;

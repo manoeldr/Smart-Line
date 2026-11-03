@@ -59,7 +59,7 @@ public class PainelController : ControllerBase
         Maquinas = linha.Maquinas.Select(m => m with
         {
             SituacaoColeta = m.AcompanhamentoId is null ? null : SituacaoColeta(m),
-            WiseConectado = m.EnderecoIpWise is null ? null : conectados.Contains(m.EnderecoIpWise),
+            WiseConectado = m.EnderecoIpWise is null ? null : (m.EnderecosIpWise ?? [m.EnderecoIpWise]).All(conectados.Contains),
             SemComunicacaoMinutos = m.AcompanhamentoId is null ? null : SemComunicacaoMinutos(m)
         }).ToList()
     };

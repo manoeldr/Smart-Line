@@ -122,7 +122,8 @@ public class ExportImportService : IExportImportService
             m.CamposMaquina.Select(c => new CampoMaquinaExportDto(c.Id, c.Nome, c.Unidade, c.Ordem, c.Ativo)).ToList(),
             m.MotivosParada.Select(mp => new MotivoParadaExportDto(mp.Id, mp.Nome, mp.Tipo.ToString(), mp.Ativo)).ToList(),
             textos.GetValueOrDefault(m.Id),
-            regras.GetValueOrDefault(m.Id)
+            regras.GetValueOrDefault(m.Id),
+            m.QuantidadeWise
         )).ToList();
     }
 
@@ -133,7 +134,8 @@ public class ExportImportService : IExportImportService
     private static List<RegraExportDto> MontarRegras(ConjuntoRegras conjunto) =>
         conjunto.Regras.OrderBy(r => r.Prioridade).Select(r => new RegraExportDto(
             r.Id, r.Prioridade, r.Nome, r.MotivoParadaId, r.Ativa,
-            r.Condicoes.Select(c => new CondicaoRegraExportDto(c.Id, c.Tipo.ToString(), c.Canal?.ToString(), c.TempoMinimoSegundos)).ToList()
+            r.Condicoes.Select(c => new CondicaoRegraExportDto(c.Id, c.Tipo.ToString(), c.Canal?.ToString(), c.TempoMinimoSegundos)).ToList(),
+            r.NumeroWise
         )).ToList();
 
     private async Task<List<SessaoExportDto>> MontarSessoesAsync()
@@ -255,6 +257,7 @@ public class ExportImportService : IExportImportService
             maquina.Nome = maquinaDto.Nome;
             maquina.Descricao = maquinaDto.Descricao;
             maquina.Ativo = maquinaDto.Ativo;
+            maquina.QuantidadeWise = EntradaWise.NumeroValido(maquinaDto.QuantidadeWise) ? maquinaDto.QuantidadeWise : 1;
 
             foreach (var campoDto in maquinaDto.Campos)
             {
@@ -593,6 +596,7 @@ public class ExportImportService : IExportImportService
             regra.Nome = regraDto.Nome;
             regra.MotivoParadaId = regraDto.MotivoParadaId;
             regra.Ativa = regraDto.Ativa;
+            regra.NumeroWise = EntradaWise.NumeroValido(regraDto.NumeroWise) ? regraDto.NumeroWise : 1;
 
             foreach (var c in regraDto.Condicoes)
             {

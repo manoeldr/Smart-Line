@@ -15,6 +15,31 @@ public enum CanalWise
     S8 = 8
 }
 
+/// <summary>
+/// Uma entrada da máquina: o canal de UM dos WISE dedicados a ela (03/11: uma máquina pode ter
+/// até <see cref="Maximo"/> WISE, todos com o mesmo mapa S1..S8 — mesmas funções em pontos
+/// diferentes da máquina). Com um WISE só, é sempre o número 1.
+/// </summary>
+public readonly record struct EntradaWise(int Wise, CanalWise Canal)
+{
+    /// <summary>Quantos WISE uma máquina pode ter.</summary>
+    public const int Maximo = 4;
+
+    /// <summary>Número válido de WISE (1..<see cref="Maximo"/>)?</summary>
+    public static bool NumeroValido(int wise) => wise >= 1 && wise <= Maximo;
+
+    /// <exception cref="ArgumentOutOfRangeException">Número fora de 1..<see cref="Maximo"/>.</exception>
+    public static EntradaWise De(CanalWise canal, int wise = 1) =>
+        NumeroValido(wise)
+            ? new EntradaWise(wise, canal)
+            : throw new ArgumentOutOfRangeException(nameof(wise), wise, $"Número do WISE precisa estar entre 1 e {Maximo}.");
+
+    /// <summary>"S8" com um WISE só; "WISE 2 · S8" nos demais.</summary>
+    public string Rotulo(int quantidadeWise) => quantidadeWise > 1 ? $"WISE {Wise} · {Canal}" : Canal.ToString();
+
+    public override string ToString() => $"W{Wise}.{Canal}";
+}
+
 /// <summary>Como o canal é lido.</summary>
 public enum TipoCanal
 {

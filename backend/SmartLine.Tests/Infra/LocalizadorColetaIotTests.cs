@@ -25,7 +25,7 @@ public class LocalizadorColetaIotTests : IDisposable
     [Fact]
     public async Task MaquinaDoWise_SoEnquantoAColetaEstaEmAndamento()
     {
-        Assert.Equal(_c.MaquinaLinha, await Com(l => l.MaquinaDoWiseAsync(IpWise)));
+        Assert.Equal(new WiseLocalizado(_c.MaquinaLinha, 1), await Com(l => l.MaquinaDoWiseAsync(IpWise)));
         Assert.Null(await Com(l => l.MaquinaDoWiseAsync("192.168.10.99")));
         Assert.Null(await Com(l => l.MaquinaDoWiseAsync("")));
 

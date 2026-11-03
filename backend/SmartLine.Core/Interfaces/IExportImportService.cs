@@ -68,7 +68,8 @@ public record MaquinaExportDto(
     IList<CampoMaquinaExportDto> Campos,
     IList<MotivoParadaExportDto> Motivos,
     IList<TextoEntradaExportDto>? TextosEntradas = null,
-    IList<RegraExportDto>? Regras = null
+    IList<RegraExportDto>? Regras = null,
+    int QuantidadeWise = 1
 );
 
 public record CampoMaquinaExportDto(
@@ -100,7 +101,8 @@ public record RegraExportDto(
     string Nome,
     Guid MotivoParadaId,
     bool Ativa,
-    IList<CondicaoRegraExportDto> Condicoes
+    IList<CondicaoRegraExportDto> Condicoes,
+    int NumeroWise = 1
 );
 
 public record CondicaoRegraExportDto(

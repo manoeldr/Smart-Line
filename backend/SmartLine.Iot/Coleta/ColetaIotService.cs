@@ -344,13 +344,13 @@ public sealed class ColetaIotService : BackgroundService
 
         _leituras.Registrar(mensagem.EnderecoIp, resultado.Amostra!);
 
-        Guid? maquina;
+        WiseLocalizado? localizado;
         try
         {
             await using var escopo = _escopos.CreateAsyncScope();
             var localizador = escopo.ServiceProvider.GetRequiredService<ILocalizadorColetaIot>();
-            maquina = await localizador.MaquinaDoWiseAsync(mensagem.EnderecoIp, parar);
-            if (maquina is not null)
+            localizado = await localizador.MaquinaDoWiseAsync(mensagem.EnderecoIp, parar);
+            if (localizado is not null)
                 await AnotarUltimaMensagemAsync(localizador, mensagem, parar);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -360,6 +360,7 @@ public sealed class ColetaIotService : BackgroundService
             return;
         }
 
+        var maquina = localizado?.MaquinaLinhaId;
         if (maquina is null)
         {
             // WISE livre: ligado, mas nenhuma medição em andamento com o IP dele. Normal
@@ -380,7 +381,8 @@ public sealed class ColetaIotService : BackgroundService
             _log.LogInformation("WISE {EnderecoIp} agora está na medição da máquina {MaquinaLinhaId}.", mensagem.EnderecoIp, maquina.Value);
 
         var fila = Fila(maquina.Value);
-        if (fila is null || !fila.EnviarAmostra(resultado.Amostra!))
+        // A amostra leva a posição do WISE na máquina: é assim que "S8" vira "WISE 2 · S8"
+        if (fila is null || !fila.EnviarAmostra(resultado.Amostra! with { Wise = localizado!.Numero }))
         {
             Interlocked.Increment(ref _descartadas);
             if (fila is not null)
@@ -733,8 +735,8 @@ public sealed class ColetaIotService : BackgroundService
             await servicos.GetRequiredService<IRegistradorColeta>().RegistrarAsync(coleta.AcompanhamentoId, eventos);
     }
 
-    private static Dictionary<CanalWise, uint>? ContadoresBrutos(ColetaEmCurso coleta) =>
-        coleta.Estado.ContadoresBrutos.Count == 0 ? null : new Dictionary<CanalWise, uint>(coleta.Estado.ContadoresBrutos);
+    private static Dictionary<EntradaWise, uint>? ContadoresBrutos(ColetaEmCurso coleta) =>
+        coleta.Estado.ContadoresBrutos.Count == 0 ? null : new Dictionary<EntradaWise, uint>(coleta.Estado.ContadoresBrutos);
 
     /// <summary>Próximo múltiplo do intervalo depois do instante (11:03 com 5 min → 11:05).</summary>
     private static DateTime ProximoMultiplo(DateTime instanteUtc, TimeSpan intervalo) =>
@@ -751,9 +753,10 @@ public sealed class ColetaIotService : BackgroundService
             e.InicioParadaUtc,
             e.UltimaAmostraUtc,
             coleta.Pendente,
-            new Dictionary<CanalWise, bool>(e.EstadosSensores),
+            new Dictionary<EntradaWise, bool>(e.EstadosSensores),
             e.SensoresEmFalha(),
-            new Dictionary<CanalWise, uint>(e.ContadoresBrutos));
+            new Dictionary<EntradaWise, uint>(e.ContadoresBrutos),
+            e.WisesCalados(_tempo.GetUtcNow().UtcDateTime));
     }
 
     // ── Tipos internos ──────────────────────────────────────────────

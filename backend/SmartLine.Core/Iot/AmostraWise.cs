@@ -14,6 +14,9 @@ public sealed record AmostraWise
     /// <summary>Instante da amostra, em UTC (hoje: hora de chegada no backend).</summary>
     public required DateTime TimestampUtc { get; init; }
 
+    /// <summary>De qual dos WISE da máquina veio (1 com um WISE só).</summary>
+    public int Wise { get; init; } = 1;
+
     /// <summary>Valor acumulado de cada contador informado.</summary>
     public IReadOnlyDictionary<CanalWise, uint> Contadores { get; init; } = new Dictionary<CanalWise, uint>();
 

@@ -178,7 +178,7 @@ public class RegrasPadraoServiceTests : IDisposable
 
         // S8 = 1 (sem garrafas) e S7 = 1 (saída bloqueada): vence a prioridade 1.
         var estados = new Dictionary<CanalWise, bool> { [CanalWise.S8] = true, [CanalWise.S7] = true };
-        var classificacao = MotorRegras.Classificar(regras, new ContextoParada(estados, TimeSpan.FromMinutes(1)));
+        var classificacao = MotorRegras.Classificar(regras, ContextoParada.DeUmWise(estados, TimeSpan.FromMinutes(1)));
 
         Assert.Equal(motivoFalta, classificacao.MotivoParadaId);
         Assert.Equal(TipoParada.Externa, classificacao.Tipo);

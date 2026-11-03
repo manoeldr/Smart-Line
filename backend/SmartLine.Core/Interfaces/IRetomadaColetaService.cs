@@ -32,7 +32,7 @@ public sealed record ColetaRetomada(
     Guid AcompanhamentoId,
     Guid MaquinaLinhaId,
     ConfiguracaoColetaIot? Configuracao,
-    IReadOnlyDictionary<CanalWise, uint> Contadores,
+    IReadOnlyDictionary<EntradaWise, uint> Contadores,
     DateTime SemComunicacaoDesdeUtc,
     string? Erro)
 {

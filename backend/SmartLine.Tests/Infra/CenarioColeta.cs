@@ -73,7 +73,8 @@ internal sealed class CenarioColeta : IDisposable
     public async Task Consolidar(DateTime instante, long garrafas, long rejeito = 0, IReadOnlyDictionary<CanalWise, uint>? brutos = null)
     {
         await using var db = Banco.NovoContexto();
-        await new RegistradorColeta(db).ConsolidarProducaoAsync(Acompanhamento, instante, new ProducaoPendente(garrafas, rejeito), brutos);
+        await new RegistradorColeta(db).ConsolidarProducaoAsync(Acompanhamento, instante, new ProducaoPendente(garrafas, rejeito),
+            brutos?.ToDictionary(b => EntradaWise.De(b.Key), b => b.Value));
     }
 
     public async Task Virar(DateTime virada, long garrafas = 0, long rejeito = 0)

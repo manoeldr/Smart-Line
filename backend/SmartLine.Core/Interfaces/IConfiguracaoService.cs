@@ -29,6 +29,8 @@ public interface IConfiguracaoService
     Task<IList<MaquinaConfDto>> GetMaquinasAsync();
     Task<MaquinaConfDto> CriarMaquinaAsync(CriarMaquinaRequest req);
     Task<MaquinaConfDto> EditarMaquinaAsync(Guid id, EditarMaquinaRequest req);
+    /// <summary>Quantidade de WISE dedicados para a máquina (1 a 4). Lança ArgumentException fora da faixa.</summary>
+    Task<MaquinaConfDto> AtualizarQuantidadeWiseAsync(Guid id, int quantidade);
     Task DeletarMaquinaAsync(Guid id);
 
     // Campos de Máquina
@@ -59,7 +61,8 @@ public class ClienteObrigatorioException : Exception
 public record UsuarioConfDto(string Id, string Nome, string Login, string Nivel, bool Ativo, string? ClienteId, string? ClienteNome, string? Email = null);
 public record ClienteConfDto(string Id, string Nome, string? Estado, bool Ativo);
 public record LinhaConfDto(string Id, string Nome, string ClienteId, string ClienteNome, bool Ativo);
-public record MaquinaConfDto(string Id, string Nome, string? Fabricante, string? Descricao, bool Ativo);
+/// <param name="QuantidadeWise">Quantidade de WISE dedicados para a máquina (1 a 4).</param>
+public record MaquinaConfDto(string Id, string Nome, string? Fabricante, string? Descricao, bool Ativo, int QuantidadeWise = 1);
 public record CampoMaquinaDto(string Id, string MaquinaId, string Nome, string? Unidade, int Ordem, bool Ativo);
 
 // ── Requests ──────────────────────────────────────────────────

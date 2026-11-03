@@ -75,7 +75,11 @@ public record MaquinaLinhaOverviewDto(
     int Producao = 0,
     int Refugo = 0,
     double TempoRodandoMs = 0,
-    double TempoParadoMs = 0
+    double TempoParadoMs = 0,
+    /// <summary>Quantidade de WISE dedicados para a máquina do catálogo (abas no iniciar da medição IoT).</summary>
+    int QuantidadeWise = 1,
+    /// <summary>IPs dos WISE da coleta em andamento, na ordem (vazio sem coleta).</summary>
+    IReadOnlyList<string>? EnderecosIpWise = null
 );
 
 /// <summary>Resumo da sessão de um dia, para o card do Overview com o filtro por data.</summary>

@@ -50,12 +50,21 @@ public enum SituacaoMaquina
 /// mensagem e não conta como parada. Na volta, a diferença dos contadores
 /// credita a produção feita no intervalo.
 /// </para>
+/// <para>
+/// <b>Vários WISE</b> (03/11): cada entrada é "WISE n · canal". A comunicação é
+/// vigiada por WISE — qualquer um em uso calado além do tempo deixa a máquina
+/// sem comunicação, e ela só volta quando todos publicarem de novo. A produção
+/// feita enquanto só parte dos WISE fala conta como feita sem comunicação. As
+/// regras de um WISE só leem os sensores dele.
+/// </para>
 /// </remarks>
 public sealed class EstadoMaquinaIot
 {
     private ConfiguracaoColetaIot _config;
-    private readonly Dictionary<CanalWise, uint> _contadores = new();
-    private readonly Dictionary<CanalWise, bool> _estados = new();
+    private readonly Dictionary<EntradaWise, uint> _contadores = new();
+    private readonly Dictionary<EntradaWise, bool> _estados = new();
+    // Última amostra de cada WISE em uso (ausente = nunca publicou nesta coleta)
+    private readonly Dictionary<int, DateTime> _ultimaAmostraPorWise = new();
 
     private DateTime _ultimaAmostraUtc;
     private DateTime _ultimoIncrementoUtc;
@@ -76,30 +85,52 @@ public sealed class EstadoMaquinaIot
         Situacao == SituacaoMaquina.AguardandoPrimeiraAmostra ? null : _ultimaAmostraUtc;
 
     /// <summary>Último valor bruto de cada sensor de estado lido (para a tela ao vivo).</summary>
-    public IReadOnlyDictionary<CanalWise, bool> EstadosSensores => _estados;
+    public IReadOnlyDictionary<EntradaWise, bool> EstadosSensores => _estados;
 
     /// <summary>
-    /// Sensores cujo estado atual satisfaz alguma condição de regra da máquina — ou seja,
+    /// Sensores cujo estado atual satisfaz alguma condição de regra do seu WISE — ou seja,
     /// que estão "do lado da falha" segundo as regras (a tela pinta esses). Um sensor sem
     /// regra nunca entra aqui.
     /// </summary>
-    public IReadOnlySet<CanalWise> SensoresEmFalha() =>
+    public IReadOnlySet<EntradaWise> SensoresEmFalha() =>
         _config.Regras
-            .SelectMany(r => r.Condicoes)
-            .Where(c => c.Canal is { } canal && _estados.TryGetValue(canal, out var bruto) && c.Tipo switch
-            {
-                TipoCondicao.SensorEmAlarme => bruto,
-                TipoCondicao.SensorForaDeAlarme => !bruto,
-                _ => false
-            })
-            .Select(c => c.Canal!.Value)
+            .SelectMany(r => r.Condicoes.Select(c => (r.Wise, Condicao: c)))
+            .Where(x => x.Condicao.Canal is { } canal
+                && _estados.TryGetValue(new EntradaWise(x.Wise, canal), out var bruto)
+                && x.Condicao.Tipo switch
+                {
+                    TipoCondicao.SensorEmAlarme => bruto,
+                    TipoCondicao.SensorForaDeAlarme => !bruto,
+                    _ => false
+                })
+            .Select(x => new EntradaWise(x.Wise, x.Condicao.Canal!.Value))
             .ToHashSet();
 
     /// <summary>
     /// Último valor bruto de cada contador. O serviço grava isto junto da
     /// consolidação para, após reiniciar, retomar com <c>contadoresRestaurados</c>.
     /// </summary>
-    public IReadOnlyDictionary<CanalWise, uint> ContadoresBrutos => _contadores;
+    public IReadOnlyDictionary<EntradaWise, uint> ContadoresBrutos => _contadores;
+
+    /// <summary>
+    /// WISE em uso que estão calados há mais que o tempo sem comunicação (ou que nunca
+    /// publicaram desde o início da coleta). Vazio quando todos falam. Para a tela dizer
+    /// qual aparelho sumiu.
+    /// </summary>
+    public IReadOnlySet<int> WisesCalados(DateTime agoraUtc) =>
+        _config.Wises.Where(w => Calado(w, agoraUtc)).ToHashSet();
+
+    private bool Calado(int wise, DateTime agora)
+    {
+        if (_ultimaAmostraPorWise.TryGetValue(wise, out var ultima))
+            return agora - ultima > _config.TempoSemComunicacao;
+        // Nunca publicou: calado depois do tempo contado do início da coleta (sem início, espera)
+        return _inicioColetaUtc is { } inicio && agora - inicio > _config.TempoSemComunicacao;
+    }
+
+    /// <summary>Desde quando o WISE calado há mais tempo está sem publicar (o início da perda).</summary>
+    private DateTime InicioDoSilencio(IEnumerable<int> calados) =>
+        calados.Select(w => _ultimaAmostraPorWise.TryGetValue(w, out var u) ? u : _inicioColetaUtc ?? _ultimaAmostraUtc).Min();
 
     /// <summary>
     /// Troca regras e tempos no meio da coleta (o usuário salvou a configuração da máquina),
@@ -149,7 +180,7 @@ public sealed class EstadoMaquinaIot
     /// <exception cref="ArgumentException">Instante não está em UTC.</exception>
     public EstadoMaquinaIot(
         ConfiguracaoColetaIot config,
-        IReadOnlyDictionary<CanalWise, uint>? contadoresRestaurados = null,
+        IReadOnlyDictionary<EntradaWise, uint>? contadoresRestaurados = null,
         DateTime? semComunicacaoDesdeUtc = null,
         DateTime? inicioColetaUtc = null)
     {
@@ -167,10 +198,10 @@ public sealed class EstadoMaquinaIot
 
         if (contadoresRestaurados is not null)
         {
-            foreach (var (canal, valor) in contadoresRestaurados)
+            foreach (var (entrada, valor) in contadoresRestaurados)
             {
-                if (_config.Multiplicadores.ContainsKey(canal))
-                    _contadores[canal] = valor;
+                if (_config.Multiplicadores.ContainsKey(entrada))
+                    _contadores[entrada] = valor;
             }
         }
     }
@@ -189,22 +220,31 @@ public sealed class EstadoMaquinaIot
         if (Situacao != SituacaoMaquina.AguardandoPrimeiraAmostra && t < _ultimaAmostraUtc)
             return eventos; // fora de ordem: a mais nova já foi considerada
 
+        if (!_config.Wises.Contains(amostra.Wise))
+            return eventos; // WISE que não está nesta medição
+
         // Só comunicação aqui. A detecção de parada por tempo fica para depois de
         // olhar os contadores: esta amostra pode justamente mostrar produção.
         VerificarComunicacao(t, eventos);
 
-        var retomando = Situacao is SituacaoMaquina.AguardandoPrimeiraAmostra or SituacaoMaquina.SemComunicacao;
+        _ultimaAmostraPorWise[amostra.Wise] = t;
+        // Com vários WISE, a comunicação só volta quando TODOS estão falando de novo; até lá a
+        // máquina segue sem comunicação e o que este WISE produziu conta como feito sem ela.
+        var aindaCalado = Situacao == SituacaoMaquina.SemComunicacao && WisesCalados(t).Count > 0;
+
+        var retomando = !aindaCalado && (Situacao is SituacaoMaquina.AguardandoPrimeiraAmostra or SituacaoMaquina.SemComunicacao);
         // Na volta da comunicação, o que os contadores andaram é a produção feita sem comunicação.
         var voltaDaComunicacao = Situacao == SituacaoMaquina.SemComunicacao;
-        if (voltaDaComunicacao)
+        if (voltaDaComunicacao && !aindaCalado)
             eventos.Add(new ComunicacaoRestabelecida(t, ProducaoNaoRecuperada: ContadorVoltou(amostra)));
 
         _ultimaAmostraUtc = t;
 
         foreach (var (canal, bruto) in amostra.Estados)
         {
-            if (_config.SensoresLidos.Contains(canal))
-                _estados[canal] = bruto;
+            var entrada = new EntradaWise(amostra.Wise, canal);
+            if (_config.SensoresLidos.Contains(entrada))
+                _estados[entrada] = bruto;
         }
 
         long garrafas = 0;
@@ -212,10 +252,11 @@ public sealed class EstadoMaquinaIot
         var produziu = false;
         foreach (var (canal, bruto) in amostra.Contadores)
         {
-            if (!_config.Multiplicadores.TryGetValue(canal, out var multiplicador))
+            var entrada = new EntradaWise(amostra.Wise, canal);
+            if (!_config.Multiplicadores.TryGetValue(entrada, out var multiplicador))
                 continue; // canal não marcado na medição
 
-            if (_contadores.TryGetValue(canal, out var anterior))
+            if (_contadores.TryGetValue(entrada, out var anterior))
             {
                 if (bruto >= anterior)
                 {
@@ -232,15 +273,21 @@ public sealed class EstadoMaquinaIot
                 }
                 else
                 {
-                    eventos.Add(new ContadorReiniciado(t, canal.ToString(), anterior, bruto));
+                    eventos.Add(new ContadorReiniciado(t, entrada.Rotulo(_config.Wises.Count), anterior, bruto));
                 }
             }
 
-            _contadores[canal] = bruto;
+            _contadores[entrada] = bruto;
         }
 
         if (garrafas > 0 || rejeito > 0)
             eventos.Add(new ProducaoApurada(t, garrafas, rejeito, SemComunicacao: voltaDaComunicacao));
+
+        if (aindaCalado)
+        {
+            // Parte dos WISE ainda calada: nada de parada nem de marcha até todos voltarem.
+            return eventos;
+        }
 
         if (retomando)
         {
@@ -302,34 +349,36 @@ public sealed class EstadoMaquinaIot
     /// <summary>Algum contador marcado na medição voltou para trás (WISE reiniciado ou zerado).</summary>
     private bool ContadorVoltou(AmostraWise amostra) =>
         amostra.Contadores.Any(c =>
-            _config.Multiplicadores.ContainsKey(c.Key)
-            && _contadores.TryGetValue(c.Key, out var anterior)
+            _config.Multiplicadores.ContainsKey(new EntradaWise(amostra.Wise, c.Key))
+            && _contadores.TryGetValue(new EntradaWise(amostra.Wise, c.Key), out var anterior)
             && c.Value < anterior);
 
     private void VerificarComunicacao(DateTime agora, List<EventoColeta> eventos)
     {
-        if (Situacao == SituacaoMaquina.AguardandoPrimeiraAmostra)
-        {
-            // Nunca chegou nada: sem comunicação desde o início da coleta.
-            if (_inicioColetaUtc is { } inicio && agora - inicio > _config.TempoSemComunicacao)
-            {
-                eventos.Add(new ComunicacaoPerdida(inicio));
-                Situacao = SituacaoMaquina.SemComunicacao;
-                _ultimaAmostraUtc = inicio;
-            }
-            return;
-        }
-
         if (Situacao == SituacaoMaquina.SemComunicacao)
             return;
 
-        if (agora - _ultimaAmostraUtc <= _config.TempoSemComunicacao)
+        var calados = WisesCalados(agora);
+        if (calados.Count == 0)
             return;
 
-        if (Situacao == SituacaoMaquina.Parada)
-            eventos.Add(new ParadaEncerrada(_ultimaAmostraUtc));
+        if (Situacao == SituacaoMaquina.AguardandoPrimeiraAmostra)
+        {
+            // Nunca chegou nada de algum WISE: sem comunicação desde o início da coleta.
+            var inicio = _inicioColetaUtc!.Value; // só há calado sem amostra quando se conhece o início
+            eventos.Add(new ComunicacaoPerdida(inicio));
+            Situacao = SituacaoMaquina.SemComunicacao;
+            _ultimaAmostraUtc = inicio;
+            return;
+        }
 
-        eventos.Add(new ComunicacaoPerdida(_ultimaAmostraUtc));
+        // Perdida desde a última mensagem recebida: com um WISE só, é a dele; com vários, enquanto
+        // outro ainda falava a máquina seguiu com dados, e o buraco começa na última mensagem de todos.
+        var desde = Max(InicioDoSilencio(calados), _ultimaAmostraUtc);
+        if (Situacao == SituacaoMaquina.Parada)
+            eventos.Add(new ParadaEncerrada(desde));
+
+        eventos.Add(new ComunicacaoPerdida(desde));
         Situacao = SituacaoMaquina.SemComunicacao;
         ClassificacaoAtual = null;
     }
@@ -357,6 +406,8 @@ public sealed class EstadoMaquinaIot
             }
         }
     }
+
+    private static DateTime Max(DateTime a, DateTime b) => a > b ? a : b;
 
     private ClassificacaoParada Classificar(DateTime agora) =>
         MotorRegras.Classificar(_config.Regras, new ContextoParada(_estados, agora - _inicioParadaUtc));

@@ -43,17 +43,18 @@ public sealed record Condicao
             : throw new ArgumentOutOfRangeException(nameof(tempo), tempo, "Tempo mínimo não pode ser negativo.");
 
     /// <summary>
-    /// Avalia no contexto. Sensor não lido na medição (ou que ainda não mandou
-    /// valor) torna a condição falsa, nos dois sentidos: não dá para afirmar
-    /// nem que está em alarme nem que está fora.
+    /// Avalia no contexto, olhando os sensores do WISE da regra. Sensor não lido na medição
+    /// (ou que ainda não mandou valor) torna a condição falsa, nos dois sentidos: não dá para
+    /// afirmar nem que está em alarme nem que está fora.
     /// </summary>
-    public bool Avaliar(ContextoParada contexto) => Tipo switch
+    /// <param name="wise">WISE da regra: a condição lê o canal nesse aparelho.</param>
+    public bool Avaliar(ContextoParada contexto, int wise) => Tipo switch
     {
         TipoCondicao.SensorEmAlarme =>
-            contexto.Estados.TryGetValue(Canal!.Value, out var bruto)
+            contexto.Estados.TryGetValue(new EntradaWise(wise, Canal!.Value), out var bruto)
             && MapaWise.Definicao(Canal.Value).EstaEmAlarme(bruto),
         TipoCondicao.SensorForaDeAlarme =>
-            contexto.Estados.TryGetValue(Canal!.Value, out var bruto)
+            contexto.Estados.TryGetValue(new EntradaWise(wise, Canal!.Value), out var bruto)
             && !MapaWise.Definicao(Canal.Value).EstaEmAlarme(bruto),
         TipoCondicao.TempoParadaMinimo => contexto.Duracao >= TempoMinimo!.Value,
         _ => throw new InvalidOperationException($"Condição {Tipo} sem avaliação.")
@@ -66,22 +67,34 @@ public sealed record Condicao
 }
 
 /// <summary>
-/// Regra de classificação: todas as condições verdadeiras (E) atribuem o motivo.
+/// Regra de classificação: todas as condições verdadeiras (E) atribuem o motivo. Cada regra é
+/// de um WISE da máquina e só lê os sensores dele (03/11: regras por WISE, não globais).
 /// </summary>
 /// <param name="Id">Identificação, gravada na parada para auditoria.</param>
-/// <param name="Prioridade">Menor número = avaliada primeiro. Empate mantém a ordem da lista.</param>
+/// <param name="Prioridade">Menor número = avaliada primeiro, entre todos os WISE. Empate mantém a ordem da lista.</param>
 /// <param name="Tipo">Tipo do motivo (copiado do MotivoParada ao carregar).</param>
+/// <param name="Wise">De qual WISE a regra é (1 com um WISE só).</param>
 public sealed record Regra(
     Guid Id,
     int Prioridade,
     IReadOnlyList<Condicao> Condicoes,
     TipoParada Tipo,
-    Guid MotivoParadaId);
+    Guid MotivoParadaId,
+    int Wise = 1)
+{
+    /// <summary>Todas as condições verdadeiras, nos sensores do WISE desta regra.</summary>
+    public bool Bate(ContextoParada contexto) => Condicoes.All(c => c.Avaliar(contexto, Wise));
+}
 
 /// <summary>O que o motor sabe no momento de classificar.</summary>
-/// <param name="Estados">Valor bruto dos sensores de estado lidos na medição.</param>
+/// <param name="Estados">Valor bruto dos sensores de estado lidos na medição, por WISE e canal.</param>
 /// <param name="Duracao">Quanto a parada já dura.</param>
-public sealed record ContextoParada(IReadOnlyDictionary<CanalWise, bool> Estados, TimeSpan Duracao);
+public sealed record ContextoParada(IReadOnlyDictionary<EntradaWise, bool> Estados, TimeSpan Duracao)
+{
+    /// <summary>Estados de um WISE só (atalho para testes e telas com um aparelho).</summary>
+    public static ContextoParada DeUmWise(IReadOnlyDictionary<CanalWise, bool> estados, TimeSpan duracao, int wise = 1) =>
+        new(estados.ToDictionary(e => new EntradaWise(wise, e.Key), e => e.Value), duracao);
+}
 
 /// <summary>
 /// Classifica paradas a partir dos sensores. Declarativo de propósito: as
@@ -103,6 +116,12 @@ public static class MotorRegras
             throw new ArgumentException(
                 $"Regra {semCondicao.Id} não tem condições e classificaria qualquer parada.", nameof(regras));
         }
+        var wiseInvalido = lista.FirstOrDefault(r => !EntradaWise.NumeroValido(r.Wise));
+        if (wiseInvalido is not null)
+        {
+            throw new ArgumentException(
+                $"Regra {wiseInvalido.Id} é do WISE {wiseInvalido.Wise}: o número vai de 1 a {EntradaWise.Maximo}.", nameof(regras));
+        }
 
         // OrderBy é estável: empate de prioridade mantém a ordem original.
         return lista.OrderBy(r => r.Prioridade).ToList();
@@ -116,7 +135,7 @@ public static class MotorRegras
     {
         foreach (var regra in regrasPreparadas)
         {
-            if (regra.Condicoes.All(c => c.Avaliar(contexto)))
+            if (regra.Bate(contexto))
             {
                 return new ClassificacaoParada(regra.Tipo, regra.MotivoParadaId, regra.Id);
             }

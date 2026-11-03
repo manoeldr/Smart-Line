@@ -14,10 +14,10 @@ namespace SmartLine.Core.Interfaces;
 public interface ILocalizadorColetaIot
 {
     /// <summary>
-    /// Máquina da linha da coleta em andamento que usa o WISE com este IP
-    /// (forma canônica). Nulo se o WISE está livre (nenhuma coleta com ele).
+    /// Máquina da linha da coleta em andamento que usa o WISE com este IP (forma canônica) e a
+    /// posição dele nela (WISE 1..4). Nulo se o WISE está livre (nenhuma coleta com ele).
     /// </summary>
-    Task<Guid?> MaquinaDoWiseAsync(string enderecoIp, CancellationToken cancellationToken = default);
+    Task<WiseLocalizado?> MaquinaDoWiseAsync(string enderecoIp, CancellationToken cancellationToken = default);
 
     /// <summary>Coleta em andamento na máquina; nulo se ela não está ligada.</summary>
     Task<ColetaEmAndamento?> ColetaEmAndamentoAsync(Guid maquinaLinhaId, CancellationToken cancellationToken = default);
@@ -41,10 +41,15 @@ public interface ILocalizadorColetaIot
     Task RegistrarUltimaMensagemAsync(string enderecoIp, DateTime instanteUtc, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Em qual máquina da linha um WISE está medindo, e em qual posição (número) dela.</summary>
+public sealed record WiseLocalizado(Guid MaquinaLinhaId, int Numero);
+
 /// <summary>Um WISE medindo uma máquina: a coleta em andamento que o usa.</summary>
 /// <param name="MaquinaId">Máquina do catálogo (textos das entradas).</param>
 /// <param name="Usuario">Quem iniciou a coleta.</param>
 /// <param name="UltimaMensagemEmUtc">Anotada na coleta no máximo uma vez por minuto.</param>
+/// <param name="Numero">Posição do WISE na máquina (1..4).</param>
+/// <param name="QuantidadeWise">Quantos WISE a coleta usa (para rotular "WISE 2 · S8" só quando há mais de um).</param>
 public sealed record WiseEmMedicao(
     string EnderecoIp,
     Guid AcompanhamentoId,
@@ -55,7 +60,9 @@ public sealed record WiseEmMedicao(
     string Cliente,
     string Usuario,
     DateTime IniciadoEmUtc,
-    DateTime? UltimaMensagemEmUtc);
+    DateTime? UltimaMensagemEmUtc,
+    int Numero = 1,
+    int QuantidadeWise = 1);
 
 /// <param name="IniciadoEmUtc">Início da coleta, em UTC.</param>
 public sealed record ColetaEmAndamento(Guid AcompanhamentoId, Guid MaquinaLinhaId, DateTime IniciadoEmUtc);

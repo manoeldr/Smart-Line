@@ -3,6 +3,7 @@ using SmartLine.Core.Entities.Global;
 using SmartLine.Core.Entities.Tenant;
 using SmartLine.Core.Enums;
 using SmartLine.Core.Interfaces;
+using SmartLine.Core.Iot;
 using SmartLine.Infrastructure.Data;
 
 namespace SmartLine.Infrastructure.Repositories;
@@ -213,7 +214,7 @@ public class ConfiguracaoService : IConfiguracaoService
     public async Task<IList<MaquinaConfDto>> GetMaquinasAsync() =>
         await _context.Maquinas
             .OrderBy(m => m.Nome)
-            .Select(m => new MaquinaConfDto(m.Id.ToString(), m.Nome, m.Fabricante, m.Descricao, m.Ativo))
+            .Select(m => new MaquinaConfDto(m.Id.ToString(), m.Nome, m.Fabricante, m.Descricao, m.Ativo, m.QuantidadeWise))
             .ToListAsync();
 
     public async Task<MaquinaConfDto> CriarMaquinaAsync(CriarMaquinaRequest req)
@@ -230,7 +231,7 @@ public class ConfiguracaoService : IConfiguracaoService
         await _context.SaveChangesAsync();
         // Máquina nova já nasce com as regras padrão do Semi Automático (editáveis depois).
         await _regrasPadrao.GarantirAsync(maquina.Id);
-        return new MaquinaConfDto(maquina.Id.ToString(), maquina.Nome, maquina.Fabricante, maquina.Descricao, maquina.Ativo);
+        return new MaquinaConfDto(maquina.Id.ToString(), maquina.Nome, maquina.Fabricante, maquina.Descricao, maquina.Ativo, maquina.QuantidadeWise);
     }
 
     public async Task<MaquinaConfDto> EditarMaquinaAsync(Guid id, EditarMaquinaRequest req)
@@ -242,7 +243,18 @@ public class ConfiguracaoService : IConfiguracaoService
         maquina.Descricao = req.Descricao;
         maquina.Ativo = req.Ativo;
         await _context.SaveChangesAsync();
-        return new MaquinaConfDto(maquina.Id.ToString(), maquina.Nome, maquina.Fabricante, maquina.Descricao, maquina.Ativo);
+        return new MaquinaConfDto(maquina.Id.ToString(), maquina.Nome, maquina.Fabricante, maquina.Descricao, maquina.Ativo, maquina.QuantidadeWise);
+    }
+
+    public async Task<MaquinaConfDto> AtualizarQuantidadeWiseAsync(Guid id, int quantidade)
+    {
+        if (!EntradaWise.NumeroValido(quantidade))
+            throw new ArgumentException($"A quantidade de WISE dedicados vai de 1 a {EntradaWise.Maximo}.");
+        var maquina = await _context.Maquinas.FindAsync(id)
+            ?? throw new Exception("Máquina não encontrada");
+        maquina.QuantidadeWise = quantidade;
+        await _context.SaveChangesAsync();
+        return new MaquinaConfDto(maquina.Id.ToString(), maquina.Nome, maquina.Fabricante, maquina.Descricao, maquina.Ativo, maquina.QuantidadeWise);
     }
 
     public async Task DeletarMaquinaAsync(Guid id)

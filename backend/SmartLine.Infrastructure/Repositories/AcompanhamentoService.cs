@@ -38,8 +38,12 @@ public class AcompanhamentoService : IAcompanhamentoService
         var ml = await _context.MaquinasLinha
             .FirstOrDefaultAsync(x => x.Id == request.MaquinaLinhaId, cancellationToken);
 
-        var enderecoIp = EnderecoRede.Normalizar(request.EnderecoIpWise);
-        var erro = await ValidarAsync(ml, request, enderecoIp, cancellationToken);
+        // Os WISE do pedido com o IP já normalizado (nulo = inválido), na ordem do número
+        var wises = request.WisesDoPedido()
+            .OrderBy(w => w.Numero)
+            .Select(w => (Pedido: w, Ip: EnderecoRede.Normalizar(w.EnderecoIp)))
+            .ToList();
+        var erro = await ValidarAsync(ml, request, wises, cancellationToken);
         if (erro is not null)
             return new ResultadoIniciarAcompanhamento(null, erro);
 
@@ -50,13 +54,22 @@ public class AcompanhamentoService : IAcompanhamentoService
             MaquinaLinhaId = ml!.Id,
             UsuarioId = usuarioId,
             IniciadoEm = agora,
-            EnderecoIpWise = enderecoIp,
+            // O IP do WISE 1 fica também na coluna antiga (telas que mostram "o WISE da máquina")
+            EnderecoIpWise = wises[0].Ip,
             TempoDeteccaoParadaSegundos = ml.TempoDeteccaoParadaSegundos,
-            Canais = request.Canais.Select(c => new AcompanhamentoCanal
+            Canais = wises.SelectMany(w => w.Pedido.Canais.Select(c => new AcompanhamentoCanal
             {
                 Id = Guid.NewGuid(),
+                NumeroWise = w.Pedido.Numero,
                 Canal = c.Canal,
                 Multiplicador = MapaWise.Definicao(c.Canal).Tipo == TipoCanal.Contador ? c.Multiplicador : 1
+            })).ToList(),
+            Wises = wises.Select(w => new AcompanhamentoWise
+            {
+                Id = Guid.NewGuid(),
+                Numero = w.Pedido.Numero,
+                EnderecoIp = w.Ip!,
+                EmUso = true
             }).ToList()
         };
         _context.Acompanhamentos.Add(acompanhamento);
@@ -89,7 +102,7 @@ public class AcompanhamentoService : IAcompanhamentoService
     private async Task<string?> ValidarAsync(
         MaquinaLinha? ml,
         IniciarAcompanhamentoRequest request,
-        string? enderecoIp,
+        IReadOnlyList<(WiseMedicaoRequest Pedido, string? Ip)> wises,
         CancellationToken cancellationToken)
     {
         if (ml is null || !ml.Ativo)
@@ -98,12 +111,25 @@ public class AcompanhamentoService : IAcompanhamentoService
         if (request.ProducaoInicial < 0)
             return "A produção até então não pode ser negativa.";
 
-        if (string.IsNullOrWhiteSpace(request.EnderecoIpWise))
-            return "Informe o IP do WISE instalado nesta máquina.";
-        if (enderecoIp is null)
-            return $"IP do WISE inválido: \"{request.EnderecoIpWise.Trim()}\". Use o formato 192.168.10.21.";
-        if (!await _context.Wises.AnyAsync(w => w.EnderecoIp == enderecoIp, cancellationToken))
-            return $"O WISE {enderecoIp} não está cadastrado. O cadastro é em Configurações → Dispositivos IoT.";
+        var varios = wises.Count > 1;
+        string Nome(WiseMedicaoRequest w) => varios ? $"WISE {w.Numero}" : "WISE";
+
+        if (wises.Any(w => !EntradaWise.NumeroValido(w.Pedido.Numero)))
+            return $"O número do WISE vai de 1 a {EntradaWise.Maximo}.";
+        if (wises.Select(w => w.Pedido.Numero).Distinct().Count() != wises.Count)
+            return "Há dois WISE com o mesmo número no pedido.";
+
+        foreach (var (pedido, ip) in wises)
+        {
+            if (string.IsNullOrWhiteSpace(pedido.EnderecoIp))
+                return varios ? $"Informe o IP do {Nome(pedido)}." : "Informe o IP do WISE instalado nesta máquina.";
+            if (ip is null)
+                return $"IP do {Nome(pedido)} inválido: \"{pedido.EnderecoIp.Trim()}\". Use o formato 192.168.10.21.";
+            if (!await _context.Wises.AnyAsync(w => w.EnderecoIp == ip, cancellationToken))
+                return $"O WISE {ip} não está cadastrado. O cadastro é em Configurações → Dispositivos IoT.";
+        }
+        if (wises.Select(w => w.Ip).Distinct().Count() != wises.Count)
+            return "O mesmo WISE foi escolhido mais de uma vez: cada posição da máquina precisa de um aparelho diferente.";
 
         // Só esta máquina: as outras da linha continuam livres (inclusive para o Manual).
         var ocupada =
@@ -113,19 +139,22 @@ public class AcompanhamentoService : IAcompanhamentoService
             return "Já existe uma medição em andamento nesta máquina.";
 
         // Um WISE mede uma máquina por vez: fica livre quando a outra coleta for finalizada.
-        var emUso = await _context.Acompanhamentos
-            .AsNoTracking()
-            .Where(a => a.FinalizadoEm == null && a.EnderecoIpWise == enderecoIp)
-            .Select(a => new
-            {
-                Maquina = a.MaquinaLinha.Maquina.Nome,
-                Linha = a.MaquinaLinha.Linha.Nome,
-                Cliente = a.MaquinaLinha.Linha.Cliente.Nome
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (emUso is not null)
-            return $"O WISE {enderecoIp} está em uso na medição da {emUso.Maquina} ({emUso.Linha} · {emUso.Cliente}). " +
-                   "Finalize aquela medição antes de usar este WISE aqui.";
+        foreach (var (_, ip) in wises)
+        {
+            var emUso = await _context.AcompanhamentoWises
+                .AsNoTracking()
+                .Where(w => w.EmUso && w.EnderecoIp == ip)
+                .Select(w => new
+                {
+                    Maquina = w.Acompanhamento.MaquinaLinha.Maquina.Nome,
+                    Linha = w.Acompanhamento.MaquinaLinha.Linha.Nome,
+                    Cliente = w.Acompanhamento.MaquinaLinha.Linha.Cliente.Nome
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (emUso is not null)
+                return $"O WISE {ip} está em uso na medição da {emUso.Maquina} ({emUso.Linha} · {emUso.Cliente}). " +
+                       "Finalize aquela medição antes de usar este WISE aqui.";
+        }
 
         // A validação dos canais e das regras é a mesma que o coletor vai usar: montar a
         // configuração de verdade garante que o que foi aceito aqui roda lá.
@@ -133,7 +162,7 @@ public class AcompanhamentoService : IAcompanhamentoService
         {
             await MontarConfiguracaoAsync(
                 ml,
-                request.Canais.Select(c => new CanalMedicao(c.Canal, c.Multiplicador)),
+                wises.SelectMany(w => w.Pedido.Canais.Select(c => new CanalMedicao(c.Canal, c.Multiplicador, w.Pedido.Numero))),
                 ml.TempoDeteccaoParadaSegundos,
                 cancellationToken);
             return null;
@@ -169,6 +198,10 @@ public class AcompanhamentoService : IAcompanhamentoService
         var agora = _tempo.GetUtcNow().UtcDateTime;
         acompanhamento.FinalizadoEm = agora;
         acompanhamento.FinalizadoPorId = usuarioId;
+        // Os WISE ficam livres para outra máquina (o IP fica como histórico)
+        await _context.AcompanhamentoWises
+            .Where(w => w.AcompanhamentoId == acompanhamentoId)
+            .ExecuteUpdateAsync(s => s.SetProperty(w => w.EmUso, false), cancellationToken);
 
         var sessao = await _context.Sessoes
             .Include(s => s.Paradas)
@@ -218,7 +251,8 @@ public class AcompanhamentoService : IAcompanhamentoService
                 a.IniciadoEm,
                 a.TempoDeteccaoParadaSegundos,
                 a.EnderecoIpWise,
-                Canais = a.Canais.OrderBy(c => c.Canal).Select(c => new { c.Canal, c.Multiplicador }).ToList()
+                Canais = a.Canais.OrderBy(c => c.NumeroWise).ThenBy(c => c.Canal).Select(c => new { c.Canal, c.Multiplicador, c.NumeroWise }).ToList(),
+                Wises = a.Wises.OrderBy(w => w.Numero).Select(w => new { w.Numero, w.EnderecoIp, w.UltimaMensagemEm }).ToList()
             })
             .ToListAsync(cancellationToken);
 
@@ -257,14 +291,15 @@ public class AcompanhamentoService : IAcompanhamentoService
             resumos.Add(new ColetaIotResumoDto(
                 a.Id, a.MaquinaLinhaId, a.Maquina, a.LinhaId, a.Linha, a.Cliente,
                 a.UsuarioId, a.Usuario, a.IniciadoEm, a.TempoDeteccaoParadaSegundos,
-                a.Canais.Select(c => new CanalMedicaoRequest(c.Canal, c.Multiplicador)).ToList(),
+                a.Canais.Select(c => new CanalMedicaoRequest(c.Canal, c.Multiplicador, c.NumeroWise)).ToList(),
                 a.EnderecoIpWise,
                 sessao?.Id, sessao?.Inicio, sessao?.VelocidadeNominal ?? 0,
                 ultimaLeitura?.Quantidade ?? 0, ultimaLeitura?.Refugo ?? 0, ultimaLeitura?.Hora,
                 parada is null ? null : new ParadaAbertaDto(parada.Id, parada.Inicio, parada.MotivoId, parada.Motivo, parada.Tipo ?? TipoParada.Interna),
                 semComunicacaoDesde,
                 naoClassificadas,
-                a.MaquinaId));
+                a.MaquinaId,
+                a.Wises.Select(w => new WiseDaColetaDto(w.Numero, w.EnderecoIp, w.UltimaMensagemEm)).ToList()));
         }
 
         return resumos;
@@ -284,7 +319,7 @@ public class AcompanhamentoService : IAcompanhamentoService
 
         return await MontarConfiguracaoAsync(
             acompanhamento.MaquinaLinha,
-            acompanhamento.Canais.Select(c => new CanalMedicao(c.Canal, c.Multiplicador)),
+            acompanhamento.Canais.Select(c => new CanalMedicao(c.Canal, c.Multiplicador, c.NumeroWise)),
             acompanhamento.TempoDeteccaoParadaSegundos,
             cancellationToken);
     }

@@ -28,7 +28,8 @@ public static class MapeadorRegras
             r.Prioridade,
             r.Condicoes.Select(c => Converter(r, c)).ToList(),
             r.MotivoParada.Tipo,
-            r.MotivoParadaId);
+            r.MotivoParadaId,
+            r.NumeroWise);
     }
 
     private static Condicao Converter(RegraClassificacao r, CondicaoRegra c) => c.Tipo switch

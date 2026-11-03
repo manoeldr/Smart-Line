@@ -175,6 +175,11 @@ namespace SmartLine.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("QuantidadeWise")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1);
+
                     b.HasKey("Id");
 
                     b.ToTable("Maquinas");
@@ -224,6 +229,11 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("NumeroWise")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1);
 
                     b.Property<int>("Prioridade")
                         .HasColumnType("INTEGER");
@@ -362,6 +372,11 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Property<int>("Multiplicador")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("NumeroWise")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1);
+
                     b.Property<long?>("UltimoValorBruto")
                         .HasColumnType("INTEGER");
 
@@ -370,10 +385,46 @@ namespace SmartLine.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AcompanhamentoId", "Canal")
+                    b.HasIndex("AcompanhamentoId", "NumeroWise", "Canal")
                         .IsUnique();
 
                     b.ToTable("AcompanhamentoCanais");
+                });
+
+            modelBuilder.Entity("SmartLine.Core.Entities.Tenant.AcompanhamentoWise", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AcompanhamentoId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EmUso")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EnderecoIp")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("UltimaMensagemEm")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnderecoIp")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AcompanhamentoWises_EnderecoIp_EmUso")
+                        .HasFilter("\"EmUso\" = 1");
+
+                    b.HasIndex("AcompanhamentoId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("AcompanhamentoWises");
                 });
 
             modelBuilder.Entity("SmartLine.Core.Entities.Tenant.Cliente", b =>
@@ -918,6 +969,17 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Navigation("Acompanhamento");
                 });
 
+            modelBuilder.Entity("SmartLine.Core.Entities.Tenant.AcompanhamentoWise", b =>
+                {
+                    b.HasOne("SmartLine.Core.Entities.Tenant.Acompanhamento", "Acompanhamento")
+                        .WithMany("Wises")
+                        .HasForeignKey("AcompanhamentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Acompanhamento");
+                });
+
             modelBuilder.Entity("SmartLine.Core.Entities.Tenant.HistoricoClassificacaoParada", b =>
                 {
                     b.HasOne("SmartLine.Core.Entities.Global.MotivoParada", "MotivoAnterior")
@@ -1149,6 +1211,8 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Navigation("Canais");
 
                     b.Navigation("Sessoes");
+
+                    b.Navigation("Wises");
                 });
 
             modelBuilder.Entity("SmartLine.Core.Entities.Tenant.Cliente", b =>

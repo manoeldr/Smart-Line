@@ -125,14 +125,14 @@ public class WiseService : IWiseService
     /// <summary>"Enchedora (Linha 1 · Cliente)" se há medição em andamento com o IP; senão nulo.</summary>
     private async Task<string?> EmMedicaoAsync(string ip, CancellationToken cancellationToken)
     {
-        var medicao = await _context.Acompanhamentos
+        var medicao = await _context.AcompanhamentoWises
             .AsNoTracking()
-            .Where(a => a.FinalizadoEm == null && a.EnderecoIpWise == ip)
-            .Select(a => new
+            .Where(w => w.EmUso && w.EnderecoIp == ip && w.Acompanhamento.FinalizadoEm == null)
+            .Select(w => new
             {
-                Maquina = a.MaquinaLinha.Maquina.Nome,
-                Linha = a.MaquinaLinha.Linha.Nome,
-                Cliente = a.MaquinaLinha.Linha.Cliente.Nome
+                Maquina = w.Acompanhamento.MaquinaLinha.Maquina.Nome,
+                Linha = w.Acompanhamento.MaquinaLinha.Linha.Nome,
+                Cliente = w.Acompanhamento.MaquinaLinha.Linha.Cliente.Nome
             })
             .FirstOrDefaultAsync(cancellationToken);
         return medicao is null ? null : $"{medicao.Maquina} ({medicao.Linha} · {medicao.Cliente})";

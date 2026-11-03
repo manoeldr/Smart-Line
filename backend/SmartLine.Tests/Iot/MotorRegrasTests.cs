@@ -8,7 +8,7 @@ namespace SmartLine.Tests.Iot;
 public class MotorRegrasTests
 {
     private static ContextoParada Contexto(TimeSpan? duracao = null, params (CanalWise canal, bool bruto)[] estados) =>
-        new(estados.ToDictionary(e => e.canal, e => e.bruto), duracao ?? TimeSpan.FromMinutes(1));
+        ContextoParada.DeUmWise(estados.ToDictionary(e => e.canal, e => e.bruto), duracao ?? TimeSpan.FromMinutes(1));
 
     private static readonly IReadOnlyList<Regra> Padrao = MotorRegras.Preparar(RegrasPadrao);
 

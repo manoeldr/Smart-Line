@@ -91,7 +91,7 @@ public class EstadoMaquinaIotTests
     [Fact]
     public void ContadoresRestaurados_PrimeiraAmostraCreditaOQueFoiProduzidoComBackendFora()
     {
-        var estado = new EstadoMaquinaIot(Config(), new Dictionary<CanalWise, uint> { [CanalWise.S2] = 1000 });
+        var estado = new EstadoMaquinaIot(Config(), new Dictionary<EntradaWise, uint> { [EntradaWise.De(CanalWise.S2)] = 1000 });
 
         var eventos = estado.Processar(Amostra(0, s2: 1600));
 
@@ -106,7 +106,7 @@ public class EstadoMaquinaIotTests
         estado.Processar(Amostra(40, s2: 200));
 
         Assert.Empty(estado.Processar(Amostra(20, s2: 100)));
-        Assert.Equal(200u, estado.ContadoresBrutos[CanalWise.S2]);
+        Assert.Equal(200u, estado.ContadoresBrutos[EntradaWise.De(CanalWise.S2)]);
     }
 
     [Fact]
@@ -391,7 +391,7 @@ public class EstadoMaquinaIotTests
     public void ComecandoSemComunicacao_PrimeiraAmostraRestabeleceECreditaOIntervalo()
     {
         // Backend reiniciado: último contador conhecido 1000, fora do ar desde 60 s.
-        var estado = new EstadoMaquinaIot(Config(), new Dictionary<CanalWise, uint> { [CanalWise.S2] = 1000 }, Em(60));
+        var estado = new EstadoMaquinaIot(Config(), new Dictionary<EntradaWise, uint> { [EntradaWise.De(CanalWise.S2)] = 1000 }, Em(60));
         Assert.Equal(SituacaoMaquina.SemComunicacao, estado.Situacao);
         Assert.Empty(estado.Verificar(Em(3600))); // continua sem comunicação, sem repetir evento
 

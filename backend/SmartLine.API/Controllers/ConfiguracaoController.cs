@@ -110,6 +110,14 @@ public class ConfiguracaoController : ControllerBase
     public async Task<IActionResult> EditarMaquina(Guid id, [FromBody] EditarMaquinaRequest req) =>
         Ok(await _service.EditarMaquinaAsync(id, req));
 
+    /// <summary>Quantidade de WISE dedicados para a máquina (aba IoT da máquina).</summary>
+    [HttpPut("maquinas/{id}/quantidade-wise")]
+    public async Task<IActionResult> AtualizarQuantidadeWise(Guid id, [FromBody] QuantidadeWiseRequest req)
+    {
+        try { return Ok(await _service.AtualizarQuantidadeWiseAsync(id, req.Quantidade)); }
+        catch (ArgumentException ex) { return BadRequest(new { mensagem = ex.Message }); }
+    }
+
     [HttpDelete("maquinas/{id}")]
     public async Task<IActionResult> DeletarMaquina(Guid id)
     {
@@ -137,3 +145,5 @@ public class ConfiguracaoController : ControllerBase
         return NoContent();
     }
 }
+
+public record QuantidadeWiseRequest(int Quantidade);

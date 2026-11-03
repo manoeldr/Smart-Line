@@ -86,7 +86,7 @@ public class RegistradorColeta : IRegistradorColeta
         Guid acompanhamentoId,
         DateTime instanteUtc,
         ProducaoPendente pendente,
-        IReadOnlyDictionary<CanalWise, uint>? contadoresBrutos,
+        IReadOnlyDictionary<EntradaWise, uint>? contadoresBrutos,
         CancellationToken cancellationToken = default)
     {
         var sessao = await SessaoAbertaComProducaoAsync(acompanhamentoId, cancellationToken);
@@ -104,7 +104,7 @@ public class RegistradorColeta : IRegistradorColeta
         Guid acompanhamentoId,
         DateTime viradaUtc,
         ProducaoPendente pendente,
-        IReadOnlyDictionary<CanalWise, uint>? contadoresBrutos,
+        IReadOnlyDictionary<EntradaWise, uint>? contadoresBrutos,
         CancellationToken cancellationToken = default)
     {
         var sessao = await SessaoAbertaComProducaoAsync(acompanhamentoId, cancellationToken, comParadas: true);
@@ -218,7 +218,7 @@ public class RegistradorColeta : IRegistradorColeta
     private async Task GuardarContadoresAsync(
         Guid acompanhamentoId,
         DateTime instante,
-        IReadOnlyDictionary<CanalWise, uint>? contadoresBrutos,
+        IReadOnlyDictionary<EntradaWise, uint>? contadoresBrutos,
         CancellationToken cancellationToken)
     {
         if (contadoresBrutos is null || contadoresBrutos.Count == 0)
@@ -229,7 +229,7 @@ public class RegistradorColeta : IRegistradorColeta
             .ToListAsync(cancellationToken);
         foreach (var canal in canais)
         {
-            if (contadoresBrutos.TryGetValue(canal.Canal, out var valor))
+            if (contadoresBrutos.TryGetValue(canal.Entrada, out var valor))
             {
                 canal.UltimoValorBruto = valor;
                 canal.UltimoValorEm = instante;
