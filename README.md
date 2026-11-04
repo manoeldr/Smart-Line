@@ -24,7 +24,7 @@ O auditor acompanha a linha presencialmente e registra as informações diretame
 - Registro de paradas com motivo (interna, externa ou planejada)
 - Captura de foto da parada direto pela câmera do dispositivo (ou upload de arquivo), organizada automaticamente por Cliente/Linha/Máquina
 - Cadastro de novos motivos de parada diretamente no modal
-- Motivos de pausa planejada compartilhados entre todas as máquinas da linha
+- Motivos de pausa planejada numa lista só da instalação (Configurações → Geral), igual para todas as máquinas; dá para acrescentar um na hora ao pausar
 - "Total Parado" acumula o tempo de todas as paradas da sessão
 - Contador regressivo de 5 minutos ao atingir a previsão de término, com opção de estender ou finalizar — funciona globalmente, em qualquer tela do sistema
 - Leitura final obrigatória (produção + campos extras) ao encerrar a medição manualmente
@@ -164,7 +164,7 @@ Digitar o endereço do servidor no navegador de qualquer computador da rede (ou 
 - Semi Automático por máquina (aba "Semi Automático") e por máquina da linha ("Semi Auto"): textos das entradas, tempo de detecção de parada (Z) e regras de classificação
 - Dispositivos IoT: WISE cadastrados e WISE conectados sem cadastro (aviso se o computador não estiver recebendo os WISE)
 - Relatório: folha timbrada usada no relatório do cliente
-- **Geral**: o que é deste computador e não cabe nas outras abas — atalho na área de trabalho e a versão instalada (cresce conforme a demanda)
+- **Geral**: o que é deste computador e não cabe nas outras abas — atalho na área de trabalho e a versão instalada — e os cadastros da instalação inteira: **motivos de paradas planejadas** (acrescentar, trocar o texto, tirar da lista; as paradas já registradas não mudam)
 - **Servidor**: o papel deste computador na rede — "Utilizar esse PC como servidor" ou "Conectar-se a um servidor" (com o endereço e um teste de conexão), o endereço deste servidor para informar às estações, e a liberação do firewall (portas do sistema e dos WISE) num clique, com uma confirmação do Windows
 - Controle de acesso por nível: Administrador, Auditor, Cliente e Desenvolvedor
 
@@ -509,6 +509,7 @@ No Semi Automático, cadastrar WISE, validar entradas e ping são do Administrad
 - Overview preenchendo a tela (gauges alternando entre as máquinas em medição quando a crítica não mede, produção da crítica no lugar da linha do tempo, cards sempre com os quatro números), detalhe da máquina ocupando a área toda com a linha do tempo fixa, versão no menu lateral, importação tolerante a sessões de usuários que não vieram no pacote
 - **Estação de verdade (28/10, 1.1.4 → 1.1.7)**: toda abertura começa no modo local e conectar-se a um servidor (ou voltar) é na hora, sem fechar o programa; estação sem servidor inicia e aponta medição Manual com o que tem guardado, com foto e início/fim pela fila; `SmartLineScan.exe` com atalho pela aba Geral; tema do computador; cliente em branco ao abrir; tela nova na hora depois de atualizar (cache); dados da tela de cada PC fora do pacote
 - **1.2.0 — Um ou mais WISE por máquina (03/11)**: quantidade de WISE no cadastro da máquina, abas por WISE no Configurar medição e nas regras (catálogo e máquina da linha), produção somando todos, comunicação acompanhada por WISE, painel e Área do Desenvolvedor mostrando cada aparelho; medições antigas seguem como WISE 1. Configurar medição abre como na última medição da máquina. Simulador com esvaziamento e WISE da mesma medição se comportando como uma máquina
+- **04/11**: motivos de paradas planejadas viram uma lista só da instalação, editável em Configurações → Geral (antes cada um pertencia a uma máquina e era compartilhado pela linha; os existentes entram na lista pela migration); corrigido o motivo criado ao pausar que era gravado como interno
 - **03/11**: a leitura inicial da medição Manual (contador e campos extras ao iniciar) passa a ir para o servidor como primeira leitura da sessão — antes ficava só na tela e a primeira hora de produção se perdia no cálculo; o pacote deixa de levar a cópia `SmartLine.Desktop.exe` (todas as instalações na 1.1.4+; `-ComExeAntigo` para uma que tenha ficado)
 - **Acabamento (30/10)**: ajuda "Ligações do WISE" (foto do aparelho com uma linha de cada borne até o sensor da máquina, nos três lugares), tela "Carregando…" na abertura e na troca de servidor, abas Geral/Servidor/Exportar-Importar/Licença em cards lado a lado, versão só na aba Geral, e o script de publicação com backup datado do banco (depois de perder o banco do PC de desenvolvimento numa publicação que falhou)
 

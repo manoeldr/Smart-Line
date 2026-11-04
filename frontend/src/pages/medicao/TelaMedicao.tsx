@@ -658,7 +658,8 @@ export default function TelaMedicao({ maquina, linha, sessao, leiturasIniciais, 
         onCancelar={() => setModalPausaOpen(false)}
         onCadastrarNovo={async (nome) => {
           const novo = await maquinaService.criarMotivoParadaPlanejado(maquina.maquinaId, nome)
-          setMotivos(prev => [...prev, novo])
+          // O mesmo texto já cadastrado volta com o id existente: não repete na lista
+          setMotivos(prev => prev.some(m => m.id === novo.id) ? prev : [...prev, novo])
           return novo.id
         }}
       />

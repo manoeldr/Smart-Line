@@ -11,11 +11,46 @@ namespace SmartLine.API.Controllers;
 public class ConfiguracaoController : ControllerBase
 {
     private readonly IConfiguracaoService _service;
+    private readonly IMaquinaService _maquinas;
 
-    public ConfiguracaoController(IConfiguracaoService service)
+    public ConfiguracaoController(IConfiguracaoService service, IMaquinaService maquinas)
     {
         _service = service;
+        _maquinas = maquinas;
     }
+
+    // ── Motivos de paradas planejadas (aba Geral) ──────────────
+    // Uma lista só para a instalação: almoço, setup, troca de turno… Quem edita é
+    // Administrador/Desenvolvedor; a tela de Medição continua podendo acrescentar um na hora.
+
+    [HttpGet("motivos-planejados")]
+    public async Task<IActionResult> MotivosPlanejados() => Ok(await _maquinas.ListarPlanejadosAsync());
+
+    [HttpPost("motivos-planejados")]
+    [Authorize(Policy = Politicas.AdministradorOuDesenvolvedor)]
+    public async Task<IActionResult> CriarMotivoPlanejado([FromBody] MotivoPlanejadoRequest req)
+    {
+        try { return Ok(await _maquinas.CriarMotivoParadaPlanejadoAsync(req.Nome)); }
+        catch (ArgumentException ex) { return BadRequest(new { mensagem = ex.Message }); }
+    }
+
+    [HttpPut("motivos-planejados/{id}")]
+    [Authorize(Policy = Politicas.AdministradorOuDesenvolvedor)]
+    public async Task<IActionResult> RenomearMotivoPlanejado(Guid id, [FromBody] MotivoPlanejadoRequest req)
+    {
+        try
+        {
+            var motivo = await _maquinas.RenomearPlanejadoAsync(id, req.Nome);
+            return motivo is null ? NotFound() : Ok(motivo);
+        }
+        catch (ArgumentException ex) { return BadRequest(new { mensagem = ex.Message }); }
+    }
+
+    /// <summary>Tira o motivo da lista; as paradas já registradas com ele continuam mostrando o nome.</summary>
+    [HttpDelete("motivos-planejados/{id}")]
+    [Authorize(Policy = Politicas.AdministradorOuDesenvolvedor)]
+    public async Task<IActionResult> RemoverMotivoPlanejado(Guid id) =>
+        await _maquinas.DeletarMotivoParadaAsync(id) ? NoContent() : NotFound();
 
     // ── Usuários ──────────────────────────────────────────────
     // Só Administrador e Desenvolvedor; o perfil Desenvolvedor é reservado ao Desenvolvedor
@@ -147,3 +182,5 @@ public class ConfiguracaoController : ControllerBase
 }
 
 public record QuantidadeWiseRequest(int Quantidade);
+
+public record MotivoPlanejadoRequest(string Nome);

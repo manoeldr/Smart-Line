@@ -1,5 +1,5 @@
 // Modal exibido ao clicar em "Pausar medição" — seleciona um motivo planejado (almoço, setup, etc.).
-// Motivos planejados são compartilhados entre todas as máquinas da mesma linha.
+// Motivos planejados são uma lista só da instalação (editada em Configurações → Geral).
 // Permite cadastrar um novo motivo planejado inline, sem sair da tela de Medição.
 import { useState } from 'react'
 import type { MotivoParadaDto } from '../services/maquinaService'

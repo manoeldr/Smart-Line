@@ -194,7 +194,7 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Property<bool>("Ativo")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("MaquinaId")
+                    b.Property<Guid?>("MaquinaId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Nome")
@@ -207,6 +207,8 @@ namespace SmartLine.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("MaquinaId");
+
+                    b.HasIndex("Tipo", "Ativo");
 
                     b.ToTable("MotivosParada");
                 });
@@ -885,8 +887,7 @@ namespace SmartLine.Infrastructure.Migrations
                     b.HasOne("SmartLine.Core.Entities.Global.Maquina", "Maquina")
                         .WithMany("MotivosParada")
                         .HasForeignKey("MaquinaId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Maquina");
                 });

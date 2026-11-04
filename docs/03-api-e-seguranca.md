@@ -68,6 +68,7 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 | `GET/POST /api/configuracao/linhas`, `PUT/DELETE …/linhas/{id}` | * | Linhas. |
 | `GET/POST /api/configuracao/maquinas`, `PUT/DELETE …/maquinas/{id}` | * | Máquinas do catálogo (`quantidadeWise` no DTO). |
 | `PUT /api/configuracao/maquinas/{id}/quantidade-wise` | * | `{quantidade}` (1–4): quantidade de WISE dedicados para a máquina. |
+| `GET /api/configuracao/motivos-planejados`, `POST …` `{nome}`, `PUT …/{id}` `{nome}`, `DELETE …/{id}` | GET: *; demais: Admin/Dev | Motivos de paradas planejadas da instalação (aba Geral). `POST` com texto já existente devolve o existente; `DELETE` inativa. `POST /api/maquinas/{id}/motivos-parada` com `tipo: Planejada` cai na mesma lista. |
 | `GET/POST /api/configuracao/maquinas/{maquinaId}/campos`, `PUT/DELETE /api/configuracao/campos/{id}` | * | Campos extras. |
 | `GET/POST /api/configuracao/linhas/{linhaId}/maquinas` | * | Máquinas da linha (`MaquinaLinha`). |
 | `PUT/DELETE /api/configuracao/linhas/{linhaId}/maquinas/{maquinaLinhaId}` | * | Editar (velocidade, crítica, mede produção, Z — recarrega a coleta em andamento) / remover. |

@@ -53,7 +53,8 @@ public class ClassificacaoParadaService : IClassificacaoParadaService
 
         var motivo = await _context.MotivosParada.AsNoTracking()
             .FirstOrDefaultAsync(m => m.Id == motivoId, cancellationToken);
-        if (motivo is null || motivo.MaquinaId != parada.Sessao.MaquinaLinha.MaquinaId)
+        // Motivo da máquina, ou planejado (da instalação inteira, sem máquina)
+        if (motivo is null || (motivo.MaquinaId is not null && motivo.MaquinaId != parada.Sessao.MaquinaLinha.MaquinaId))
             return ResultadoCadastro<ParadaColetaDto>.Falha("Motivo não encontrado para esta máquina.");
         if (!motivo.Ativo)
             return ResultadoCadastro<ParadaColetaDto>.Falha($"O motivo \"{motivo.Nome}\" está inativo.");

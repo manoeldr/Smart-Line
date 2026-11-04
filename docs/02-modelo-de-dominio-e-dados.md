@@ -53,7 +53,7 @@ erDiagram
 | Entidade | Campos relevantes | Notas |
 |---|---|---|
 | `Maquina` | `Nome`, `Fabricante`, `Descricao`, `Ativo` | O "tipo" de máquina. A mesma `Maquina` pode estar em várias linhas/clientes. |
-| `MotivoParada` | `MaquinaId`, `Nome` (≤ 28 caracteres, cortado em `MaquinaService.LimitarNome`), `Tipo` (`Interna`/`Externa`/`Planejada`), `Ativo` | Motivos de pausa planejada são compartilhados entre as máquinas da linha pela tela, mas o registro é por máquina. |
+| `MotivoParada` | `MaquinaId?`, `Nome` (≤ 28 caracteres, cortado em `MaquinaService.LimitarNome`), `Tipo` (`Interna`/`Externa`/`Planejada`), `Ativo` | Interno/externo pertencem a uma máquina. Planejado (04/11) é da instalação inteira: `MaquinaId` nulo, lista única em Configurações → Geral (migration `MotivosPlanejadosGlobais` soltou os antigos da máquina). Remover = `Ativo = false`. |
 | `CampoMaquina` | `Nome`, `Unidade`, `Ordem`, `Ativo` | Campos extras da coleta Manual (temperatura, pressão…). |
 | `TipoMedicao` / `Medicao` | — | Legado; sem uso nas telas atuais. Candidato a remoção numa migration futura. |
 | `TextoEntradaWise` | `MaquinaId`, `Canal` (S1–S8), `Nome`, `TextoAtivo`, `TextoNormal` | Como a tela chama cada entrada do WISE naquela máquina. |

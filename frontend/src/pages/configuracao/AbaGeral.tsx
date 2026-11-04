@@ -1,11 +1,13 @@
 // Aba "Geral" da tela de Configurações — Administrador/Desenvolvedor. O que é deste computador
-// e não cabe nas outras abas (atalho, e o que mais vier). O que mexe no computador passa pela
-// ponte do aplicativo (utils/desktop.ts) e só funciona dentro do programa instalado.
+// e não cabe nas outras abas (atalho, versão) e os cadastros da instalação inteira (motivos de
+// paradas planejadas). O que mexe no computador passa pela ponte do aplicativo (utils/desktop.ts)
+// e só funciona dentro do programa instalado.
 import { useEffect, useState } from 'react'
 import { btnSecondary } from '../../styles/buttons'
 import { cardPadded } from '../../styles/cards'
 import { noDesktop, situacaoDesktop, pedirAoDesktop, ouvirDesktop } from '../../utils/desktop'
 import { useVersaoDoSistema } from '../../hooks/useVersaoDoSistema'
+import MotivosPlanejados from './MotivosPlanejados'
 
 type Aviso = { ok: boolean; texto: string }
 
@@ -61,6 +63,11 @@ export default function AbaGeral() {
             ? 'Versão do Smart Line Scan neste computador. Quando sair uma nova, o aviso aparece na barra do topo para Administrador e Desenvolvedor.'
             : 'Versão do servidor que está atendendo esta tela.'}
         </p>
+      </div>
+
+      {/* ── Motivos de paradas planejadas (lista da instalação) ── */}
+      <div className={`${cardPadded} col-span-2`}>
+        <MotivosPlanejados />
       </div>
     </div>
   )

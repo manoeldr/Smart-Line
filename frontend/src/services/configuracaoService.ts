@@ -46,7 +46,20 @@ export interface CampoMaquinaDto {
   ativo: boolean
 }
 
+// Motivo de parada planejada (almoço, setup…): uma lista só para a instalação, editada na aba Geral.
+export interface MotivoPlanejadoDto {
+  id: string
+  nome: string
+  tipo: 'Planejada'
+}
+
 export const configuracaoService = {
+  // ── Motivos de paradas planejadas (aba Geral) ──
+  getMotivosPlanejados: () => api.get<MotivoPlanejadoDto[]>('/configuracao/motivos-planejados'),
+  criarMotivoPlanejado: (nome: string) => api.post<MotivoPlanejadoDto>('/configuracao/motivos-planejados', { nome }),
+  renomearMotivoPlanejado: (id: string, nome: string) => api.put<MotivoPlanejadoDto>(`/configuracao/motivos-planejados/${id}`, { nome }),
+  removerMotivoPlanejado: (id: string) => api.delete<void>(`/configuracao/motivos-planejados/${id}`),
+
   // Usuários
   getUsuarios: () => api.get<UsuarioConfDto[]>('/configuracao/usuarios'),
   criarUsuario: (data: object) => api.post<UsuarioConfDto>('/configuracao/usuarios', data),

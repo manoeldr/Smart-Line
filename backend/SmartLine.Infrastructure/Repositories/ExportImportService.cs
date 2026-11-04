@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SmartLine.Core.Entities.Global;
 using SmartLine.Core.Entities.Tenant;
+using SmartLine.Core.Enums;
 using SmartLine.Core.Interfaces;
 using SmartLine.Core.Iot;
 using SmartLine.Infrastructure.Data;
@@ -29,7 +30,8 @@ public class ExportImportService : IExportImportService
             Sessoes: opcoes.SessoesMedicoes ? await MontarSessoesAsync() : new List<SessaoExportDto>(),
             Usuarios: opcoes.Usuarios ? await MontarUsuariosAsync(chamadorDesenvolvedor) : new List<UsuarioExportDto>(),
             PeriodosSemComunicacao: opcoes.SessoesMedicoes ? await MontarPeriodosSemComunicacaoAsync() : new List<PeriodoSemComunicacaoExportDto>(),
-            Wises: opcoes.ClientesLinhas ? await MontarWisesAsync() : new List<WiseExportDto>()
+            Wises: opcoes.ClientesLinhas ? await MontarWisesAsync() : new List<WiseExportDto>(),
+            MotivosPlanejados: opcoes.Maquinas ? await MontarMotivosPlanejadosAsync() : new List<MotivoParadaExportDto>()
         );
 
         using var memoryStream = new MemoryStream();
@@ -168,6 +170,16 @@ public class ExportImportService : IExportImportService
         return periodos.Select(p => new PeriodoSemComunicacaoExportDto(p.Id, p.MaquinaLinhaId, p.Inicio, p.Fim, p.ProducaoNaoRecuperada)).ToList();
     }
 
+    // Planejados não têm máquina (MaquinaId nulo): vão numa lista própria do pacote.
+    private async Task<List<MotivoParadaExportDto>> MontarMotivosPlanejadosAsync()
+    {
+        var motivos = await _context.MotivosParada.AsNoTracking()
+            .Where(m => m.MaquinaId == null && m.Tipo == TipoParada.Planejada)
+            .OrderBy(m => m.Nome)
+            .ToListAsync();
+        return motivos.Select(m => new MotivoParadaExportDto(m.Id, m.Nome, m.Tipo.ToString(), m.Ativo)).ToList();
+    }
+
     private async Task<List<WiseExportDto>> MontarWisesAsync()
     {
         var wises = await _context.Wises.AsNoTracking().OrderBy(w => w.CriadoEm).ToListAsync();
@@ -279,9 +291,11 @@ public class ExportImportService : IExportImportService
                 var tipoParada = Enum.Parse<Core.Enums.TipoParada>(motivoDto.Tipo);
                 if (motivo is null)
                 {
-                    motivo = new MotivoParada { Id = motivoDto.Id, MaquinaId = maquinaDto.Id };
+                    motivo = new MotivoParada { Id = motivoDto.Id };
                     _context.MotivosParada.Add(motivo);
                 }
+                // Pacote antigo trazia o planejado dentro da máquina: aqui ele vira da instalação.
+                motivo.MaquinaId = tipoParada == TipoParada.Planejada ? null : maquinaDto.Id;
                 motivo.Nome = motivoDto.Nome;
                 motivo.Tipo = tipoParada;
                 motivo.Ativo = motivoDto.Ativo;
@@ -306,6 +320,24 @@ public class ExportImportService : IExportImportService
                     texto.TextoAtivo = textoDto.TextoAtivo;
                     texto.TextoNormal = textoDto.TextoNormal;
                 }
+            }
+        }
+
+        // 2a) Motivos planejados da instalação (sem máquina). Upsert por Id.
+        if (pacote.MotivosPlanejados is { Count: > 0 } planejados)
+        {
+            foreach (var motivoDto in planejados)
+            {
+                var motivo = await _context.MotivosParada.FindAsync(motivoDto.Id);
+                if (motivo is null)
+                {
+                    motivo = new MotivoParada { Id = motivoDto.Id };
+                    _context.MotivosParada.Add(motivo);
+                }
+                motivo.MaquinaId = null;
+                motivo.Nome = motivoDto.Nome;
+                motivo.Tipo = TipoParada.Planejada;
+                motivo.Ativo = motivoDto.Ativo;
             }
         }
 

@@ -13,6 +13,7 @@ export const maquinaService = {
   criarMotivoParada: (maquinaId: string, nome: string, tipo: string) =>
     api.post<MotivoParadaDto>(`/maquinas/${maquinaId}/motivos-parada`, { nome, tipo }),
 
+  // Planejado vai para a lista da instalação (Configurações → Geral), não para a máquina
   criarMotivoParadaPlanejado: (maquinaId: string, nome: string) =>
     api.post<MotivoParadaDto>(`/maquinas/${maquinaId}/motivos-parada`, { nome, tipo: 'Planejada' }),
 

@@ -25,7 +25,9 @@ public record ExportPacoteDto(
     IList<SessaoExportDto> Sessoes,
     IList<UsuarioExportDto> Usuarios,
     IList<PeriodoSemComunicacaoExportDto>? PeriodosSemComunicacao = null,
-    IList<WiseExportDto>? Wises = null
+    IList<WiseExportDto>? Wises = null,
+    // Motivos planejados da instalação (04/11): vão com a categoria Máquinas, sem máquina dona
+    IList<MotivoParadaExportDto>? MotivosPlanejados = null
 );
 
 public record ClienteExportDto(
