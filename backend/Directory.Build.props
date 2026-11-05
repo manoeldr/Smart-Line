@@ -9,7 +9,7 @@
     nenhuma, e o .NET carimba 1.0.0 nesse caso: 1.0.0 não seria "mais novo" que elas.
   -->
   <PropertyGroup>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
   </PropertyGroup>
 
 </Project>
