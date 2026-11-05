@@ -25,7 +25,7 @@ Em produção, `dist/` é copiado para `backend/SmartLine.API/wwwroot` e servido
 
 Em `/`, o router decide entre o sistema e o painel: **dentro do `.exe`** (servidor e estações, pelo `noDesktop()`) ou em **localhost** (o próprio servidor e o `npm run dev`) segue para `/overview`; de qualquer outro endereço — alguém da rede digitando o IP do servidor no navegador — redireciona para `/painel`. As demais rotas continuam acessíveis pelo link "Entrar" do painel.
 
-Antes de qualquer rota o router consulta `GET /api/licenca/status`; sem licença, mostra `pages/ativacao`. `ProtectedRoute` exige token; `Layout` monta `Sidebar` + `Topbar` + `Outlet`. O menu (`Sidebar`) mostra Configurações só para Administrador/Auditor/Desenvolvedor e Desenvolvedor só para o nível Desenvolvedor, e é recolhível pela engrenagem (`smartline.menu.recolhido`).
+Antes de qualquer rota o router consulta `GET /api/licenca/status`; sem licença, mostra `pages/ativacao`. `ProtectedRoute` exige token; `Layout` monta `Sidebar` + `Topbar` + `Outlet`. O menu (`Sidebar`) tem os grupos **Operação** (Medição, Relatórios), **Monitoramento** (Overview, Dashboard) e **Sistema** (Configurações, Desenvolvedor); mostra Configurações só para Administrador/Auditor/Desenvolvedor e Desenvolvedor só para o nível Desenvolvedor, e é recolhível pela engrenagem (`smartline.menu.recolhido`).
 
 ## 4.3 Estado global
 

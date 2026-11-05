@@ -84,15 +84,26 @@ export default function Sidebar() {
       {/* Navegação */}
       <nav className="flex-1 px-2 py-3 flex flex-col">
 
-        {/* Monitoramento */}
+        {/* Operação: o que a pessoa faz (apontar a medição, tirar o relatório) */}
         <div>
-          {secao('Monitoramento')}
+          {secao('Operação')}
           <NavLink to="/medicao" className={link} title="Medição">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M2 12h3l3-9 4 18 3-9h3"/>
             </svg>
             {rotulo('Medição')}
           </NavLink>
+          <NavLink to="/relatorios" className={link} title="Relatórios">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            {rotulo('Relatórios')}
+          </NavLink>
+        </div>
+
+        {/* Monitoramento: o que a pessoa acompanha (ao vivo e por período) */}
+        <div className="mt-4">
+          {secao('Monitoramento')}
           <NavLink to="/overview" className={link} title="Overview">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" />
@@ -104,12 +115,6 @@ export default function Sidebar() {
               <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
             </svg>
             {rotulo('Dashboard')}
-          </NavLink>
-          <NavLink to="/relatorios" className={link} title="Relatórios">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
-            </svg>
-            {rotulo('Relatórios')}
           </NavLink>
         </div>
 
