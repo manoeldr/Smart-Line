@@ -14,7 +14,8 @@ public interface IRelatorioPdfService
 }
 
 /// <param name="Blocos">Blocos ligados nas páginas das máquinas, separados por vírgula (a tela sabe os nomes).</param>
-public record ParametrosRelatorio(string LinhaId, string Data, string Produto, string ResponsavelCliente, string Blocos = "");
+/// <param name="Maquinas">Ids das máquinas da linha escolhidas, separados por vírgula; vazio = todas as com medição finalizada no dia.</param>
+public record ParametrosRelatorio(string LinhaId, string Data, string Produto, string ResponsavelCliente, string Blocos = "", string Maquinas = "");
 
 public class RelatorioPdfException : Exception
 {

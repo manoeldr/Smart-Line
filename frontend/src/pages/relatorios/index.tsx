@@ -66,9 +66,10 @@ function hojeTexto() {
 }
 
 // Parâmetros pela URL: o servidor abre esta tela assim para gerar o PDF (?impressao=1), e
-// também servem para abrir um recorte direto (linha, data, produto, responsavel).
+// também servem para abrir um recorte direto (linha, data, produto, responsavel, maquinas).
 function parametrosUrl() {
   const q = new URLSearchParams(window.location.search)
+  const maquinas = q.get('maquinas')
   return {
     linha: q.get('linha') ?? '',
     data: q.get('data') ?? '',
@@ -76,6 +77,8 @@ function parametrosUrl() {
     responsavel: q.get('responsavel') ?? '',
     impressao: q.get('impressao') === '1',
     blocos: q.get('blocos'),
+    // Máquinas da linha escolhidas para o relatório (ids); ausente = todas as medidas no dia
+    maquinas: maquinas === null ? null : maquinas.split(',').filter(Boolean),
   }
 }
 
@@ -89,15 +92,20 @@ export default function Relatorios() {
   const [blocos, setBlocos] = useState<Bloco[]>(() => lerBlocos(urlInicial.blocos))
   const [conteudoAberto, setConteudoAberto] = useState(false)
   const conteudoRef = useRef<HTMLDivElement>(null)
+  // Quais máquinas entram (ids de máquina da linha); nulo = todas as que têm medição finalizada no dia
+  const [maquinasEscolhidas, setMaquinasEscolhidas] = useState<string[] | null>(urlInicial.maquinas)
+  const [maquinasAberto, setMaquinasAberto] = useState(false)
+  const maquinasRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!conteudoAberto) return
+    if (!conteudoAberto && !maquinasAberto) return
     function clique(e: MouseEvent) {
       if (conteudoRef.current && !conteudoRef.current.contains(e.target as Node)) setConteudoAberto(false)
+      if (maquinasRef.current && !maquinasRef.current.contains(e.target as Node)) setMaquinasAberto(false)
     }
     document.addEventListener('mousedown', clique)
     return () => document.removeEventListener('mousedown', clique)
-  }, [conteudoAberto])
+  }, [conteudoAberto, maquinasAberto])
 
   function alternarBloco(b: Bloco) {
     setBlocos(atual => {
@@ -123,11 +131,10 @@ export default function Relatorios() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // A linha com as sessões do dia escolhido, e o detalhe da sessão da máquina de referência
+  // A linha com as sessões do dia escolhido (só entram no relatório medições já finalizadas)
   const [linhaDoDia, setLinhaDoDia] = useState<Linha | null>(null)
-  const [sessao, setSessao] = useState<SessaoDetalheDto | null>(null)
-  // Sessão do dia de cada máquina medida, na ordem da linha (páginas 2 em diante)
-  const [sessoesMaquinas, setSessoesMaquinas] = useState<{ sessao: SessaoDetalheDto; critica: boolean }[]>([])
+  // Sessão do dia de cada máquina com medição finalizada, na ordem da linha (páginas 2 em diante)
+  const [sessoesMaquinas, setSessoesMaquinas] = useState<{ maquinaLinhaId: string; sessao: SessaoDetalheDto; critica: boolean }[]>([])
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   // Instante da emissão (capa) e referência do "até agora" de uma medição em andamento
@@ -180,6 +187,13 @@ export default function Relatorios() {
     carregar()
   }, [clienteId])
 
+  // Trocar de linha ou de dia volta a escolha de máquinas para "todas" (a da URL vale só na abertura)
+  const primeiroRecorteRef = useRef(true)
+  useEffect(() => {
+    if (primeiroRecorteRef.current) { primeiroRecorteRef.current = false; return }
+    setMaquinasEscolhidas(null)
+  }, [linhaId, data])
+
   // Sessões do dia na linha → máquina de referência → detalhe da sessão dela
   useEffect(() => {
     if (!clienteId || !linhaId) return
@@ -192,17 +206,15 @@ export default function Relatorios() {
       try {
         const ls = await linhaService.getLinhasByCliente(id, data)
         const linha = ls.find(l => l.id === linhaId) ?? null
-        const ref = maquinaDeReferencia(linha)
-        // Máquinas medidas no dia, na ordem da linha; a de referência sai da mesma lista
-        const medidas = (linha?.maquinas ?? [])
-          .filter(m => m.ativo && m.sessaoDia)
+        // Máquinas com medição finalizada no dia, na ordem da linha. Medição em andamento não
+        // entra: o relatório é do que já acabou (os números mudariam a cada minuto).
+        const finalizadas = (linha?.maquinas ?? [])
+          .filter(m => m.ativo && m.sessaoDia && !m.sessaoDia.emAndamento)
           .sort((a, b) => a.ordem - b.ordem)
-        const detalhes = await Promise.all(medidas.map(m => sessaoDetalheService.getSessaoDetalhe(m.sessaoDia!.sessaoId)))
+        const detalhes = await Promise.all(finalizadas.map(m => sessaoDetalheService.getSessaoDetalhe(m.sessaoDia!.sessaoId)))
         if (!ativo) return
         setLinhaDoDia(linha)
-        const porMaquina = medidas.map((m, i) => ({ sessao: detalhes[i], critica: m.critica }))
-        setSessoesMaquinas(porMaquina)
-        setSessao(ref ? porMaquina.find(x => x.sessao.sessaoId === ref.sessaoDia!.sessaoId)?.sessao ?? null : null)
+        setSessoesMaquinas(finalizadas.map((m, i) => ({ maquinaLinhaId: m.id, sessao: detalhes[i], critica: m.critica })))
         setEmitidoEm(new Date())
       } catch (e: unknown) {
         if (ativo) setErro(e instanceof Error ? e.message : 'Erro ao carregar a medição')
@@ -221,7 +233,34 @@ export default function Relatorios() {
     return () => cancelAnimationFrame(id)
   }, [carregando, erro, linhaDoDia, sessoesMaquinas])
 
-  const referencia = useMemo(() => maquinaDeReferencia(linhaDoDia), [linhaDoDia])
+  // Máquinas que podem entrar (medição finalizada no dia), as ainda em medição (só o aviso) e
+  // as escolhidas. Mudar de linha ou de dia volta para "todas".
+  const elegiveis = useMemo(
+    () => (linhaDoDia?.maquinas ?? []).filter(m => m.ativo && m.sessaoDia && !m.sessaoDia.emAndamento).sort((a, b) => a.ordem - b.ordem),
+    [linhaDoDia])
+  const emMedicao = useMemo(
+    () => (linhaDoDia?.maquinas ?? []).filter(m => m.ativo && m.sessaoDia?.emAndamento),
+    [linhaDoDia])
+  const escolhidas = useMemo(
+    () => elegiveis.filter(m => maquinasEscolhidas === null || maquinasEscolhidas.includes(m.id)),
+    [elegiveis, maquinasEscolhidas])
+  const todasEscolhidas = escolhidas.length === elegiveis.length
+
+  function alternarMaquina(id: string) {
+    setMaquinasEscolhidas(atual => {
+      const base = atual ?? elegiveis.map(m => m.id)
+      const novo = base.includes(id) ? base.filter(x => x !== id) : [...base, id]
+      return novo.length === elegiveis.length ? null : novo
+    })
+  }
+
+  // A referência (capa) e as páginas saem só das máquinas escolhidas
+  const linhaEscolhida = useMemo(() => (linhaDoDia ? { ...linhaDoDia, maquinas: escolhidas } : null), [linhaDoDia, escolhidas])
+  const referencia = useMemo(() => maquinaDeReferencia(linhaEscolhida), [linhaEscolhida])
+  const sessoesEscolhidas = useMemo(
+    () => sessoesMaquinas.filter(x => escolhidas.some(m => m.id === x.maquinaLinhaId)),
+    [sessoesMaquinas, escolhidas])
+  const sessao = referencia ? sessoesEscolhidas.find(x => x.sessao.sessaoId === referencia.sessaoDia!.sessaoId)?.sessao ?? null : null
   const temMedicao = !!sessao
 
   const dados: DadosMedicao = {
@@ -269,7 +308,11 @@ export default function Relatorios() {
   }
 
   function parametros() {
-    return { linhaId, data, produto: dados.produto, responsavelCliente: dados.responsavelCliente, blocos: blocos.join(',') }
+    return {
+      linhaId, data, produto: dados.produto, responsavelCliente: dados.responsavelCliente, blocos: blocos.join(','),
+      // Só vai quando não são todas: o servidor abre a tela com o mesmo recorte
+      maquinas: todasEscolhidas ? null : escolhidas.map(m => m.id).join(','),
+    }
   }
 
   // Lembra os campos digitados (o mesmo que o Exportar faz) e manda o desktop abrir a mensagem
@@ -332,6 +375,28 @@ export default function Relatorios() {
               obrigatorio
             />
           </div>
+          <div ref={maquinasRef} className="relative flex flex-col gap-1.5">
+            <label className={label}>Máquinas</label>
+            <button onClick={() => setMaquinasAberto(a => !a)} disabled={elegiveis.length === 0} className={`${btnSecondary} h-9`}>
+              {elegiveis.length === 0 ? 'Nenhuma' : todasEscolhidas ? `Todas (${elegiveis.length})` : `${escolhidas.length} de ${elegiveis.length}`} ▾
+            </button>
+            {maquinasAberto && elegiveis.length > 0 && (
+              <div className="absolute top-full left-0 mt-1 z-40 bg-superficie border border-borda-forte shadow-lg p-3 flex flex-col gap-2 w-64">
+                <p className="text-[10px] text-texto-3">Com medição finalizada neste dia</p>
+                {elegiveis.map(m => (
+                  <label key={m.id} className="flex items-center justify-between gap-3 text-xs text-texto cursor-pointer">
+                    <span className="truncate">{m.maquinaNome}</span>
+                    <Switch checked={escolhidas.some(x => x.id === m.id)} onChange={() => alternarMaquina(m.id)} />
+                  </label>
+                ))}
+                {emMedicao.length > 0 && (
+                  <p className="text-[10px] text-amber-600 dark:text-amber-400 border-t border-borda pt-2">
+                    Ainda em medição (entram depois de finalizar): {emMedicao.map(m => m.maquinaNome).join(', ')}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
           <div ref={conteudoRef} className="relative flex flex-col gap-1.5">
             <label className={label}>Conteúdo</label>
             <button onClick={() => setConteudoAberto(a => !a)} className={`${btnSecondary} h-9`}>
@@ -358,7 +423,13 @@ export default function Relatorios() {
                 {exportando ? 'Gerando PDF...' : 'Exportar PDF'}
               </button>
             </div>
-            {!carregando && !temMedicao && <p className="text-[10px] text-texto-3">Sem medição nesse dia</p>}
+            {!carregando && !temMedicao && (
+              <p className="text-[10px] text-texto-3">
+                {elegiveis.length === 0
+                  ? emMedicao.length > 0 ? 'Medição ainda em andamento: o relatório sai depois de finalizar' : 'Sem medição finalizada nesse dia'
+                  : 'Escolha ao menos uma máquina'}
+              </p>
+            )}
             {temMedicao && faltando.length > 0 && (
               <p className="text-[10px] text-amber-600">Preencha: {faltando.join(' e ')}</p>
             )}
@@ -414,12 +485,18 @@ export default function Relatorios() {
                 <SecaoIndicadores sessao={sessao} />
               </>
             ) : (
-              <p className="text-[12pt] text-zinc-500 italic">Nenhuma máquina desta linha foi medida no dia escolhido.</p>
+              <p className="text-[12pt] text-zinc-500 italic">
+                {elegiveis.length === 0 && emMedicao.length > 0
+                  ? 'A medição deste dia ainda está em andamento. O relatório sai depois de finalizada.'
+                  : elegiveis.length === 0
+                    ? 'Nenhuma máquina desta linha teve medição finalizada no dia escolhido.'
+                    : 'Nenhuma máquina escolhida para o relatório.'}
+              </p>
             )}
           </Pagina>
 
           {/* Uma página por máquina medida */}
-          {sessoesMaquinas.map((m, i) => {
+          {sessoesEscolhidas.map((m, i) => {
             const numero = 1 + i
             const partes = partesDaMaquina(blocos)
             const eventos = blocos.includes('linhaTempo') ? eventosCronologicos(m.sessao.eventos) : []

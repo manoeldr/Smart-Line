@@ -138,9 +138,10 @@ Escolha a linha. O dia é o do filtro do topo.
 
 1. Menu **Relatórios** → escolha a **linha** (o dia é o do topo).
 2. Preencha **Produto** e **Responsável do cliente** (o sistema lembra os últimos usados).
-3. Em **Conteúdo**, ligue ou desligue blocos: indicadores, produção por hora, paradas por motivo, paradas por hora, linha do tempo (vem desligada).
-4. Confira o relatório **na própria tela**, já em folhas A4: dados da medição, resumo geral e indicadores da linha; depois uma seção por máquina.
-5. **Exportar PDF**: no programa instalado o arquivo é salvo direto (só a janela "Salvar como"); pelo navegador o PDF é gerado pelo servidor. **Enviar por e-mail** abre o Outlook com o PDF anexado.
+3. Em **Máquinas**, escolha quais entram (vêm todas marcadas). Só aparecem as que têm **medição finalizada** no dia: uma máquina ainda em medição entra depois que a medição for finalizada — a lista avisa quais são.
+4. Em **Conteúdo**, ligue ou desligue blocos: indicadores, produção por hora, paradas por motivo, paradas por hora, linha do tempo.
+5. Confira o relatório **na própria tela**, já em folhas A4: dados da medição, resumo geral e indicadores da linha; depois uma seção por máquina.
+6. **Exportar PDF**: no programa instalado o arquivo é salvo direto (só a janela "Salvar como"); pelo navegador o PDF é gerado pelo servidor. **Enviar por e-mail** abre o Outlook com o PDF anexado.
 
 Se a empresa tiver **folha timbrada**, o Administrador a cadastra em Configurações → Relatório e ela sai de fundo em todas as páginas.
 

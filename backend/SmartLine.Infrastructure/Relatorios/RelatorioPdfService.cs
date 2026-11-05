@@ -46,6 +46,7 @@ public class RelatorioPdfService : IRelatorioPdfService
         consulta["produto"] = p.Produto;
         consulta["responsavel"] = p.ResponsavelCliente;
         consulta["blocos"] = p.Blocos ?? "";
+        if (!string.IsNullOrWhiteSpace(p.Maquinas)) consulta["maquinas"] = p.Maquinas;
         consulta["impressao"] = "1";
         var url = $"{urlBase.TrimEnd('/')}/relatorios?{consulta}";
 

@@ -9,6 +9,8 @@ export interface ParametrosRelatorio {
   responsavelCliente: string
   // Blocos ligados nas páginas das máquinas, separados por vírgula (ver pages/relatorios/blocos.ts)
   blocos: string
+  // Ids das máquinas da linha escolhidas, separados por vírgula; nulo = todas as finalizadas no dia
+  maquinas?: string | null
 }
 
 export const relatorioService = {

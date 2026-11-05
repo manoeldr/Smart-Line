@@ -129,7 +129,7 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 | `GET /api/dashboard/linhas/{linhaId}/geral?inicio=&fim=` | * | Visão Linha: indicadores da máquina crítica, somas, paradas por hora/motivo por máquina. Também alimenta os gauges do Overview. |
 | `GET /api/maquinas-linha/{maquinaLinhaId}/ultima-sessao-detalhe` | * | Detalhe da sessão ativa ou da última. |
 | `GET /api/sessoes/{sessaoId}/detalhe` | * | Detalhe de uma sessão específica (`SessaoDetalheDto`: OEE, fatias de tempo, produção por hora, linha do tempo, trechos sem comunicação, `IntervaloMedioExternasMs`). |
-| `POST /api/relatorios/pdf` | * | Gera o PDF da tela de Relatórios no servidor (Edge/Chrome headless) a partir de `{ linhaId, data, produto, responsavelCliente, blocos }`. |
+| `POST /api/relatorios/pdf` | * | Gera o PDF da tela de Relatórios no servidor (Edge/Chrome headless) a partir de `{ linhaId, data, produto, responsavelCliente, blocos, maquinas? }` (`maquinas` = ids das máquinas da linha escolhidas, separados por vírgula; ausente = todas as com medição finalizada no dia). |
 
 ### Exportação e importação
 
