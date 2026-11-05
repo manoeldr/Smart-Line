@@ -77,4 +77,46 @@ public class SenhaDesenvolvedorTests : IDisposable
         Assert.NotNull(await auth.LoginAsync("admin", "admin123"));
         Assert.Null(await auth.LoginAsync("admin", "errada"));
     }
+
+    [Fact]
+    public void CodigoDeRecuperacao_MudaComMacLoginEDia_ESeparadoresNaoImportam()
+    {
+        using var db = _banco.NovoContexto();
+        var licenca = new LicencaService(db);
+        var dia = new DateOnly(2026, 11, 5);
+
+        var a = licenca.GerarCodigoRecuperacao("00-11-22-33-44-AA", "Joao.Silva", dia);
+        Assert.Matches("^[0-9A-F]{4}(-[0-9A-F]{4}){5}$", a);
+        Assert.Equal(a, licenca.GerarCodigoRecuperacao("001122:3344aa", " joao.silva ", dia));
+        Assert.NotEqual(a, licenca.GerarCodigoRecuperacao("00-11-22-33-44-AA", "maria", dia));
+        Assert.NotEqual(a, licenca.GerarCodigoRecuperacao("00-11-22-33-44-AA", "joao.silva", dia.AddDays(1)));
+        Assert.NotEqual(a, licenca.GerarCodigoRecuperacao("00-11-22-33-44-AB", "joao.silva", dia));
+        Assert.NotEqual(a, licenca.GerarSenhaDesenvolvedor("00-11-22-33-44-AA"));
+    }
+
+    [Fact]
+    public async Task EsqueciMinhaSenha_TrocaComOCodigoDoDia_ERecusaORestante()
+    {
+        await using var db = _banco.NovoContexto();
+        var licenca = new LicencaService(db);
+        var auth = new AuthService(db, _config, licenca);
+
+        // Código errado, login inexistente ou Desenvolvedor: nada muda
+        Assert.False(await auth.RedefinirSenhaComCodigoAsync("admin", "0000-0000-0000-0000-0000-0000", "nova"));
+        Assert.False(await auth.RedefinirSenhaComCodigoAsync("ninguem", "0000-0000-0000-0000-0000-0000", "nova"));
+        Assert.NotNull(await auth.LoginAsync("admin", "admin123"));
+
+        var mac = licenca.ObterMacsFisicos().FirstOrDefault(m => m != "SEM-MAC-DETECTADO");
+        if (mac is null) return; // o computador de teste pode não ter placa física
+
+        var hoje = DateOnly.FromDateTime(DateTime.Now);
+        Assert.False(await auth.RedefinirSenhaComCodigoAsync("desenvolvedor", licenca.GerarCodigoRecuperacao(mac, "desenvolvedor", hoje), "nova"));
+        Assert.False(await auth.RedefinirSenhaComCodigoAsync("admin", licenca.GerarCodigoRecuperacao(mac, "admin", hoje.AddDays(-2)), "nova"));
+
+        // O de hoje (digitado em minúsculas) troca a senha; o de ontem também vale
+        Assert.True(await auth.RedefinirSenhaComCodigoAsync("admin", licenca.GerarCodigoRecuperacao(mac, "admin", hoje).ToLowerInvariant(), "nova-senha"));
+        Assert.Null(await auth.LoginAsync("admin", "admin123"));
+        Assert.NotNull(await auth.LoginAsync("admin", "nova-senha"));
+        Assert.True(await auth.RedefinirSenhaComCodigoAsync("admin", licenca.GerarCodigoRecuperacao(mac, "admin", hoje.AddDays(-1)), "outra"));
+    }
 }

@@ -24,6 +24,19 @@ public interface ILicencaService
 
     /// <summary>A senha informada é a do Desenvolvedor para alguma placa física deste computador?</summary>
     bool SenhaDesenvolvedorValida(string senha);
+
+    /// <summary>
+    /// Código de recuperação de senha (05/11): o suporte gera para um computador (MAC), um login e
+    /// um dia; o usuário digita em "Esqueci minha senha" e define a senha nova. Derivado do segredo
+    /// da licença, no mesmo formato da chave — nada passa pela rede nem fica no banco.
+    /// </summary>
+    string GerarCodigoRecuperacao(string macAddress, string login, DateOnly dia);
+
+    /// <summary>
+    /// O código vale para este login numa placa física deste computador, hoje ou ontem (folga
+    /// para a virada da meia-noite entre gerar e digitar)?
+    /// </summary>
+    bool CodigoRecuperacaoValido(string login, string codigo);
 }
 
 public record LicencaStatusDto(bool Ativa, string MacAddress);

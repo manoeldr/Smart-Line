@@ -149,6 +149,21 @@ public class LicencaService : ILicencaService
         return ObterMacsFisicos().Any(mac => GerarSenhaDesenvolvedor(mac) == informada);
     }
 
+    public string GerarCodigoRecuperacao(string macAddress, string login, DateOnly dia) =>
+        Derivar($"recuperacao|{Normalizar(macAddress)}|{NormalizarLogin(login)}|{dia:yyyy-MM-dd}");
+
+    public bool CodigoRecuperacaoValido(string login, string codigo)
+    {
+        if (string.IsNullOrWhiteSpace(login) || string.IsNullOrWhiteSpace(codigo)) return false;
+        var informado = NormalizarChave(codigo);
+        // O dia é o do computador (o mesmo relógio que o suporte vê ao gerar).
+        var hoje = DateOnly.FromDateTime(DateTime.Now);
+        var dias = new[] { hoje, hoje.AddDays(-1) };
+        return ObterMacsFisicos().Any(mac => dias.Any(d => GerarCodigoRecuperacao(mac, login, d) == informado));
+    }
+
+    private static string NormalizarLogin(string login) => login.Trim().ToLowerInvariant();
+
     private static string Normalizar(string macAddress) => macAddress.ToUpperInvariant().Replace(":", "").Replace("-", "");
 
     // HMAC-SHA256 com o segredo, 24 hex em 6 grupos de 4 — o mesmo formato da chave de licença.

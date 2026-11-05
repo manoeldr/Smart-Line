@@ -41,6 +41,8 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 | `GET /api/licenca/status` | — | `{ ativa, macAddress }`. Também usado pela estação para testar o servidor. |
 | `POST /api/licenca/ativar` | — | `{ chave }` — aceita se bater com qualquer placa física do PC. |
 | `POST /api/auth/login` | — | Login. |
+| `POST /api/auth/recuperar-senha` | — | `{ login, codigo, novaSenha }`: troca a senha com o código de recuperação do dia (`ILicencaService.GerarCodigoRecuperacao(mac, login, dia)` = HMAC do segredo com `recuperacao|MAC|login|yyyy-MM-dd`; aceita hoje e ontem, qualquer placa física). Uma resposta de erro só. Não vale para Desenvolvedor. |
+| `POST /api/dev/licenca/codigo-recuperacao` | Dev | `{ macAddress, login }` → código de hoje para aquela instalação (o mesmo do `LicenseGenerator <MAC> <login>`). |
 
 ### Painel de fábrica (sem login)
 

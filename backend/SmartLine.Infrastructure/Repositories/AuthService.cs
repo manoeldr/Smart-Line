@@ -53,6 +53,21 @@ public class AuthService : IAuthService
         return new LoginResultado(token, dto);
     }
 
+    public async Task<bool> RedefinirSenhaComCodigoAsync(string login, string codigo, string novaSenha)
+    {
+        if (string.IsNullOrWhiteSpace(novaSenha))
+            return false;
+        var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Login == login && u.Ativo);
+        if (usuario is null || usuario.Nivel == SmartLine.Core.Enums.NivelUsuario.Desenvolvedor)
+            return false;
+        if (!_licenca.CodigoRecuperacaoValido(usuario.Login, codigo))
+            return false;
+
+        usuario.SenhaHash = BCrypt.Net.BCrypt.HashPassword(novaSenha);
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
     private string GerarToken(SmartLine.Core.Entities.Tenant.Usuario usuario)
     {
         var secret = Environment.GetEnvironmentVariable("JWT_SECRET")

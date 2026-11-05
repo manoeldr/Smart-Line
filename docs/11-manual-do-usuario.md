@@ -18,7 +18,8 @@ Os dados entram de duas formas: **Manual** (um auditor registra na tela) ou **Io
 1. Abra o **Smart Line Scan** pelo ícone (engrenagem preta) ou pelo endereço que o responsável passou.
 2. Informe **login e senha**. O acesso dura 8 horas; depois disso o sistema pede o login de novo e volta para onde você estava.
 3. Se aparecer uma tela de **ativação** pedindo uma chave, o computador ainda não foi liberado: fale com o suporte.
-4. Numa **estação** (computador que usa os dados do servidor): o programa sempre abre no modo local; para trabalhar no servidor, vá em Configurações → Servidor → "Conectar-se a um servidor" (o endereço já vem preenchido) → Salvar: a tela troca na hora. Vale até fechar o programa; para voltar antes, clique no status do servidor no topo → "Desconectar". Se o servidor não responder, o programa avisa e abre no modo local mesmo assim.
+4. **Esqueceu a senha?** Um Administrador troca em Configurações → Usuários. Sem Administrador por perto, clique em **Esqueci minha senha** na tela de login: informe ao suporte o seu **login** e o **código do computador** que aparece ali; o suporte devolve um **código de recuperação**, que vale só naquele dia. Digite o código, a senha nova e pronto — tudo sem internet.
+5. Numa **estação** (computador que usa os dados do servidor): o programa sempre abre no modo local; para trabalhar no servidor, vá em Configurações → Servidor → "Conectar-se a um servidor" (o endereço já vem preenchido) → Salvar: a tela troca na hora. Vale até fechar o programa; para voltar antes, clique no status do servidor no topo → "Desconectar". Se o servidor não responder, o programa avisa e abre no modo local mesmo assim.
 
 ### Níveis de acesso
 | Nível | Pode |

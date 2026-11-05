@@ -32,6 +32,9 @@ public class LicencaDesenvolvedorController : ControllerBase
     public sealed record SituacaoLicencaDevDto(bool LicencaAtiva, string MacPreferido, IReadOnlyList<string> MacsFisicos, string SenhaDesenvolvedor);
     public sealed record GerarChaveRequest(string MacAddress);
     public sealed record ChaveGeradaDto(string MacAddress, string Chave, string SenhaDesenvolvedor);
+    public sealed record CodigoRecuperacaoRequest(string MacAddress, string Login);
+    /// <param name="ValidoEm">Dia (do relógio do suporte) para o qual o código vale; a instalação aceita hoje e ontem.</param>
+    public sealed record CodigoRecuperacaoDto(string MacAddress, string Login, string Codigo, string ValidoEm);
 
     [HttpGet]
     public async Task<ActionResult<SituacaoLicencaDevDto>> Situacao()
@@ -49,6 +52,24 @@ public class LicencaDesenvolvedorController : ControllerBase
 
         var mac = MacAddress.Normalizar(pedido.MacAddress);
         return new ChaveGeradaDto(mac, _licenca.GerarChaveEsperada(mac), _licenca.GerarSenhaDesenvolvedor(mac));
+    }
+
+    /// <summary>
+    /// Código de recuperação de senha do dia, para um computador (MAC) e um login: o usuário
+    /// digita em "Esqueci minha senha" na tela de login daquela instalação.
+    /// </summary>
+    [HttpPost("codigo-recuperacao")]
+    public ActionResult<CodigoRecuperacaoDto> CodigoRecuperacao([FromBody] CodigoRecuperacaoRequest pedido)
+    {
+        if (!MacAddress.EhValido(pedido.MacAddress))
+            return BadRequest(new { mensagem = "Informe o MAC com 12 caracteres hexadecimais (ex.: 00-11-22-33-44-AA)." });
+        var login = pedido.Login?.Trim() ?? "";
+        if (login.Length == 0)
+            return BadRequest(new { mensagem = "Informe o login do usuário que esqueceu a senha." });
+
+        var mac = MacAddress.Normalizar(pedido.MacAddress);
+        var hoje = DateOnly.FromDateTime(DateTime.Now);
+        return new CodigoRecuperacaoDto(mac, login, _licenca.GerarCodigoRecuperacao(mac, login, hoje), hoje.ToString("yyyy-MM-dd"));
     }
 
     // ── Caderninho de instalações ────────────────────────────────────────────────────────

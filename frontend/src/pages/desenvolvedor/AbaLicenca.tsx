@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react'
 import {
   desenvolvedorService,
   type ChaveGeradaDto,
+  type CodigoRecuperacaoDto,
   type InstalacaoRegistradaDto,
   type SituacaoLicencaDevDto,
 } from '../../services/desenvolvedorService'
@@ -66,6 +67,24 @@ export default function AbaLicenca() {
       setErro(mensagemErro(e, 'Não foi possível gerar a chave.'))
     } finally {
       setGerando(false)
+    }
+  }
+
+  // ── Código de recuperação de senha ("Esqueci minha senha" na tela de login do cliente) ──
+  const [loginRecuperacao, setLoginRecuperacao] = useState('')
+  const [codigo, setCodigo] = useState<CodigoRecuperacaoDto | null>(null)
+  const [gerandoCodigo, setGerandoCodigo] = useState(false)
+
+  async function gerarCodigo() {
+    setGerandoCodigo(true)
+    setErro(null)
+    setCopiado(null)
+    try {
+      setCodigo(await desenvolvedorService.gerarCodigoRecuperacao(macLimpo, loginRecuperacao.trim()))
+    } catch (e) {
+      setErro(mensagemErro(e, 'Não foi possível gerar o código.'))
+    } finally {
+      setGerandoCodigo(false)
     }
   }
 
@@ -171,7 +190,7 @@ export default function AbaLicenca() {
             <input
               className={`${inputBase} font-mono`}
               value={mac}
-              onChange={e => { setMac(e.target.value); setChave(null); setCopiado(null) }}
+              onChange={e => { setMac(e.target.value); setChave(null); setCodigo(null); setCopiado(null) }}
               onKeyDown={e => { if (e.key === 'Enter' && macValido && !gerando) gerar() }}
               placeholder="00-11-22-33-44-AA"
               autoFocus
@@ -214,6 +233,43 @@ export default function AbaLicenca() {
             )}
           </div>
         )}
+
+        {/* Senha esquecida: código do dia para o MAC acima e um login; o usuário digita em "Esqueci minha senha" */}
+        <div className="border-t border-borda pt-3 flex flex-col gap-2">
+          <p className="text-xs font-medium text-texto">Código de recuperação de senha</p>
+          <p className="text-xs text-texto-2">
+            Para quem esqueceu a senha num computador sem acesso a um Administrador: com o MAC acima e o login,
+            gera o código de hoje. O usuário clica em "Esqueci minha senha" na tela de login, digita o código e a senha nova.
+          </p>
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <label className={labelClass}>Login do usuário</label>
+              <input
+                className={inputBase}
+                value={loginRecuperacao}
+                onChange={e => { setLoginRecuperacao(e.target.value); setCodigo(null) }}
+                onKeyDown={e => { if (e.key === 'Enter' && macValido && loginRecuperacao.trim() && !gerandoCodigo) gerarCodigo() }}
+                placeholder="ex.: joao.silva"
+              />
+            </div>
+            <button onClick={gerarCodigo} disabled={!macValido || !loginRecuperacao.trim() || gerandoCodigo} className={btnPrimarySm}>
+              {gerandoCodigo ? 'Gerando...' : 'Gerar código'}
+            </button>
+          </div>
+          {codigo && (
+            <div className="bg-superficie-2 p-3 flex flex-col gap-1">
+              <p className="text-[10px] text-texto-3">
+                Login "{codigo.login}" · MAC {formatarMac(codigo.macAddress)} · vale hoje ({new Date(codigo.validoEm + 'T00:00:00').toLocaleDateString('pt-BR')}) e até a virada de amanhã
+              </p>
+              <div className="flex items-center gap-3">
+                <p className="font-mono text-base text-texto select-all">{codigo.codigo}</p>
+                <button onClick={() => copiar(codigo.codigo, 'codigo')} className={btnSecondarySm}>
+                  {copiado === 'codigo' ? 'Copiado' : 'Copiar'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {situacao && (

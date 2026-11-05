@@ -13,4 +13,6 @@ interface LoginResponse {
 
 export const authService = {
   login: (data: LoginRequest) => api.post<LoginResponse>('/auth/login', data),
+  // "Esqueci minha senha": o código do dia vem do suporte (gerado para este computador e este login)
+  recuperarSenha: (data: { login: string; codigo: string; novaSenha: string }) => api.post<void>('/auth/recuperar-senha', data),
 }

@@ -94,6 +94,15 @@ export interface ChaveGeradaDto {
   senhaDesenvolvedor: string
 }
 
+// Código de recuperação de senha de um usuário num computador, para o dia de hoje
+export interface CodigoRecuperacaoDto {
+  macAddress: string
+  login: string
+  codigo: string
+  // "yyyy-mm-dd" do dia para o qual vale (a instalação aceita hoje e ontem)
+  validoEm: string
+}
+
 // Uma instalação no caderninho do suporte (Desenvolvedor → Licença). Só identificação e MAC
 // ficam guardados: chave e senha vêm derivadas do MAC a cada listagem.
 export interface InstalacaoRegistradaDto {
@@ -143,6 +152,8 @@ export const desenvolvedorService = {
 
   licenca: () => api.get<SituacaoLicencaDevDto>('/dev/licenca'),
   gerarChave: (macAddress: string) => api.post<ChaveGeradaDto>('/dev/licenca/gerar', { macAddress }),
+  gerarCodigoRecuperacao: (macAddress: string, login: string) =>
+    api.post<CodigoRecuperacaoDto>('/dev/licenca/codigo-recuperacao', { macAddress, login }),
   instalacoes: () => api.get<InstalacaoRegistradaDto[]>('/dev/licenca/instalacoes'),
   salvarInstalacao: (req: SalvarInstalacaoRequest) =>
     api.post<InstalacaoRegistradaDto>('/dev/licenca/instalacoes', req),
