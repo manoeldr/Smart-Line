@@ -85,7 +85,7 @@ dotnet ef migrations add <NomeDaMigration> --project SmartLine.Infrastructure --
 A migration é aplicada sozinha na próxima subida. Regras:
 - Nome em PascalCase descrevendo o que muda (`EmailDoUsuario`, `SemComunicacaoNaProducao`).
 - Enums são `int`: valores novos sempre no **fim** do enum.
-- Cópia/transformação de dados existentes vai no `Up()` da migration (o Claude ajusta depois do `add`, se preciso).
+- Cópia/transformação de dados existentes vai no `Up()` da migration (o Claude ajusta depois do `add`, se preciso). **Exceção:** quando a mesma migration altera uma coluna (`AlterColumn`, ex.: tornar anulável), no SQLite o EF reconstrói a tabela só no **fim** da migration e um `Sql()` na mesma migration roda antes, contra a tabela velha (deu `NOT NULL constraint failed` em 04/11). Nesse caso o `UPDATE` vai numa **segunda migration** só de dados, escrita à mão (copiar o `.Designer.cs` da anterior trocando o id e o nome da classe).
 - Conferir `SmartLineDbContextModelSnapshot.cs` no diff.
 - Mapeamento das entidades da coleta em `Data/Configurations/ColetaAutomaticaConfiguration.cs`; o resto por convenção.
 

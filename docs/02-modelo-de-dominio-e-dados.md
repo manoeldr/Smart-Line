@@ -53,7 +53,7 @@ erDiagram
 | Entidade | Campos relevantes | Notas |
 |---|---|---|
 | `Maquina` | `Nome`, `Fabricante`, `Descricao`, `Ativo` | O "tipo" de máquina. A mesma `Maquina` pode estar em várias linhas/clientes. |
-| `MotivoParada` | `MaquinaId?`, `Nome` (≤ 28 caracteres, cortado em `MaquinaService.LimitarNome`), `Tipo` (`Interna`/`Externa`/`Planejada`), `Ativo` | Interno/externo pertencem a uma máquina. Planejado (04/11) é da instalação inteira: `MaquinaId` nulo, lista única em Configurações → Geral (migration `MotivosPlanejadosGlobais` soltou os antigos da máquina). Remover = `Ativo = false`. |
+| `MotivoParada` | `MaquinaId?`, `Nome` (≤ 28 caracteres, cortado em `MaquinaService.LimitarNome`), `Tipo` (`Interna`/`Externa`/`Planejada`), `Ativo` | Interno/externo pertencem a uma máquina. Planejado (04/11) é da instalação inteira: `MaquinaId` nulo, lista única em Configurações → Geral (migrations `MotivosPlanejadosGlobais` (coluna anulável) e `MotivosPlanejadosSoltosDaMaquina` (só dados: solta os antigos da máquina — no SQLite o EF reconstrói a tabela no fim da migration, então o UPDATE precisa vir numa migration separada)). Remover = `Ativo = false`. |
 | `CampoMaquina` | `Nome`, `Unidade`, `Ordem`, `Ativo` | Campos extras da coleta Manual (temperatura, pressão…). |
 | `TipoMedicao` / `Medicao` | — | Legado; sem uso nas telas atuais. Candidato a remoção numa migration futura. |
 | `TextoEntradaWise` | `MaquinaId`, `Canal` (S1–S8), `Nome`, `TextoAtivo`, `TextoNormal` | Como a tela chama cada entrada do WISE naquela máquina. |

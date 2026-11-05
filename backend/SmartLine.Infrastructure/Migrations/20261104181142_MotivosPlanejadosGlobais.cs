@@ -23,23 +23,11 @@ namespace SmartLine.Infrastructure.Migrations
                 name: "IX_MotivosParada_Tipo_Ativo",
                 table: "MotivosParada",
                 columns: new[] { "Tipo", "Ativo" });
-
-            // Os motivos planejados existiam por máquina (compartilhados pela linha na tela);
-            // agora são uma lista só da instalação: soltam da máquina. Tipo 2 = Planejada.
-            migrationBuilder.Sql("""
-                UPDATE "MotivosParada" SET "MaquinaId" = NULL WHERE "Tipo" = 2;
-                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            // Sem máquina dona o planejado não cabe no modelo antigo: sai (as paradas que o usam ficam sem motivo).
-            migrationBuilder.Sql("""
-                UPDATE "Paradas" SET "MotivoId" = NULL WHERE "MotivoId" IN (SELECT "Id" FROM "MotivosParada" WHERE "MaquinaId" IS NULL);
-                DELETE FROM "MotivosParada" WHERE "MaquinaId" IS NULL;
-                """);
-
             migrationBuilder.DropIndex(
                 name: "IX_MotivosParada_Tipo_Ativo",
                 table: "MotivosParada");
