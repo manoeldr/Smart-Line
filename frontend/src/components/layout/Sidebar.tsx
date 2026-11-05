@@ -51,10 +51,13 @@ export default function Sidebar() {
 
   // Rótulo do item: some quando recolhido (o ícone ganha a dica)
   const rotulo = (texto: string) => (recolhida ? null : <span className="truncate">{texto}</span>)
-  // Título do grupo; com o menu recolhido vira só uma linha fina entre os grupos (o primeiro não tem)
-  const secao = (texto: string, primeira = false) => recolhida
-    ? (primeira ? null : <div className="border-t border-borda mx-2 mb-2" />)
-    : <p className="px-2 pb-1 text-[10px] font-medium uppercase tracking-widest text-texto-3">{texto}</p>
+  // Título do grupo com uma linha ao lado ("OPERAÇÃO ———"); com o menu recolhido fica só a linha
+  const secao = (texto: string) => (
+    <div className="flex items-center gap-2 px-2 pb-1.5">
+      {!recolhida && <span className="text-[10px] font-medium uppercase tracking-widest text-texto-3 whitespace-nowrap">{texto}</span>}
+      <span className="flex-1 border-t border-borda" />
+    </div>
+  )
 
   function handleLogout() {
     logout()
@@ -87,7 +90,7 @@ export default function Sidebar() {
 
         {/* Operação: o que a pessoa faz (apontar a medição, tirar o relatório) */}
         <div>
-          {secao('Operação', true)}
+          {secao('Operação')}
           <NavLink to="/medicao" className={link} title="Medição">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M2 12h3l3-9 4 18 3-9h3"/>
@@ -103,7 +106,7 @@ export default function Sidebar() {
         </div>
 
         {/* Monitoramento: o que a pessoa acompanha (ao vivo e por período) */}
-        <div className={recolhida ? 'mt-2' : 'mt-4'}>
+        <div className="mt-4">
           {secao('Monitoramento')}
           <NavLink to="/overview" className={link} title="Overview">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
