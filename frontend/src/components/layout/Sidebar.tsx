@@ -53,7 +53,7 @@ export default function Sidebar() {
   const rotulo = (texto: string) => (recolhida ? null : <span className="truncate">{texto}</span>)
   // Título do grupo com uma linha ao lado ("OPERAÇÃO ———"); com o menu recolhido fica só a linha
   const secao = (texto: string) => (
-    <div className="flex items-center gap-2 px-2 pb-1.5">
+    <div className={`flex items-center gap-2 px-2 ${recolhida ? 'py-2.5' : 'pb-1.5'}`}>
       {!recolhida && <span className="text-[10px] font-medium uppercase tracking-widest text-texto-3 whitespace-nowrap">{texto}</span>}
       <span className="flex-1 border-t border-borda" />
     </div>
@@ -106,7 +106,7 @@ export default function Sidebar() {
         </div>
 
         {/* Monitoramento: o que a pessoa acompanha (ao vivo e por período) */}
-        <div className="mt-4">
+        <div className={recolhida ? '' : 'mt-4'}>
           {secao('Monitoramento')}
           <NavLink to="/overview" className={link} title="Overview">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
