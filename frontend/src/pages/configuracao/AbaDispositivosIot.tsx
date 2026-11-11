@@ -14,12 +14,18 @@ import PingModal from '../../modals/PingModal'
 import WiseModal from '../../modals/WiseModal'
 import ConfirmModal from '../../components/ConfirmModal'
 import SituacaoWiseTexto from '../../components/iot/SituacaoWiseTexto'
+import { conexaoDoWise } from '../../components/iot/situacaoWise'
 import { ipValido } from '../../components/iot/situacaoWise'
 import { tempoDesde } from '../../utils/tempo'
+import SinalWiseTexto from '../../components/iot/SinalWiseTexto'
 import { btnPrimarySm, btnSecondarySm, btnIcon, btnIconDanger } from '../../styles/buttons'
 import { inputBase } from '../../styles/inputs'
 import { cardPadded } from '../../styles/cards'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow, tableBodyCell, tableBodyCellMuted, tableActionsCell } from '../../styles/tables'
+import Carregando from '../../components/Carregando'
+
+// Cabeçalho centralizado (a tabela de cadastrados alinha tudo ao centro)
+const cabecalho = `${tableHeadCell} !text-center`
 
 const INTERVALO_MS = 5000
 
@@ -237,33 +243,35 @@ export default function AbaDispositivosIot() {
         </div>
 
         {!carregado ? (
-          <p className="text-xs text-texto-3">Carregando...</p>
+          <Carregando tamanho={16} />
         ) : cadastrados.length === 0 ? (
           <p className="text-xs text-texto-3">Nenhum WISE cadastrado.</p>
         ) : (
           <table className={table}>
             <thead>
+              {/* Nesta tabela tudo é centralizado embaixo do título (pedido de 11/11) */}
               <tr className={tableHeadRow}>
-                <th className={tableHeadCell}>Nome</th>
-                <th className={tableHeadCell}>IP</th>
-                <th className={tableHeadCell}>Identificação</th>
-                <th className={tableHeadCell}>Conexão</th>
-                <th className={tableHeadCell}>Última mensagem</th>
-                <th className={tableHeadCell}>Medição</th>
+                <th className={cabecalho}>Nome</th>
+                <th className={cabecalho}>IP</th>
+                <th className={cabecalho}>Identificação</th>
+                <th className={cabecalho}>Conexão</th>
+                <th className={cabecalho}>Última mensagem</th>
+                <th className={cabecalho}>Medição</th>
+                <th className={cabecalho} title="Qualidade do sinal Wi‑Fi entre o WISE e o roteador, lida do aparelho a cada minuto">Qualidade de Sinal</th>
                 <th className="py-2" />
               </tr>
             </thead>
             <tbody>
               {cadastrados.map(w => (
                 <tr key={w.enderecoIp} className={tableBodyRow}>
-                  <td className={tableBodyCell}>{w.nome || <span className="text-texto-3">—</span>}</td>
-                  <td className={tableBodyCell}>{w.enderecoIp}</td>
-                  <td className={tableBodyCellMuted}>{w.clientId || '—'}</td>
-                  <td className="py-2.5 pr-4">
-                    <SituacaoWiseTexto situacao={w.conectado ? 'Conectado' : 'Desconectado'} />
+                  <td className={`${tableBodyCell} text-center`}>{w.nome || <span className="text-texto-3">—</span>}</td>
+                  <td className={`${tableBodyCell} text-center`}>{w.enderecoIp}</td>
+                  <td className={`${tableBodyCellMuted} text-center`}>{w.clientId || '—'}</td>
+                  <td className="py-2.5 pl-2 pr-4 text-center">
+                    <SituacaoWiseTexto situacao={conexaoDoWise(w)} />
                   </td>
-                  <td className={tableBodyCellMuted}>{tempoDesde(w.ultimaMensagemUtc, agora)}</td>
-                  <td className={tableBodyCellMuted}>
+                  <td className={`${tableBodyCellMuted} text-center`}>{tempoDesde(w.ultimaMensagemUtc, agora)}</td>
+                  <td className={`${tableBodyCellMuted} text-center`}>
                     {w.medicao ? (
                       <>
                         <span className="text-accent-600 dark:text-accent-400">{w.medicao.maquina}</span>
@@ -274,6 +282,9 @@ export default function AbaDispositivosIot() {
                     ) : (
                       'livre'
                     )}
+                  </td>
+                  <td className="py-2.5 pl-2 pr-4 text-xs text-center">
+                    <SinalWiseTexto nivel={w.sinalNivel} lidoEmUtc={w.sinalLidoEmUtc} erro={w.sinalErro} agora={agora} />
                   </td>
                   <td className={tableActionsCell}>
                     {acoesDiagnostico(w)}
@@ -319,7 +330,7 @@ export default function AbaDispositivosIot() {
                   <td className={tableBodyCell}>{w.enderecoIp}</td>
                   <td className={tableBodyCellMuted}>{w.clientId || '—'}</td>
                   <td className="py-2.5 pr-4">
-                    <SituacaoWiseTexto situacao={w.conectado ? 'Conectado' : 'Desconectado'} />
+                    <SituacaoWiseTexto situacao={conexaoDoWise(w)} />
                   </td>
                   <td className={tableBodyCellMuted}>{tempoDesde(w.ultimaMensagemUtc, agora)}</td>
                   <td className={tableActionsCell}>

@@ -83,6 +83,10 @@ builder.Services.AddSingleton<SmartLine.Iot.Rede.ITestePing, SmartLine.Iot.Rede.
 // Zera os contadores do WISE (pela interface HTTP dele) ao iniciar cada medição.
 builder.Services.AddSingleton(SmartLine.Iot.Rede.OpcoesHttpWise.LerDoAmbiente());
 builder.Services.AddSingleton<SmartLine.Iot.Rede.ZeradorContadoresWise>();
+// Sinal Wi-Fi de cada WISE cadastrado (GET /wlan_value), lido a cada minuto para a tela de Dispositivos IoT.
+builder.Services.AddSingleton<SmartLine.Iot.Rede.ILeitorSinalWise, SmartLine.Iot.Rede.LeitorSinalWise>();
+builder.Services.AddSingleton<SmartLine.Iot.Rede.MonitorSinalWise>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SmartLine.Iot.Rede.MonitorSinalWise>());
 // WISE simulado dentro do backend é zerado direto, sem HTTP; o real vai pela rede.
 builder.Services.AddSingleton<SmartLine.Iot.Rede.IZeradorContadoresWise>(sp => new SmartLine.Iot.Rede.ZeradorComSimulador(
     sp.GetRequiredService<SmartLine.Iot.Simulacao.SimuladorWise>(),

@@ -15,6 +15,10 @@ namespace SmartLine.Iot.Coleta;
 /// <param name="UltimaMensagemUtc">A mais recente conhecida: em memória, ou a anotada na coleta.</param>
 /// <param name="Mensagens">Mensagens recebidas desde que o backend subiu.</param>
 /// <param name="Medicao">Coleta em andamento com este WISE; nulo = livre.</param>
+/// <param name="SinalNivel">Qualidade do sinal Wi‑Fi lida do próprio WISE: 0 (nenhum) a 5 (máximo); nulo = ainda não lida ou falhou.</param>
+/// <param name="SinalLidoEmUtc">Quando o sinal foi lido com sucesso pela última vez.</param>
+/// <param name="SinalErro">Por que a última leitura do sinal falhou; nulo quando deu certo.</param>
+/// <param name="NaRede">O WISE respondeu pela rede na última rodada (HTTP do sinal) — ligado, mas talvez ainda sem conectar no broker ("conectando").</param>
 public sealed record WiseDto(
     Guid? Id,
     string EnderecoIp,
@@ -23,7 +27,11 @@ public sealed record WiseDto(
     string? ClientId,
     DateTime? UltimaMensagemUtc,
     long Mensagens,
-    MedicaoDoWiseDto? Medicao)
+    MedicaoDoWiseDto? Medicao,
+    int? SinalNivel = null,
+    DateTime? SinalLidoEmUtc = null,
+    string? SinalErro = null,
+    bool NaRede = false)
 {
     public bool Cadastrado => Id is not null;
 }
@@ -55,7 +63,8 @@ public static class ListaWise
         IEnumerable<WiseCadastradoDto> cadastrados,
         IEnumerable<ConexaoMqtt> conexoes,
         IEnumerable<WiseVisto> vistos,
-        IEnumerable<WiseEmMedicao> emMedicao)
+        IEnumerable<WiseEmMedicao> emMedicao,
+        IReadOnlyDictionary<string, Rede.SinalWiseDto>? sinais = null)
     {
         var porIpCadastro = cadastrados.GroupBy(c => c.EnderecoIp).ToDictionary(g => g.Key, g => g.First());
         var porIpConexao = conexoes.GroupBy(c => c.EnderecoIp).ToDictionary(g => g.Key, g => g.First());
@@ -74,6 +83,7 @@ public static class ListaWise
                 var conexao = porIpConexao.GetValueOrDefault(ip);
                 var visto = porIpVisto.GetValueOrDefault(ip);
                 var medicao = porIpMedicao.GetValueOrDefault(ip);
+                var sinal = sinais?.GetValueOrDefault(ip);
                 return new WiseDto(
                     cadastro?.Id,
                     ip,
@@ -82,7 +92,11 @@ public static class ListaWise
                     conexao?.ClientId ?? visto?.ClientId,
                     MaisRecente(visto?.UltimaMensagemUtc, medicao?.UltimaMensagemEmUtc),
                     visto?.Mensagens ?? 0,
-                    medicao is null ? null : MedicaoDoWiseDto.De(medicao));
+                    medicao is null ? null : MedicaoDoWiseDto.De(medicao),
+                    sinal?.Nivel,
+                    sinal?.LidoEmUtc,
+                    sinal?.Erro,
+                    sinal is { Erro: null, LidoEmUtc: not null });
             })
             .OrderBy(w => w.EnderecoIp, ComparadorIp.Instancia)
             .ToList();

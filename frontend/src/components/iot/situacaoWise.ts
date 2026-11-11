@@ -15,9 +15,15 @@ export interface SituacaoDoIp {
   wise: WiseDto | null
 }
 
+// Conexão de um WISE: conectado (MQTT aberto), conectando (responde na rede pelo HTTP do sinal,
+// mas ainda não abriu a conexão no broker — ligando, Wi‑Fi voltando) ou desconectado.
+export function conexaoDoWise(w: { conectado: boolean; naRede?: boolean }): SituacaoWise {
+  return w.conectado ? 'Conectado' : w.naRede ? 'Conectando' : 'Desconectado'
+}
+
 // Em uso vale mais que a conexão: o WISE de outra medição não pode ser usado, conectado ou não.
 export function situacaoDoIp(ip: string, wises: WiseDto[]): SituacaoDoIp {
   const wise = wises.find(w => w.enderecoIp === ip.trim()) ?? null
-  const situacao: SituacaoWise = wise?.medicao ? 'EmUso' : wise?.conectado ? 'Conectado' : 'Desconectado'
+  const situacao: SituacaoWise = wise?.medicao ? 'EmUso' : wise ? conexaoDoWise(wise) : 'Desconectado'
   return { situacao, wise }
 }

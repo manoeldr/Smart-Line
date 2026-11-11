@@ -24,6 +24,7 @@ public class ColetaIotController : ControllerBase
     private readonly ColetaIotService _coleta;
     private readonly BrokerMqttService _broker;
     private readonly IZeradorContadoresWise _zerador;
+    private readonly MonitorSinalWise _sinal;
     private readonly ILogger<ColetaIotController> _log;
 
     public ColetaIotController(
@@ -32,8 +33,10 @@ public class ColetaIotController : ControllerBase
         ColetaIotService coleta,
         BrokerMqttService broker,
         IZeradorContadoresWise zerador,
+        MonitorSinalWise sinal,
         ILogger<ColetaIotController> log)
     {
+        _sinal = sinal;
         _acompanhamentos = acompanhamentos;
         _entradas = entradas;
         _coleta = coleta;
@@ -223,8 +226,11 @@ public class ColetaIotController : ControllerBase
 
         IReadOnlyList<WiseDaColetaDto> wisesDaColeta = coleta.Wises
             ?? (coleta.EnderecoIp is null ? Array.Empty<WiseDaColetaDto>() : new[] { new WiseDaColetaDto(1, coleta.EnderecoIp, null) });
+        var sinais = _sinal.Sinais();
         var wises = wisesDaColeta
-            .Select(w => new WiseDoPainelDto(w.Numero, w.EnderecoIp, conectados.Contains(w.EnderecoIp), aoVivo?.WisesCalados?.Contains(w.Numero) ?? false))
+            .Select(w => new WiseDoPainelDto(w.Numero, w.EnderecoIp, conectados.Contains(w.EnderecoIp), aoVivo?.WisesCalados?.Contains(w.Numero) ?? false,
+                sinais.GetValueOrDefault(w.EnderecoIp)?.Nivel,
+                sinais.GetValueOrDefault(w.EnderecoIp) is { Erro: null, LidoEmUtc: not null }))
             .ToList();
 
         return new ColetaIotPainelDto(
@@ -267,7 +273,9 @@ public record ColetaIotPainelDto(
 public record ContadorAoVivoDto(int Wise, CanalWise Canal, uint Valor);
 
 /// <param name="Calado">O motor não recebe nada dele há mais que o tempo limite (a máquina fica sem comunicação).</param>
-public record WiseDoPainelDto(int Numero, string EnderecoIp, bool Conectado, bool Calado);
+/// <param name="SinalNivel">Qualidade do sinal Wi‑Fi do WISE (0 a 5), lida do aparelho a cada minuto; nulo = ainda não lida.</param>
+/// <param name="NaRede">Respondeu pela rede na última rodada do sinal: ligado, mas talvez ainda conectando no broker.</param>
+public record WiseDoPainelDto(int Numero, string EnderecoIp, bool Conectado, bool Calado, int? SinalNivel = null, bool NaRede = false);
 
 /// <param name="Nome">Nome da entrada (personalizável por máquina do catálogo).</param>
 /// <param name="ValorBruto">Como veio do WISE (sensores invertidos: true = sem presença).</param>

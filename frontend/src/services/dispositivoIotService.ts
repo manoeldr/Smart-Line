@@ -28,6 +28,12 @@ export interface WiseDto {
   mensagens: number
   // Nulo = livre (nenhuma medição usando)
   medicao: MedicaoDoWiseDto | null
+  // Qualidade do sinal Wi‑Fi lida do próprio WISE a cada minuto: 0 (nenhum) a 5 (máximo); nula = ainda não lida ou falhou
+  sinalNivel: number | null
+  sinalLidoEmUtc: string | null
+  sinalErro: string | null
+  // Respondeu pela rede na última rodada (HTTP do sinal): ligado, mas talvez ainda sem conectar no broker
+  naRede: boolean
 }
 
 export interface WiseCadastradoDto {

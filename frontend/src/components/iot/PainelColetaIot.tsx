@@ -12,6 +12,8 @@ import { mensagemErro } from '../../services/api'
 import ConfirmModal from '../ConfirmModal'
 import SituacaoColetaTexto from './SituacaoColetaTexto'
 import SituacaoWiseTexto from './SituacaoWiseTexto'
+import { conexaoDoWise } from './situacaoWise'
+import SinalWiseTexto from './SinalWiseTexto'
 import { dataHora, tempoDesde } from '../../utils/tempo'
 import { btnDangerSm } from '../../styles/buttons'
 
@@ -118,11 +120,24 @@ export default function PainelColetaIot({ maquinaLinhaId, onFinalizada }: Props)
             {' · '}iniciada por {c.usuario} em {dataHora(c.iniciadoEm)}
           </span>
         </button>
-        {podeFinalizar && (
-          <button onClick={() => setConfirmando(true)} disabled={finalizando} className={btnDangerSm}>
-            {finalizando ? 'Finalizando...' : 'Finalizar coleta'}
-          </button>
-        )}
+        <div className="flex items-center gap-3 flex-shrink-0">
+          {/* Qualidade do sinal Wi‑Fi de cada WISE da medição, no canto direito */}
+          {painel.wises.length > 0 && (
+            <span className="flex items-center gap-2" title="Qualidade do sinal Wi‑Fi do WISE com o roteador">
+              {painel.wises.map(w => (
+                <span key={w.numero} className="flex items-center gap-1">
+                  {painel.wises.length > 1 && <span className="text-[10px] text-texto-3">W{w.numero}</span>}
+                  <SinalWiseTexto nivel={w.sinalNivel} lidoEmUtc={null} erro={null} agora={agora} />
+                </span>
+              ))}
+            </span>
+          )}
+          {podeFinalizar && (
+            <button onClick={() => setConfirmando(true)} disabled={finalizando} className={btnDangerSm}>
+              {finalizando ? 'Finalizando...' : 'Finalizar coleta'}
+            </button>
+          )}
+        </div>
       </div>
 
       {erro && <p className="px-3 py-2 text-xs text-red-600 dark:text-red-400">{erro}</p>}
@@ -136,7 +151,7 @@ export default function PainelColetaIot({ maquinaLinhaId, onFinalizada }: Props)
             <>
               <span className="text-texto-3">WISE</span>
               <span className="text-texto-2">
-                {painel.wises[0]?.enderecoIp ?? c.enderecoIp ?? ''} <SituacaoWiseTexto situacao={painel.wiseConectado ? 'Conectado' : 'Desconectado'} />
+                {painel.wises[0]?.enderecoIp ?? c.enderecoIp ?? ''} <SituacaoWiseTexto situacao={painel.wises[0] ? conexaoDoWise(painel.wises[0]) : painel.wiseConectado ? 'Conectado' : 'Desconectado'} />
                 {painel.ultimaMensagem && <span className="text-texto-3"> · última mensagem {tempoDesde(painel.ultimaMensagem, agora)}</span>}
               </span>
             </>
@@ -144,7 +159,7 @@ export default function PainelColetaIot({ maquinaLinhaId, onFinalizada }: Props)
             <Fragment key={w.numero}>
               <span className="text-texto-3">WISE {w.numero}</span>
               <span className="text-texto-2">
-                {w.enderecoIp} <SituacaoWiseTexto situacao={w.conectado ? 'Conectado' : 'Desconectado'} />
+                {w.enderecoIp} <SituacaoWiseTexto situacao={conexaoDoWise(w)} />
                 {w.calado && w.conectado && <span className="text-amber-600 dark:text-amber-400"> · sem mensagens há tempo demais</span>}
                 {w.numero === painel.wises.length && painel.ultimaMensagem && (
                   <span className="text-texto-3"> · última mensagem {tempoDesde(painel.ultimaMensagem, agora)}</span>

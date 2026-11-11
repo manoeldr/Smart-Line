@@ -27,6 +27,7 @@ public class DispositivoIotController : ControllerBase
     private readonly CaixaDeEntradaMqtt _caixa;
     private readonly ColetaIotService _coleta;
     private readonly ITestePing _ping;
+    private readonly MonitorSinalWise _sinal;
 
     public DispositivoIotController(
         IWiseService wises,
@@ -36,8 +37,10 @@ public class DispositivoIotController : ControllerBase
         OpcoesBrokerMqtt opcoesBroker,
         CaixaDeEntradaMqtt caixa,
         ColetaIotService coleta,
-        ITestePing ping)
+        ITestePing ping,
+        MonitorSinalWise sinal)
     {
+        _sinal = sinal;
         _wises = wises;
         _localizador = localizador;
         _entradas = entradas;
@@ -60,7 +63,8 @@ public class DispositivoIotController : ControllerBase
             await _wises.ListarAsync(cancellationToken),
             _broker.Conexoes(),
             _coleta.WiseVistos(),
-            await _localizador.WisesEmMedicaoAsync(cancellationToken)));
+            await _localizador.WisesEmMedicaoAsync(cancellationToken),
+            _sinal.Sinais()));
 
     /// <summary>Cadastra um WISE (o ping antes é feito pela tela).</summary>
     [HttpPost]

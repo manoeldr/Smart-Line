@@ -104,6 +104,10 @@ export interface WiseDoPainelDto {
   enderecoIp: string
   conectado: boolean
   calado: boolean
+  // Qualidade do sinal Wi‑Fi (0 a 5), lida do aparelho a cada minuto; nula = ainda não lida
+  sinalNivel: number | null
+  // Respondeu pela rede na última rodada: ligado, mas talvez ainda conectando no broker
+  naRede: boolean
 }
 
 // Coleta ligada numa máquina, com o que vem do banco e o estado ao vivo do motor.
