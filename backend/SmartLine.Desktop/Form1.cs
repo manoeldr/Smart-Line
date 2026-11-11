@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -67,6 +68,7 @@ public partial class Form1 : Form
             var fundoDoTema = _tema == "dark" ? Color.FromArgb(24, 24, 27) : Color.White;
             BackColor = fundoDoTema;
             _webView.DefaultBackgroundColor = fundoDoTema;
+            AplicarTemaNaBarraDeTitulo();
             await _webView.EnsureCoreWebView2Async(await AmbienteDoNavegadorAsync());
             // Pedidos da página (ex.: exportar o relatório em PDF sem a caixa de impressão)
             _webView.CoreWebView2.WebMessageReceived += WebView_WebMessageReceived;
@@ -74,7 +76,7 @@ public partial class Form1 : Form
             // Pela API não dava: em modo cliente a tela vem do servidor, e uma chamada de API
             // configuraria o servidor, não esta estação. O aplicativo é sempre o PC local.
             await InjetarSituacaoAsync();
-            MostrarCarregando(_modoCliente ? "Conectando ao servidor…" : "Carregando…");
+            MostrarCarregando(_modoCliente ? "Conectando ao servidor…" : null);
 
             if (!_modoCliente)
             {
@@ -91,7 +93,7 @@ public partial class Form1 : Form
                 _modoCliente = false;
                 _urlBackend = "http://localhost:5278";
                 await InjetarSituacaoAsync();
-                MostrarCarregando("Carregando…");
+                MostrarCarregando();
                 IniciarBackend();
                 await AguardarBackendSubirAsync();
             }
@@ -127,28 +129,41 @@ public partial class Form1 : Form
     }
 
     /// <summary>
-    /// Tela de espera (círculo girando e o texto), na cor do tema, enquanto o backend ou o
-    /// servidor não respondem. É uma página inteira do navegador, não um controle do Windows,
-    /// para ficar igual ao resto do sistema.
+    /// Tela de espera: a engrenagem da marca girando no sentido horário, na cor do tema, enquanto
+    /// o backend ou o servidor não respondem (sem "Carregando…": a engrenagem já diz; só a troca
+    /// de servidor mostra uma linha dizendo para onde está indo). É uma página inteira do
+    /// navegador, não um controle do Windows, para ficar igual ao resto do sistema.
     /// </summary>
-    private void MostrarCarregando(string texto)
+    /// <param name="texto">Nulo ou vazio = só a engrenagem.</param>
+    private void MostrarCarregando(string? texto = null)
     {
         var escuro = _tema == "dark";
         var fundo = escuro ? "#18181b" : "#ffffff";
-        var cor = escuro ? "#e4e4e7" : "#3f3f46";
-        var trilho = escuro ? "#3f3f46" : "#e4e4e7";
+        var cor = escuro ? "#a1a1aa" : "#71717a"; // texto-3 do tema, como o indicador da tela
+        var paragrafo = string.IsNullOrWhiteSpace(texto) ? "" : $"<p>{System.Net.WebUtility.HtmlEncode(texto)}</p>";
         _webView.CoreWebView2.NavigateToString($$$"""
             <!doctype html><html><head><meta charset="utf-8"><title>Smart Line Scan</title>
             <style>
               html,body{height:100%;margin:0;background:{{{fundo}}};color:{{{cor}}};font-family:'Segoe UI',system-ui,sans-serif}
               .c{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
-              .g{width:44px;height:44px;border-radius:50%;border:4px solid {{{trilho}}};border-top-color:#1961ac;animation:r .9s linear infinite}
+              .g{width:40px;height:40px;animation:r 1.6s linear infinite}
               @keyframes r{to{transform:rotate(360deg)}}
               p{margin:0;font-size:15px;letter-spacing:.01em}
             </style></head>
-            <body><div class="c"><div class="g"></div><p>{{{System.Net.WebUtility.HtmlEncode(texto)}}}</p></div></body></html>
+            <body><div class="c">
+              <svg class="g" viewBox="0 0 24 24" aria-label="Carregando"><path fill="{{{cor}}}" fill-rule="evenodd" d="{{{EngrenagemSvg}}}"/></svg>
+              {{{paragrafo}}}
+            </div></body></html>
             """);
     }
+
+    // O mesmo desenho de frontend/src/utils/engrenagem.ts (viewBox 0 0 24 24).
+    private const string EngrenagemSvg =
+        "M10.12 3.61 L10.45 1.11 L13.55 1.11 L13.88 3.61 L16.61 4.74 L18.60 3.20 L20.80 5.40 L19.26 7.39 " +
+        "L20.39 10.12 L22.89 10.45 L22.89 13.55 L20.39 13.88 L19.26 16.61 L20.80 18.60 L18.60 20.80 L16.61 19.26 " +
+        "L13.88 20.39 L13.55 22.89 L10.45 22.89 L10.12 20.39 L7.39 19.26 L5.40 20.80 L3.20 18.60 L4.74 16.61 " +
+        "L3.61 13.88 L1.11 13.55 L1.11 10.45 L3.61 10.12 L4.74 7.39 L3.20 5.40 L5.40 3.20 L7.39 4.74 Z " +
+        "M16.6 12 a4.6 4.6 0 1 0 -9.2 0 a4.6 4.6 0 1 0 9.2 0 Z";
 
     /// <summary>Põe (ou troca) o window.smartlineDesktop que toda página recebe antes de rodar.</summary>
     private async Task InjetarSituacaoAsync()
@@ -181,8 +196,45 @@ public partial class Form1 : Form
                 JsonSerializer.Serialize(new { tema = _tema }));
         }
         catch { /* sem permissão de escrita: vale só nesta abertura */ }
+        AplicarTemaNaBarraDeTitulo();
         await InjetarSituacaoAsync();
     }
+
+    // ── Barra de título do Windows na cor do tema ─────────────────────────────────────────
+    // A barra de cima da janela é desenhada pelo Windows, não pela página. Pelo DWM dá para
+    // pedir o modo escuro (Windows 10 20H1+) e, no Windows 11, a cor exata da barra e do texto —
+    // as mesmas da barra do topo da tela (superficie / texto do tema). Onde a API não existe
+    // (Windows mais antigo) a chamada falha em silêncio e a barra fica como o Windows quiser.
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int atributo, ref int valor, int tamanho);
+
+    private const int DwmwaUseImmersiveDarkMode = 20; // bool
+    private const int DwmwaCaptionColor = 35;         // COLORREF (0x00BBGGRR), Windows 11
+    private const int DwmwaTextColor = 36;            // COLORREF, Windows 11
+
+    private void AplicarTemaNaBarraDeTitulo()
+    {
+        if (!IsHandleCreated) return;
+        var escuro = _tema == "dark";
+        // Cores do index.css: --superficie e --texto de cada tema
+        var barra = escuro ? Color.FromArgb(24, 24, 27) : Color.White;
+        var texto = escuro ? Color.FromArgb(244, 244, 245) : Color.FromArgb(24, 24, 27);
+        try
+        {
+            var modoEscuro = escuro ? 1 : 0;
+            DwmSetWindowAttribute(Handle, DwmwaUseImmersiveDarkMode, ref modoEscuro, sizeof(int));
+            var corBarra = ColorRef(barra);
+            DwmSetWindowAttribute(Handle, DwmwaCaptionColor, ref corBarra, sizeof(int));
+            var corTexto = ColorRef(texto);
+            DwmSetWindowAttribute(Handle, DwmwaTextColor, ref corTexto, sizeof(int));
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // Windows sem DWM com esses atributos: fica a barra padrão
+        }
+    }
+
+    private static int ColorRef(Color c) => c.R | (c.G << 8) | (c.B << 16);
 
     // Lê o servidor.txt ao lado do .exe. Se não existir, cria vazio (fica fácil de achar e editar
     // depois, sem precisar saber o nome do arquivo de cabeça). Uma linha só, com IP ou IP:porta.
