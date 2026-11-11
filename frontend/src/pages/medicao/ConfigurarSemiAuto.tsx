@@ -26,6 +26,7 @@ import { situacaoDoIp } from '../../components/iot/situacaoWise'
 import { btnPrimary, btnSecondarySm, btnToggle } from '../../styles/buttons'
 import { inputBase, inputMdFull, label } from '../../styles/inputs'
 import { modalBody, modalFooter } from '../../styles/modals'
+import Carregando from '../../components/Carregando'
 
 const CONTADORES_PRODUCAO = ['S2', 'S5', 'S6']
 const CONTADORES_REJEITO = ['S3']
@@ -348,7 +349,7 @@ export default function ConfigurarSemiAuto({ maquina, seletorForma, onCancelar, 
         />
 
         {!ultimaCarregada ? (
-          <p className="text-xs text-texto-3">Carregando a configuração da última medição...</p>
+          <Carregando tamanho={16} />
         ) : (
         <>
         {veioDaUltima && (

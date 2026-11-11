@@ -5,6 +5,7 @@ import type { LinhaDashboardDto } from '../../services/dashboardService'
 import { cardPadded } from '../../styles/cards'
 import { areaGrafico } from '../../styles/graficos'
 import GraficoProducaoLinha from '../../components/graficos/GraficoProducaoLinha'
+import Carregando from '../../components/Carregando'
 
 export default function CardProducaoCritica({ dados }: { dados: LinhaDashboardDto | null | undefined }) {
   const referencia = dados?.maquinas.find(m => m.referencia)
@@ -18,7 +19,7 @@ export default function CardProducaoCritica({ dados }: { dados: LinhaDashboardDt
         </p>
       </div>
       {dados === undefined ? (
-        <div className="flex-1 min-h-56 flex items-center justify-center text-xs text-texto-3">Carregando...</div>
+        <Carregando tamanho={28} className="flex-1 min-h-56 flex items-center justify-center" />
       ) : !dados || !referencia ? (
         <div className="flex-1 min-h-56 flex items-center justify-center text-xs text-texto-3">Nenhuma máquina em medição</div>
       ) : (

@@ -16,6 +16,7 @@ import BotaoAjudaWise from '../../components/iot/BotaoAjudaWise'
 import { TAMANHO_MAXIMO_TEXTO, TEXTOS_PADRAO_WISE, type TextoEntrada } from '../../utils/entradasWise'
 import { btnSecondarySm } from '../../styles/buttons'
 import { inputBase, inputMdFull, label } from '../../styles/inputs'
+import Carregando from '../../components/Carregando'
 
 const QUANTIDADE_WISE_MAXIMA = 4
 
@@ -139,7 +140,7 @@ export default function SemiAutomaticoMaquina({ maquinaId, salvarRef }: Props) {
   }
 
   if (erro && !entradas) return <p className="text-xs text-red-600 dark:text-red-400">{erro}</p>
-  if (!entradas) return <p className="text-xs text-texto-3">Carregando...</p>
+  if (!entradas) return <Carregando tamanho={16} />
 
   return (
     <div className="flex flex-col gap-6">

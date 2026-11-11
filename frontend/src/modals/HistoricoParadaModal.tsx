@@ -6,6 +6,7 @@ import { mensagemErro } from '../services/api'
 import { dataHora } from '../utils/tempo'
 import { btnSecondarySm } from '../styles/buttons'
 import { modalOverlayNested, modalPanel, modalHeader, modalTitle, modalSubtitle, modalBody, modalFooter } from '../styles/modals'
+import Carregando from '../components/Carregando'
 
 interface Props {
   paradaId: string | null
@@ -39,7 +40,7 @@ function Conteudo({ paradaId, onFechar }: { paradaId: string; onFechar: () => vo
           {erro ? (
             <p className="text-xs text-red-600 dark:text-red-400">{erro}</p>
           ) : !historico ? (
-            <p className="text-xs text-texto-3">Carregando...</p>
+            <Carregando tamanho={16} />
           ) : historico.length === 0 ? (
             <p className="text-xs text-texto-3">Nenhuma classificação registrada: a parada ficou sem motivo desde o início.</p>
           ) : (

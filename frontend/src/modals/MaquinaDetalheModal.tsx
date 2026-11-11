@@ -18,6 +18,7 @@ import EditarMotivoParadaModal from './EditarMotivoParadaModal'
 import HistoricoParadaModal from './HistoricoParadaModal'
 import { useAuth } from '../contexts/AuthContext'
 import { useParametroUrl } from '../hooks/useParametroUrl'
+import Carregando from '../components/Carregando'
 
 interface Props {
   open: boolean
@@ -333,7 +334,7 @@ export default function MaquinaDetalheModal({ open, maquinaLinhaId, sessaoId = n
         )}
 
         {loading ? (
-          <p className="text-xs text-texto-3 text-center py-8">Carregando...</p>
+          <Carregando tamanho={16} className="justify-center py-8" />
         ) : erro ? (
           <p className="text-xs text-red-400 text-center py-8">{erro}</p>
         ) : !dados ? (

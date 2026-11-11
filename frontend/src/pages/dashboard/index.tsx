@@ -16,6 +16,7 @@ import { useParametroUrl } from '../../hooks/useParametroUrl'
 import { inputMd } from '../../styles/inputs'
 import { cardPadded } from '../../styles/cards'
 import Switch from '../../components/Switch'
+import Carregando from '../../components/Carregando'
 
 // A coleta IoT grava a produção nos múltiplos de 5 min do relógio (10:00, 10:05...):
 // a tela recarrega logo depois (10 s de folga).
@@ -223,7 +224,7 @@ export default function Dashboard() {
 
       {/* Grid de cards ou a visão geral da linha */}
       {loadingDados ? (
-        <div className="flex items-center justify-center h-48 text-sm text-texto-3">Carregando...</div>
+        <Carregando tamanho={32} className="min-h-[60vh]" />
       ) : erro ? (
         <div className="flex items-center justify-center h-48 text-sm text-red-400">Erro: {erro}</div>
       ) : visao === 'linha' ? (

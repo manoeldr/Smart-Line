@@ -15,6 +15,7 @@ import { modalOverlay, modalOverlayNested, modalContainerSm, modalPanel, modalHe
 import { tabButton } from '../styles/tables'
 import SemiAutomaticoMaquina from '../pages/configuracao/SemiAutomaticoMaquina'
 import { mensagemErro } from '../services/api'
+import Carregando from '../components/Carregando'
 
 type AbaModal = 'manual' | 'semi' | 'auto'
 
@@ -284,7 +285,7 @@ export default function ConfiguracaoMaquinaModal({ open, maquina, onFechar, onSa
                       </div>
 
                       {loadingCampos ? (
-                        <p className="text-xs text-texto-3 mt-2">Carregando...</p>
+                        <Carregando tamanho={16} className="mt-2" />
                       ) : camposVisiveis.length === 0 ? (
                         <p className="text-xs text-texto-3 mt-2">Nenhum campo extra</p>
                       ) : camposVisiveis.map(c => (
@@ -314,7 +315,7 @@ export default function ConfiguracaoMaquinaModal({ open, maquina, onFechar, onSa
                       </div>
 
                       {loadingMotivos ? (
-                        <p className="text-xs text-texto-3">Carregando...</p>
+                        <Carregando tamanho={16} />
                       ) : motivosVisiveis.length === 0 ? (
                         <p className="text-xs text-texto-3">Nenhum motivo cadastrado</p>
                       ) : motivosVisiveis.map(m => (

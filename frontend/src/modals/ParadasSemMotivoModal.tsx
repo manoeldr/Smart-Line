@@ -11,6 +11,7 @@ import { btnPrimaryXs, btnSecondarySm } from '../styles/buttons'
 import { inputBase, label } from '../styles/inputs'
 import { modalOverlay, modalPanel, modalHeader, modalTitle, modalSubtitle, modalBody, modalFooter } from '../styles/modals'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow, tableBodyCell, tableBodyCellMuted, tableActionsCell } from '../styles/tables'
+import Carregando from '../components/Carregando'
 
 interface Props {
   open: boolean
@@ -118,7 +119,7 @@ function Conteudo({ clienteId, linhas, podeClassificar, onFechar, onAlterado, ma
           {erro && <p className="text-xs text-red-600 dark:text-red-400">{erro}</p>}
 
           {!paradas ? (
-            !erro && <p className="text-xs text-texto-3">Carregando...</p>
+            !erro && <Carregando tamanho={16} />
           ) : paradas.length === 0 ? (
             <p className="text-xs text-texto-3">Nenhuma parada sem classificação neste período.</p>
           ) : (

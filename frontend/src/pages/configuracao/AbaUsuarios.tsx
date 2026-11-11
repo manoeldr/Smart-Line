@@ -14,6 +14,7 @@ import { inputBase, label } from '../../styles/inputs'
 import { badgeStatus } from '../../styles/badges'
 import { modalOverlay, modalContainerMd } from '../../styles/modals'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow, tableBodyCell, tableBodyCellMuted, tableActionsCell } from '../../styles/tables'
+import Carregando from '../../components/Carregando'
 
 const NIVEIS = ['Administrador', 'Auditor', 'Cliente', 'Desenvolvedor']
 
@@ -132,7 +133,7 @@ export default function AbaUsuarios() {
       </div>
 
       {loading ? (
-        <p className="text-xs text-texto-3">Carregando...</p>
+        <Carregando tamanho={16} />
       ) : (
         <table className={table}>
           <thead>

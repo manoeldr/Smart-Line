@@ -10,6 +10,7 @@ import ConfirmModal from '../../components/ConfirmModal'
 import { btnPrimarySm, btnIcon, btnIconDanger } from '../../styles/buttons'
 import { badgeStatus } from '../../styles/badges'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow, tableBodyCell, tableBodyCellMuted, tableActionsCell } from '../../styles/tables'
+import Carregando from '../../components/Carregando'
 
 export default function AbaMaquinas() {
   const [maquinas, setMaquinas] = useState<MaquinaConfDto[]>([])
@@ -77,7 +78,7 @@ export default function AbaMaquinas() {
       </div>
 
       {loading ? (
-        <p className="text-xs text-texto-3">Carregando...</p>
+        <Carregando tamanho={16} />
       ) : (
         <table className={table}>
           <thead>

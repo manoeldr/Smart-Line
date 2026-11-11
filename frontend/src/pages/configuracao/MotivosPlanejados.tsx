@@ -7,6 +7,7 @@ import { mensagemErro } from '../../services/api'
 import ConfirmModal from '../../components/ConfirmModal'
 import { btnIcon, btnIconDanger, btnPrimarySm, btnSecondarySm } from '../../styles/buttons'
 import { inputBase } from '../../styles/inputs'
+import Carregando from '../../components/Carregando'
 
 const TAMANHO_MAXIMO = 28 // o que cabe numa linha da linha do tempo do relatório (mesmo limite do backend)
 
@@ -98,7 +99,7 @@ export default function MotivosPlanejados() {
 
       {/* Lista */}
       {!motivos ? (
-        !erro && <p className="text-xs text-texto-3">Carregando...</p>
+        !erro && <Carregando tamanho={16} />
       ) : motivos.length === 0 ? (
         <p className="text-xs text-texto-3">Nenhum motivo cadastrado ainda.</p>
       ) : (

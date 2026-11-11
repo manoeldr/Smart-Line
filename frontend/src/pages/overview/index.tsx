@@ -17,6 +17,7 @@ import { useRodizioDeMaquinas } from './useRodizioDeMaquinas'
 import MaquinaDetalheModal from '../../modals/MaquinaDetalheModal'
 import ParadasSemMotivoModal from '../../modals/ParadasSemMotivoModal'
 import { useParametroUrl } from '../../hooks/useParametroUrl'
+import Carregando from '../../components/Carregando'
 
 interface OutletContext {
   dataFiltro: string | null
@@ -95,9 +96,7 @@ export default function Overview() {
 
   if (!carregado && !erro) {
     return (
-      <div className="flex items-center justify-center h-48 text-sm text-texto-3">
-        Carregando...
-      </div>
+      <Carregando tamanho={32} className="min-h-[60vh]" />
     )
   }
 

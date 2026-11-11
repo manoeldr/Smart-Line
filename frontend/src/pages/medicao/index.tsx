@@ -12,6 +12,7 @@ import TelaMedicao from './TelaMedicao'
 import MedicoesEmAndamento from './MedicoesEmAndamento'
 import { tabButton } from '../../styles/tables'
 import { useSearchParams } from 'react-router-dom'
+import Carregando from '../../components/Carregando'
 
 interface SessaoAtiva {
   maquina: MaquinaLinha
@@ -219,9 +220,7 @@ export default function Medicao() {
 
   if (restaurando) {
     return (
-      <div className="flex items-center justify-center h-48 text-sm text-texto-3">
-        Carregando...
-      </div>
+      <Carregando tamanho={32} className="min-h-[60vh]" />
     )
   }
 

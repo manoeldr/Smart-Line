@@ -9,6 +9,7 @@ import { useMemo } from 'react'
 import type { SessaoDetalheDto } from '../../services/sessaoDetalheService'
 import { cardPadded } from '../../styles/cards'
 import { COR_TIMELINE as COR, montarTimeline, escalaHoras, horaCurta } from '../../utils/timelineParadas'
+import Carregando from '../../components/Carregando'
 
 interface Props {
   /** Uma por máquina com sessão, na ordem da linha. Nulo = ainda carregando. */
@@ -49,7 +50,7 @@ export default function TimelineMaquinas({
         </p>
       </div>
       {maquinas === null ? (
-        <div className="h-56 flex items-center justify-center text-xs text-texto-3">Carregando...</div>
+        <Carregando tamanho={28} className="h-56 flex items-center justify-center" />
       ) : maquinas.length === 0 ? (
         <div className="h-56 flex items-center justify-center text-xs text-texto-3">{vazio}</div>
       ) : (

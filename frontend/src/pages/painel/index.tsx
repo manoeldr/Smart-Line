@@ -17,6 +17,7 @@ import GraficoPrincipalMotivo from '../overview/GraficoPrincipalMotivo'
 import CardProducaoCritica from '../overview/CardProducaoCritica'
 import { useRodizioDeMaquinas } from '../overview/useRodizioDeMaquinas'
 import { painelService, type Painel, type PainelLinha } from '../../services/painelService'
+import Carregando from '../../components/Carregando'
 
 /** De quanto em quanto tempo os dados são buscados de novo — o mesmo do Overview. */
 const INTERVALO_MS = 30_000
@@ -117,7 +118,7 @@ export default function PainelFabrica() {
       </header>
 
       <main className="flex-1 p-4 flex flex-col gap-3">
-        {carregando && <p className="text-sm text-texto-3">Carregando...</p>}
+        {carregando && <Carregando tamanho={32} className="flex-1" />}
 
         {!carregando && !linha && (
           <div className="flex-1 flex items-center justify-center">

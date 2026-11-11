@@ -9,6 +9,7 @@ import { btnSecondarySm } from '../../styles/buttons'
 import { inputBase } from '../../styles/inputs'
 import Switch from '../../components/Switch'
 import { cardBase } from '../../styles/cards'
+import Carregando from '../../components/Carregando'
 
 const INTERVALO_MS = 2000
 const MAXIMO_NA_TELA = 2000
@@ -160,7 +161,7 @@ export default function AbaLogs() {
 
       {/* Lista */}
       <div ref={lista} onScroll={aoRolar} className={`${cardBase} flex-1 min-h-[420px] overflow-auto font-mono text-[11px] leading-5`}>
-        {!carregado && <p className="p-4 text-texto-3 font-sans text-xs">Carregando...</p>}
+        {!carregado && <Carregando tamanho={16} className="p-4" />}
         {carregado && quantidade === 0 && (
           <p className="p-4 text-texto-3 font-sans text-xs">
             {texto || nivel ? 'Nenhuma linha com esse filtro.' : 'Nada registrado ainda.'}

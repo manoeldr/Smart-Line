@@ -5,6 +5,7 @@ import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveCo
 import type { LinhaDashboardDto } from '../../services/dashboardService'
 import { cardPadded } from '../../styles/cards'
 import { areaGrafico } from '../../styles/graficos'
+import Carregando from '../../components/Carregando'
 
 // Cores por tipo, iguais ao detalhe da máquina
 const COR_TIPO: Record<string, string> = { Interna: '#e60000', Externa: '#f5b800', Planejada: '#8b5cf6' }
@@ -42,7 +43,7 @@ export default function GraficoPrincipalMotivo({ dados }: { dados: LinhaDashboar
         <p className="text-sm font-medium text-texto">Principal motivo de parada interna por máquina</p>
       </div>
       {colunas === null ? (
-        <div className="flex-1 min-h-56 flex items-center justify-center text-xs text-texto-3">Carregando...</div>
+        <Carregando tamanho={28} className="flex-1 min-h-56 flex items-center justify-center" />
       ) : colunas.length === 0 ? (
         <div className="flex-1 min-h-56 flex items-center justify-center text-xs text-texto-3">Nenhuma parada interna nas máquinas da linha</div>
       ) : (

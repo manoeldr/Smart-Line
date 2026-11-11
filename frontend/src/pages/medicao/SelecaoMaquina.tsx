@@ -17,6 +17,7 @@ import { btnPrimary, btnSecondarySm, btnToggle } from '../../styles/buttons'
 import { inputMdFull, label } from '../../styles/inputs'
 import { modalOverlay, modalPanel, modalHeader, modalTitle, modalSubtitle, modalBody, modalFooter } from '../../styles/modals'
 import { cardPadded } from '../../styles/cards'
+import Carregando from '../../components/Carregando'
 
 interface Props {
   onIniciar: (
@@ -349,7 +350,7 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
                 )}
 
                 {loadingCampos ? (
-                  <p className="text-xs text-texto-3 mt-1">Carregando campos...</p>
+                  <Carregando tamanho={16} className="mt-1" />
                 ) : camposDisponiveis.length === 0 ? (
                   <p className="text-xs text-texto-3 mt-1">Nenhum campo extra cadastrado para esta máquina</p>
                 ) : (

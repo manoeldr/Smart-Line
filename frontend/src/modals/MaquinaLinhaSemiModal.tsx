@@ -15,6 +15,7 @@ import { TEXTOS_PADRAO_WISE, type TextoEntrada } from '../utils/entradasWise'
 import { btnPrimary, btnSecondarySm } from '../styles/buttons'
 import { inputBase, label } from '../styles/inputs'
 import { modalOverlayNested, modalPanel, modalHeader, modalTitle, modalSubtitle, modalBody, modalFooter } from '../styles/modals'
+import Carregando from '../components/Carregando'
 
 const Z_MINIMO = 10
 const Z_MAXIMO = 3600
@@ -138,7 +139,7 @@ export default function MaquinaLinhaSemiModal({ item, onFechar, onSalvo }: Props
             </div>
 
             {!carregado ? (
-              !erro && <p className="text-xs text-texto-3">Carregando...</p>
+              !erro && <Carregando tamanho={16} />
             ) : personalizado ? (
               <RegrasPorWise regras={regras} onChange={setRegras} motivos={motivos} textos={textos} quantidadeWise={quantidadeWise} />
             ) : (

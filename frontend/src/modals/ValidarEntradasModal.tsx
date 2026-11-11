@@ -11,6 +11,7 @@ import { btnSecondarySm } from '../styles/buttons'
 import { modalOverlayNested, modalPanel, modalHeader, modalTitle, modalSubtitle, modalBody, modalFooter } from '../styles/modals'
 import BotaoAjudaWise from '../components/iot/BotaoAjudaWise'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow } from '../styles/tables'
+import Carregando from '../components/Carregando'
 
 interface Props {
   open: boolean
@@ -86,7 +87,7 @@ function Conteudo({ titulo = 'Validar entradas', subtitulo, carregar, onFechar }
           )}
 
           {!situacao ? (
-            !erro && <p className="text-xs text-texto-3">Carregando...</p>
+            !erro && <Carregando tamanho={16} />
           ) : (
             <>
               <div className="flex items-start justify-between gap-3 text-xs">

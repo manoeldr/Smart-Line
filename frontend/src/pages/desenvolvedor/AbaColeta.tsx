@@ -11,6 +11,7 @@ import SituacaoColetaTexto from '../../components/iot/SituacaoColetaTexto'
 import { tempoDesde, hora } from '../../utils/tempo'
 import { cardPadded } from '../../styles/cards'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow, tableBodyCell, tableBodyCellMuted } from '../../styles/tables'
+import Carregando from '../../components/Carregando'
 
 const INTERVALO_MS = 2000
 
@@ -59,7 +60,7 @@ export default function AbaColeta() {
         <p className="text-xs font-medium text-texto mb-3">
           Coletas em andamento {carregado && <span className="text-texto-3 font-normal">({coletas.length})</span>}
         </p>
-        {!carregado && <p className="text-xs text-texto-3">Carregando...</p>}
+        {!carregado && <Carregando tamanho={16} />}
         {carregado && coletas.length === 0 && <p className="text-xs text-texto-3">Nenhuma máquina em medição IoTmática.</p>}
         {coletas.length > 0 && (
           <table className={table}>

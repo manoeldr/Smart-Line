@@ -13,6 +13,7 @@ import Relatorios from './pages/relatorios'
 import PainelFabrica from './pages/painel'
 import { licencaService } from './services/licencaService'
 import { noDesktop } from './utils/desktop'
+import Carregando from './components/Carregando'
 
 // Quem abriu a tela digitando o endereço do servidor no navegador cai no painel de fábrica,
 // sem login. Dentro do aplicativo (o servidor e as estações) e no localhost (o próprio servidor
@@ -63,7 +64,7 @@ export default function Router() {
   if (verificando) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-fundo">
-        <p className="text-sm text-texto-3">Carregando...</p>
+        <Carregando tamanho={32} />
       </div>
     )
   }

@@ -5,6 +5,7 @@ import type { MotivoParadaDto } from '../services/maquinaService'
 import { btnPrimary, btnSecondarySm, btnToggle } from '../styles/buttons'
 import { inputBase, label } from '../styles/inputs'
 import { modalOverlay, modalContainerMd, modalTitle, modalSubtitle } from '../styles/modals'
+import Carregando from '../components/Carregando'
 
 interface Props {
   open: boolean
@@ -98,7 +99,7 @@ export default function MotivoParadaModal({ open, motivos, loading, onConfirmar,
             {/* Lista de motivos */}
             <div className="flex flex-col gap-1 max-h-52 overflow-y-auto mb-3">
               {loading ? (
-                <p className="text-xs text-texto-3 text-center py-4">Carregando...</p>
+                <Carregando tamanho={16} className="justify-center py-4" />
               ) : filtrados.length === 0 ? (
                 <p className="text-xs text-texto-3 text-center py-4">Nenhum motivo cadastrado</p>
               ) : (

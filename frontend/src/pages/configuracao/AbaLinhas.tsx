@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { configuracaoService, type LinhaConfDto, type ClienteConfDto } from '../../services/configuracaoService'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow, tableBodyCell, tableBodyCellMuted, tableActionsCell } from '../../styles/tables'
+import Carregando from '../../components/Carregando'
 
 export default function AbaLinhas() {
   const [linhas, setLinhas] = useState<LinhaConfDto[]>([])
@@ -67,7 +68,7 @@ export default function AbaLinhas() {
       </div>
 
       {loading ? (
-        <p className="text-xs text-texto-3">Carregando...</p>
+        <Carregando tamanho={16} />
       ) : (
         <table className={table}>
           <thead>

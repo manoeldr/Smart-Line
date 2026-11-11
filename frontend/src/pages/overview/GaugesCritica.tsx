@@ -2,6 +2,7 @@
 // Disponibilidade, Performance, Qualidade — e os números de produção e refugo dela.
 import type { LinhaDashboardDto } from '../../services/dashboardService'
 import { cardPadded } from '../../styles/cards'
+import Carregando from '../../components/Carregando'
 
 const COR_GAUGE = '#1961ac'
 
@@ -82,7 +83,7 @@ export default function GaugesCritica({ dados, maquina }: Props) {
         )}
       </div>
       {dados === undefined ? (
-        <div className="h-32 flex items-center justify-center text-xs text-texto-3">Carregando...</div>
+        <Carregando tamanho={28} className="h-32 flex items-center justify-center" />
       ) : !valores ? (
         <div className="h-32 flex items-center justify-center text-xs text-texto-3">Nenhuma máquina em medição</div>
       ) : (

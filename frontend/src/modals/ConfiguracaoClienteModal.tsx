@@ -21,6 +21,7 @@ import { inputBase, label } from '../styles/inputs'
 import Switch from '../components/Switch'
 import { badgeStatus, badgeCritica, badgeNovo } from '../styles/badges'
 import { modalOverlay, modalOverlayNested, modalContainerSm, modalPanel, modalHeader, modalTitle, modalFooter } from '../styles/modals'
+import Carregando from '../components/Carregando'
 
 interface Props {
   open: boolean
@@ -458,7 +459,7 @@ export default function ConfiguracaoClienteModal({ open, cliente, somenteLinhas,
             </div>
 
             {loadingLinhas ? (
-              <p className="text-xs text-texto-3">Carregando...</p>
+              <Carregando tamanho={16} />
             ) : linhasVisiveis.length === 0 ? (
               <p className="text-xs text-texto-3">Nenhuma linha cadastrada</p>
             ) : (
@@ -490,7 +491,7 @@ export default function ConfiguracaoClienteModal({ open, cliente, somenteLinhas,
                     {linhaExpandida === linha.id && (
                       <div>
                         {loadingMaquinas === linha.id ? (
-                          <p className="text-xs text-texto-3 px-3 py-2">Carregando máquinas...</p>
+                          <Carregando tamanho={16} className="px-3 py-2" />
                         ) : (
                           <>
                             {(maquinasPorLinha[linha.id] ?? []).filter(m => !m.isDeleted).length === 0 ? (

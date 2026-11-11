@@ -12,6 +12,7 @@ import { inputBase, label } from '../../styles/inputs'
 import { badgeStatus } from '../../styles/badges'
 import { modalOverlay, modalContainerMd } from '../../styles/modals'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow, tableBodyCell, tableBodyCellMuted, tableActionsCell } from '../../styles/tables'
+import Carregando from '../../components/Carregando'
 
 const ESTADOS_BR = ['AC','AL','AM','AP','BA','CE','DF','ES','GO','MA','MG','MS','MT','PA','PB','PE','PI','PR','RJ','RN','RO','RR','RS','SC','SE','SP','TO']
 
@@ -99,7 +100,7 @@ export default function AbaClientes() {
       </div>
 
       {loading ? (
-        <p className="text-xs text-texto-3">Carregando...</p>
+        <Carregando tamanho={16} />
       ) : (
         <table className={table}>
           <thead>

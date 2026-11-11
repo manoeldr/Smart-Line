@@ -18,6 +18,7 @@ import { inputBase, label as labelClass } from '../../styles/inputs'
 import Switch from '../../components/Switch'
 import { cardPadded } from '../../styles/cards'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow, tableBodyCell, tableBodyCellMuted } from '../../styles/tables'
+import Carregando from '../../components/Carregando'
 
 const INTERVALO_MS = 2000
 const CHAVE_FORMULARIO = 'smartline.dev.simulador'
@@ -160,7 +161,7 @@ export default function AbaSimulador() {
   const comando = (n: number, acao: AcaoSimulada) =>
     executar(() => desenvolvedorService.comando(n, acao), 'O comando não foi aplicado.')
 
-  if (!situacao && !erro) return <p className="text-xs text-texto-3">Carregando...</p>
+  if (!situacao && !erro) return <Carregando tamanho={16} />
 
   const ligado = situacao?.ligado ?? false
 

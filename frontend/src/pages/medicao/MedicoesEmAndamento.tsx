@@ -19,6 +19,7 @@ import { btnDangerSm } from '../../styles/buttons'
 import { badgeIot } from '../../styles/badges'
 import { dataHora } from '../../utils/tempo'
 import { computadorLocal } from '../../utils/desktop'
+import Carregando from '../../components/Carregando'
 
 interface EmAndamento {
   maquina: MaquinaLinha
@@ -128,7 +129,7 @@ export default function MedicoesEmAndamento({ versao, onFinalizada }: Props) {
       </div>
       {erro && <p className="px-4 py-2 text-xs text-red-500">{erro}</p>}
       {itens === null ? (
-        <p className="px-4 py-4 text-xs text-texto-3">Carregando...</p>
+        <Carregando tamanho={16} className="px-4 py-4" />
       ) : itens.length === 0 ? (
         <p className="px-4 py-4 text-xs text-texto-3">Nenhuma máquina em medição nesta linha</p>
       ) : (

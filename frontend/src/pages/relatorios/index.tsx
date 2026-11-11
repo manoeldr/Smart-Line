@@ -32,6 +32,7 @@ import { relatorioService } from '../../services/relatorioService'
 import Logo from '../../components/Logo'
 import { useModeloRelatorio } from '../../hooks/useModeloRelatorio'
 import type { MargensRelatorio } from '../../services/modeloRelatorioService'
+import Carregando from '../../components/Carregando'
 
 // Uma folha A4: com timbre, a imagem no fundo e as margens configuradas; sem timbre, o padrão.
 function Pagina({ comTimbre, timbreUrl, margens, children }: {
@@ -447,7 +448,7 @@ export default function Relatorios() {
       <div className="px-4 pb-4">
       {/* A folha, como vai sair no PDF */}
       {carregando ? (
-        <div className="flex items-center justify-center h-48 text-sm text-texto-3">Carregando...</div>
+        <Carregando tamanho={32} className="min-h-[60vh]" />
       ) : erro ? (
         <div className="flex items-center justify-center h-48 text-sm text-red-400">Erro: {erro}</div>
       ) : (
