@@ -66,8 +66,10 @@ public class ClienteObrigatorioException : Exception
 
 public record UsuarioConfDto(string Id, string Nome, string Login, string Nivel, bool Ativo, string? ClienteId, string? ClienteNome, string? Email = null);
 public record ClienteConfDto(string Id, string Nome, string? Estado, bool Ativo);
-public record LinhaConfDto(string Id, string Nome, string ClienteId, string ClienteNome, bool Ativo);
+// QuantidadeMaquinas: máquinas ativas da linha (só na lista; o cadastro em si devolve 0)
+public record LinhaConfDto(string Id, string Nome, string ClienteId, string ClienteNome, bool Ativo, int QuantidadeMaquinas = 0);
 /// <param name="QuantidadeWise">Quantidade de WISE dedicados para a máquina (1 a 4).</param>
+// Descricao: a sigla da máquina (DPL, ENC…), o rótulo curto dos gráficos; obrigatória como o nome
 public record MaquinaConfDto(string Id, string Nome, string? Fabricante, string? Descricao, bool Ativo, int QuantidadeWise = 1);
 public record CampoMaquinaDto(string Id, string MaquinaId, string Nome, string? Unidade, int Ordem, bool Ativo);
 

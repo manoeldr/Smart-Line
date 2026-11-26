@@ -482,7 +482,7 @@ export default function Relatorios() {
             {temMedicao && sessao ? (
               <>
                 <SecaoDadosMedicao dados={dados} agora={emitidoEm} />
-                <SecaoResumoGeral sessao={sessao} agora={emitidoEm} />
+                <SecaoResumoGeral sessao={sessao} agora={emitidoEm} maquinas={escolhidas} sessoes={Object.fromEntries(sessoesEscolhidas.map(x => [x.maquinaLinhaId, x.sessao]))} />
                 <SecaoIndicadores sessao={sessao} />
               </>
             ) : (

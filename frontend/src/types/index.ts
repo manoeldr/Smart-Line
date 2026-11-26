@@ -33,6 +33,8 @@ export interface MaquinaLinha {
   linhaId: string
   maquinaId: string
   maquinaNome: string
+  // Descrição da máquina do catálogo (a abreviação): rótulo curto no V-Graph
+  maquinaDescricao?: string | null
   tipoColeta: TipoColeta
   velocidadeNominal: number
   sobreVelocidade: number

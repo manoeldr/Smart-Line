@@ -25,6 +25,8 @@ export interface LinhaConfDto {
   clienteId: string
   clienteNome: string
   ativo: boolean
+  // Máquinas ativas da linha (vem na lista)
+  quantidadeMaquinas?: number
 }
 
 export interface MaquinaConfDto {

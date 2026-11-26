@@ -50,7 +50,9 @@ public record SessaoDetalheDto(
     int NumParadas = 0,
     int NumParadasInternas = 0,
     int NumParadasExternas = 0,
-    int NumParadasPlanejadas = 0
+    int NumParadasPlanejadas = 0,
+    // Pico de produção da sessão em garrafas/h: a maior velocidade momentânea (traço do V-Graph). Nulo sem produção.
+    int? PicoProducaoHora = null
 );
 
 /// <summary>Tempo parado dentro de uma hora (Hora = início da hora), por tipo.</summary>

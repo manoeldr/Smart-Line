@@ -195,7 +195,8 @@ public class ConfiguracaoService : IConfiguracaoService
             .OrderBy(l => l.Nome)
             .Select(l => new LinhaConfDto(
                 l.Id.ToString(), l.Nome,
-                l.ClienteId.ToString(), l.Cliente.Nome, l.Ativo
+                l.ClienteId.ToString(), l.Cliente.Nome, l.Ativo,
+                l.Maquinas.Count(m => m.Ativo)
             ))
             .ToListAsync();
 
@@ -241,12 +242,13 @@ public class ConfiguracaoService : IConfiguracaoService
 
     public async Task<MaquinaConfDto> CriarMaquinaAsync(CriarMaquinaRequest req)
     {
+        var (nome, sigla) = NomeESigla(req.Nome, req.Descricao);
         var maquina = new Maquina
         {
             Id = Guid.NewGuid(),
-            Nome = req.Nome,
+            Nome = nome,
             Fabricante = req.Fabricante,
-            Descricao = req.Descricao,
+            Descricao = sigla,
             Ativo = true
         };
         _context.Maquinas.Add(maquina);
@@ -256,13 +258,20 @@ public class ConfiguracaoService : IConfiguracaoService
         return new MaquinaConfDto(maquina.Id.ToString(), maquina.Nome, maquina.Fabricante, maquina.Descricao, maquina.Ativo, maquina.QuantidadeWise);
     }
 
+    // Nome e sigla da máquina são obrigatórios (a sigla é o rótulo dos gráficos).
+    private static (string Nome, string Sigla) NomeESigla(string? nome, string? sigla)
+    {
+        if (string.IsNullOrWhiteSpace(nome)) throw new ArgumentException("Informe o nome da máquina.");
+        if (string.IsNullOrWhiteSpace(sigla)) throw new ArgumentException("Informe a sigla da máquina.");
+        return (nome.Trim(), sigla.Trim());
+    }
+
     public async Task<MaquinaConfDto> EditarMaquinaAsync(Guid id, EditarMaquinaRequest req)
     {
         var maquina = await _context.Maquinas.FindAsync(id)
             ?? throw new Exception("Máquina não encontrada");
-        maquina.Nome = req.Nome;
+        (maquina.Nome, maquina.Descricao) = NomeESigla(req.Nome, req.Descricao);
         maquina.Fabricante = req.Fabricante;
-        maquina.Descricao = req.Descricao;
         maquina.Ativo = req.Ativo;
         await _context.SaveChangesAsync();
         return new MaquinaConfDto(maquina.Id.ToString(), maquina.Nome, maquina.Fabricante, maquina.Descricao, maquina.Ativo, maquina.QuantidadeWise);

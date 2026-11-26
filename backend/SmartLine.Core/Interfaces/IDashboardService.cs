@@ -66,7 +66,11 @@ public record MaquinaResumoLinhaDto(
     double Disponibilidade = 0,
     double? Performance = null,
     double Qualidade = 0,
-    string? SessaoId = null
+    string? SessaoId = null,
+    // Pico de produção da sessão em garrafas/h: a maior velocidade momentânea (V-Graph do Overview); nulo sem produção
+    int? PicoProducaoHora = null,
+    // Velocidade agora em garrafas/h (último trecho da coleta; 0 = parada); nulo no Manual, finalizada ou sem comunicação
+    int? RitmoAgoraHora = null
 );
 
 /// <summary>Tempo parado de uma máquina (numa hora ou num motivo); Quantidade = quantas paradas (só por motivo).</summary>

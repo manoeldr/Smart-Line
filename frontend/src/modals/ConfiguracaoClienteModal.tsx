@@ -476,6 +476,11 @@ export default function ConfiguracaoClienteModal({ open, cliente, somenteLinhas,
                           <polyline points="9 18 15 12 9 6"/>
                         </svg>
                         {linha.nome}
+                        {(() => {
+                          const carregadas = maquinasPorLinha[linha.id]
+                          const total = carregadas ? carregadas.filter(m => !m.isDeleted).length : (linha.quantidadeMaquinas ?? 0)
+                          return <span className="text-[11px] text-texto-3 font-normal">· {total} {total === 1 ? 'máquina' : 'máquinas'}</span>
+                        })()}
                         {linha.isNew && <span className={badgeNovo}>(novo)</span>}
                       </button>
                       <div className="flex items-center gap-2">

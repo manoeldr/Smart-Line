@@ -11,6 +11,7 @@ import type { Linha } from '../../types'
 import LinhaCard from './LinhaCard'
 import GraficoPrincipalMotivo from './GraficoPrincipalMotivo'
 import CardProducaoCritica from './CardProducaoCritica'
+import VGraphLinha from './VGraphLinha'
 import GaugesCritica from './GaugesCritica'
 import { useLinhaGeral } from './useLinhaGeral'
 import { useRodizioDeMaquinas } from './useRodizioDeMaquinas'
@@ -113,6 +114,8 @@ export default function Overview() {
     // min-h-full: a página ocupa a área toda e os gráficos crescem até sobrar embaixo só a
     // mesma margem do topo (p-4); com mais conteúdo que tela, rola normalmente.
     <div className="p-4 flex flex-col gap-3 min-h-full">
+      {/* Ordem da tela: a máquina em medição (meias-luas) no topo; a linha no meio; embaixo, três
+          gráficos — principal motivo de parada interna, produção por hora e o V-Graph da linha. */}
       {linhasVisiveis[0] && <GaugesCritica dados={linhaGeral} maquina={maquinaNosGauges} />}
       {linhas.length === 0 ? (
         <div className="flex items-center justify-center h-48 text-sm text-texto-3">
@@ -131,12 +134,12 @@ export default function Overview() {
           />
         ))
       )}
-      {/* Abaixo da linha: gráficos lado a lado, o de motivos na metade esquerda. A linha do
-          tempo de cada máquina ficou no detalhe dela (modal → Linha do tempo). */}
+      {/* A linha do tempo de cada máquina ficou no detalhe dela (modal → Linha do tempo). */}
       {linhasVisiveis[0] && (
-        <div className="grid grid-cols-2 gap-3 flex-1 min-h-0">
-          <GraficoPrincipalMotivo dados={linhaGeral} />
+        <div className="grid grid-cols-3 gap-3 flex-1 min-h-0">
+          <GraficoPrincipalMotivo dados={linhaGeral} linha={linhasVisiveis[0]} />
           <CardProducaoCritica dados={linhaGeral} />
+          <VGraphLinha linha={linhasVisiveis[0]} comData={dataFiltro !== null} dados={linhaGeral} />
         </div>
       )}
 

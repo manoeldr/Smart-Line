@@ -3,7 +3,10 @@
 // parada externa + programadas + sem comunicação. Disponível = medido − sem comunicação −
 // programadas. Sem comunicação fica fora do OEE, mas aparece como fatia.
 import type { SessaoDetalheDto } from '../../services/sessaoDetalheService'
+import type { MaquinaLinha } from '../../types'
 import { duracaoHoras, inteiro } from './formatos'
+import GraficoVLinha from '../../components/graficos/GraficoVLinha'
+import { pontosVGraph } from '../../utils/vgraph'
 
 function Quadro({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (
@@ -14,8 +17,12 @@ function Quadro({ rotulo, valor }: { rotulo: string; valor: string }) {
   )
 }
 
-// agora: referência do fim de uma medição em andamento (o backend já calculou "até agora")
-export default function SecaoResumoGeral({ sessao }: { sessao: SessaoDetalheDto; agora: Date }) {
+// agora: referência do fim de uma medição em andamento (o backend já calculou "até agora").
+// maquinas: as da linha que entram no relatório (V-Graph com a sessão do dia de cada uma).
+// sessoes: o detalhe da sessão do dia de cada máquina escolhida (id da máquina da linha → sessão), para o pico de produção.
+export default function SecaoResumoGeral({ sessao, maquinas = [], sessoes = {} }: { sessao: SessaoDetalheDto; agora: Date; maquinas?: MaquinaLinha[]; sessoes?: Record<string, SessaoDetalheDto> }) {
+  const picos = Object.fromEntries(Object.entries(sessoes).map(([id, s]) => [id, s.picoProducaoHora ?? null]))
+  const pontosV = pontosVGraph(maquinas, true, picos)
   // Backend antigo (sem os campos do OEE no detalhe) manda vazio: vale 0
   const medidoMs = sessao.tempoTotalMs ?? 0
   const disponivelMs = sessao.tempoDisponivelMs ?? 0
@@ -50,6 +57,15 @@ export default function SecaoResumoGeral({ sessao }: { sessao: SessaoDetalheDto;
         <Quadro rotulo="MTTR" valor={sessao.mttrMs != null ? duracaoHoras(sessao.mttrMs) : '—'} />
         <Quadro rotulo="MTBF" valor={sessao.mtbfMs != null ? duracaoHoras(sessao.mtbfMs) : '—'} />
       </div>
+      {/* V-Graph da linha: velocidade nominal de cada máquina na ordem da linha e o ritmo real do dia */}
+      {pontosV.length > 0 && (
+        <div className="mt-3 break-inside-avoid">
+          <p className="text-[10pt] text-texto-3 mb-1">V-Graph da linha (garrafas/h)</p>
+          <div className="h-[48mm]">
+            <GraficoVLinha pontos={pontosV} fonte={9} />
+          </div>
+        </div>
+      )}
     </section>
   )
 }

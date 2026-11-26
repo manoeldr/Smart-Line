@@ -84,7 +84,7 @@ export default function AbaMaquinas() {
           <thead>
             <tr className={tableHeadRow}>
               <th className={tableHeadCell}>Nome</th>
-              <th className={tableHeadCell}>Descrição</th>
+              <th className={tableHeadCell}>Sigla</th>
               <th className={tableHeadCell}>Status</th>
               <th className="py-2" />
             </tr>

@@ -79,7 +79,9 @@ public record MaquinaLinhaOverviewDto(
     /// <summary>Quantidade de WISE dedicados para a máquina do catálogo (abas no iniciar da medição IoT).</summary>
     int QuantidadeWise = 1,
     /// <summary>IPs dos WISE da coleta em andamento, na ordem (vazio sem coleta).</summary>
-    IReadOnlyList<string>? EnderecosIpWise = null
+    IReadOnlyList<string>? EnderecosIpWise = null,
+    /// <summary>Descrição da máquina do catálogo (a abreviação, usada como rótulo curto no V-Graph).</summary>
+    string? MaquinaDescricao = null
 );
 
 /// <summary>Resumo da sessão de um dia, para o card do Overview com o filtro por data.</summary>

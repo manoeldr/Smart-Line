@@ -99,6 +99,8 @@ export interface SessaoDetalheDto {
   numParadasInternas?: number
   numParadasExternas?: number
   numParadasPlanejadas?: number
+  // Pico de produção da sessão em garrafas/h: a maior velocidade momentânea (V-Graph do relatório); nulo sem produção
+  picoProducaoHora?: number | null
 }
 
 export const sessaoDetalheService = {

@@ -389,7 +389,57 @@ public class SessaoDetalheService : ISessaoDetalheService
             NumParadas: oeeResultado.NumParadas,
             NumParadasInternas: oeeResultado.NumParadasInternas,
             NumParadasExternas: oeeResultado.NumParadasExternas,
-            NumParadasPlanejadas: oeeResultado.NumParadasPlanejadas
+            NumParadasPlanejadas: oeeResultado.NumParadasPlanejadas,
+            PicoProducaoHora: PicoProducaoPorHora(sessao)
         );
+    }
+
+    /// <summary>
+    /// Ritmo de cada trecho entre dois apontamentos consecutivos, em garrafas/h (diferença ÷ horas),
+    /// na ordem. No Semi Automático (gravação a cada 5 min) é a velocidade momentânea da máquina;
+    /// no Manual, o ritmo entre dois apontamentos (só trechos de 20 min ou mais). O trecho fechado
+    /// por uma leitura da volta da comunicação não entra: a produção dele foi feita sem comunicação.
+    /// </summary>
+    public static List<(DateTime Hora, double Ritmo)> RitmosPorTrecho(Sessao sessao)
+    {
+        var leituras = sessao.Producoes.OrderBy(p => p.Hora).ToList();
+        var minimoHoras = sessao.TipoColeta == TipoColeta.SemiAutomatico ? 1d / 60 : 20d / 60;
+        var ritmos = new List<(DateTime, double)>();
+        for (var i = 1; i < leituras.Count; i++)
+        {
+            if (leituras[i].SemComunicacao) continue;
+            var horas = (leituras[i].Hora - leituras[i - 1].Hora).TotalHours;
+            if (horas < minimoHoras) continue;
+            var diferenca = Math.Max(0, leituras[i].Quantidade - leituras[i - 1].Quantidade);
+            ritmos.Add((leituras[i].Hora, diferenca / horas));
+        }
+        return ritmos;
+    }
+
+    /// <summary>
+    /// Pico de produção da sessão, em garrafas/h (o traço pontilhado do V-Graph): a maior
+    /// velocidade momentânea vista na medição (o maior ritmo de <see cref="RitmosPorTrecho"/>).
+    /// Nulo enquanto não houve produção.
+    /// </summary>
+    public static int? PicoProducaoPorHora(Sessao sessao)
+    {
+        var comProducao = RitmosPorTrecho(sessao).Where(r => r.Ritmo > 0).ToList();
+        return comProducao.Count == 0 ? null : (int)Math.Round(comProducao.Max(r => r.Ritmo));
+    }
+
+    /// <summary>
+    /// Velocidade agora da máquina, em garrafas/h (a linha "Ritmo real" do V-Graph ao vivo): o ritmo
+    /// do último trecho gravado no Semi Automático. A coleta não grava leitura quando não houve
+    /// produção, então última gravação com mais de 10 min (duas gravações vazias) quer dizer
+    /// máquina parada: zero. Nulo no Manual, com a medição finalizada ou sem comunicação em aberto
+    /// (<paramref name="semComunicacao"/>) — aí o Overview usa a média da medição.
+    /// </summary>
+    public static int? RitmoAgoraPorHora(Sessao sessao, DateTime agora, bool semComunicacao = false)
+    {
+        if (sessao.TipoColeta != TipoColeta.SemiAutomatico || sessao.Status != StatusSessao.EmAndamento || semComunicacao) return null;
+        var ritmos = RitmosPorTrecho(sessao);
+        if (ritmos.Count == 0) return null;
+        var (hora, ritmo) = ritmos[^1];
+        return agora - hora > TimeSpan.FromMinutes(10) ? 0 : (int)Math.Round(ritmo);
     }
 }

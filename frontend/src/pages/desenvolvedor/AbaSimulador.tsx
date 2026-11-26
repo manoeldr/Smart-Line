@@ -166,7 +166,7 @@ export default function AbaSimulador() {
   const ligado = situacao?.ligado ?? false
 
   return (
-    <div className="flex flex-col gap-4 max-w-5xl">
+    <div className="flex flex-col gap-4">
       {erro && <p className="text-xs text-red-500">{erro}</p>}
 
       {/* Cabeçalho: ligado/desligado */}

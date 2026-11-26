@@ -1,5 +1,5 @@
 // Modal de criação/edição de máquina.
-// Dados básicos (nome, descrição) ficam sempre visíveis.
+// Dados básicos (nome e sigla, os dois obrigatórios) ficam sempre visíveis.
 // Ao editar uma máquina existente, aparecem abas Manual/Semi Automático/Automático
 // com a configuração específica de cada modo de coleta.
 // Segue o padrão "staged changes": campos e motivos só são persistidos no banco ao clicar em Salvar.
@@ -179,7 +179,7 @@ export default function ConfiguracaoMaquinaModal({ open, maquina, onFechar, onSa
     setSalvando(true)
     setErroSalvar(null)
     try {
-      const data = { nome: form.nome, descricao: form.descricao || null }
+      const data = { nome: form.nome.trim(), descricao: form.descricao.trim() }
       let maquinaId = maquina?.id
 
       if (maquina) {
@@ -246,8 +246,8 @@ export default function ConfiguracaoMaquinaModal({ open, maquina, onFechar, onSa
                 <input value={form.nome} onChange={e => setForm(f => ({ ...f, nome: e.target.value }))} className={inputBase} />
               </div>
               <div>
-                <label className={label}>Descrição</label>
-                <input value={form.descricao} onChange={e => setForm(f => ({ ...f, descricao: e.target.value }))} className={inputBase} />
+                <label className={label}>Sigla</label>
+                <input value={form.descricao} onChange={e => setForm(f => ({ ...f, descricao: e.target.value }))} className={inputBase} placeholder="Ex.: ENC" maxLength={10} />
               </div>
             </div>
           </div>
@@ -356,7 +356,7 @@ export default function ConfiguracaoMaquinaModal({ open, maquina, onFechar, onSa
             <button onClick={onFechar} disabled={salvando} className={btnSecondarySm}>
               Cancelar
             </button>
-            <button onClick={salvarTudo} disabled={!form.nome || salvando} className={btnPrimary}>
+            <button onClick={salvarTudo} disabled={!form.nome.trim() || !form.descricao.trim() || salvando} className={btnPrimary}>
               {salvando ? 'Salvando...' : 'Salvar'}
             </button>
           </div>

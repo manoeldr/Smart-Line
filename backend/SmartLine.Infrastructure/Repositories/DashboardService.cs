@@ -93,11 +93,14 @@ public class DashboardService : IDashboardService
 
         var agora = DateTime.UtcNow;
         var itens = new List<(Core.Entities.Tenant.MaquinaLinha Ml, Core.Entities.Tenant.Sessao? Sessao, OeeResultado? Oee)>();
+        var semComunicacaoAberta = new HashSet<Guid>();
         foreach (var ml in maquinasLinha)
         {
             var sessao = await SessaoDaMaquinaAsync(ml.Id, inicio, fim);
+            List<Core.Entities.Tenant.PeriodoSemComunicacao> semComunicacao = sessao is null ? [] : await _context.PeriodosSemComunicacaoAsync(sessao);
+            if (sessao is not null && semComunicacao.Any(p => p.Fim is null)) semComunicacaoAberta.Add(sessao.Id);
             itens.Add((ml, sessao, sessao is null ? null
-                : _oeeService.Calcular(sessao, sessao.VelocidadeNominal, ml.MedeProducao, await _context.PeriodosSemComunicacaoAsync(sessao))));
+                : _oeeService.Calcular(sessao, sessao.VelocidadeNominal, ml.MedeProducao, semComunicacao)));
         }
 
         // Referência do OEE da linha: a máquina crítica (a de pior OEE, se houver mais de uma);
@@ -158,7 +161,9 @@ public class DashboardService : IDashboardService
                 Disponibilidade: oee.Disponibilidade,
                 Performance: oee.Performance,
                 Qualidade: oee.Qualidade,
-                SessaoId: sessao.Id.ToString()));
+                SessaoId: sessao.Id.ToString(),
+                PicoProducaoHora: SessaoDetalheService.PicoProducaoPorHora(sessao),
+                RitmoAgoraHora: SessaoDetalheService.RitmoAgoraPorHora(sessao, agora, semComunicacaoAberta.Contains(sessao.Id))));
         }
 
         var paradasPorMotivo = porMotivo

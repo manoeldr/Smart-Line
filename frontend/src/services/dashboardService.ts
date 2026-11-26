@@ -47,6 +47,10 @@ export interface MaquinaResumoLinhaDto {
   performance: number | null
   qualidade: number
   sessaoId: string | null
+  // Pico de produção da sessão em garrafas/h: a maior velocidade momentânea (traço do V-Graph); nulo sem produção
+  picoProducaoHora?: number | null
+  // Velocidade agora em garrafas/h (último trecho da coleta; 0 = parada); nulo no Manual, finalizada ou sem comunicação
+  ritmoAgoraHora?: number | null
 }
 
 export interface TempoParadoMaquinaDto {

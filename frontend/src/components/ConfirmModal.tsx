@@ -1,6 +1,6 @@
 // Modal de confirmação reutilizável — substitui o confirm() nativo do navegador por algo
 // visualmente consistente com o resto do sistema.
-import { btnDanger, btnSecondarySm } from '../styles/buttons'
+import { btnDanger, btnSecondary } from '../styles/buttons'
 import { modalOverlayNested, modalContainerSm, modalTitle } from '../styles/modals'
 
 interface Props {
@@ -20,7 +20,7 @@ export default function ConfirmModal({ open, titulo = 'Confirmar ação', mensag
         <p className={`${modalTitle} mb-2`}>{titulo}</p>
         <p className="text-xs text-texto-2 mb-4">{mensagem}</p>
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={onCancelar} className={btnSecondarySm}>Cancelar</button>
+          <button onClick={onCancelar} className={btnSecondary}>Cancelar</button>
           <button onClick={onConfirmar} className={btnDanger}>Confirmar</button>
         </div>
       </div>

@@ -151,12 +151,18 @@ public class ConfiguracaoController : ControllerBase
         Ok(await _service.GetMaquinasAsync());
 
     [HttpPost("maquinas")]
-    public async Task<IActionResult> CriarMaquina([FromBody] CriarMaquinaRequest req) =>
-        Ok(await _service.CriarMaquinaAsync(req));
+    public async Task<IActionResult> CriarMaquina([FromBody] CriarMaquinaRequest req)
+    {
+        try { return Ok(await _service.CriarMaquinaAsync(req)); }
+        catch (ArgumentException ex) { return BadRequest(new { mensagem = ex.Message }); }
+    }
 
     [HttpPut("maquinas/{id}")]
-    public async Task<IActionResult> EditarMaquina(Guid id, [FromBody] EditarMaquinaRequest req) =>
-        Ok(await _service.EditarMaquinaAsync(id, req));
+    public async Task<IActionResult> EditarMaquina(Guid id, [FromBody] EditarMaquinaRequest req)
+    {
+        try { return Ok(await _service.EditarMaquinaAsync(id, req)); }
+        catch (ArgumentException ex) { return BadRequest(new { mensagem = ex.Message }); }
+    }
 
     /// <summary>Quantidade de WISE dedicados para a máquina (aba IoT da máquina).</summary>
     [HttpPut("maquinas/{id}/quantidade-wise")]

@@ -114,4 +114,25 @@ public class SessaoDetalheColetaTests : IDisposable
             new[] { (t, 60), (t.AddHours(1), 90), (t.AddHours(2), 5), (t.AddHours(3), 7) },
             pontos.Select(p => (p.Hora, p.Quantidade)));
     }
+
+    [Fact]
+    public async Task PicoDeProducao_EAMaiorVelocidadeMomentanea_ERitmoAgoraEOUltimoTrecho()
+    {
+        // Gravações a cada 5 min: 100, 150 (pico: 1.800/h), nada (gravação vazia não vira
+        // leitura), 50 garrafas — o último trecho são 50 em 10 min (300/h).
+        await _c.Consolidar(Em(300), garrafas: 100);
+        await _c.Consolidar(Em(600), garrafas: 150);
+        await _c.Consolidar(Em(900), garrafas: 0);
+        await _c.Consolidar(Em(1200), garrafas: 50);
+
+        await using var db = _c.Banco.NovoContexto();
+        var sessao = await db.Sessoes.Include(s => s.Producoes).SingleAsync();
+
+        Assert.Equal(1800, SessaoDetalheService.PicoProducaoPorHora(sessao));
+        Assert.Equal(300, SessaoDetalheService.RitmoAgoraPorHora(sessao, Em(1230)));
+        // Mais de 10 min sem gravação (duas gravações vazias): a máquina parou
+        Assert.Equal(0, SessaoDetalheService.RitmoAgoraPorHora(sessao, Em(1200 + 11 * 60)));
+        // Sem comunicação em aberto não dá para saber: o Overview volta para a média
+        Assert.Null(SessaoDetalheService.RitmoAgoraPorHora(sessao, Em(1230), semComunicacao: true));
+    }
 }
