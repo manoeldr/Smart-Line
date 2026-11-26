@@ -53,9 +53,15 @@ public class ConfiguracaoController : ControllerBase
         await _maquinas.DeletarMotivoParadaAsync(id) ? NoContent() : NotFound();
 
     // ── Usuários ──────────────────────────────────────────────
-    // Só Administrador e Desenvolvedor; o perfil Desenvolvedor é reservado ao Desenvolvedor
-    // (ver IConfiguracaoService), e a recusa vem como 403 com mensagem para a tela.
+    // Desde 23/11 gerir usuários (criar, mudar nível, ativar/desativar, remover) é só do
+    // Desenvolvedor. O Administrador vê e edita só a própria conta (nome, login, e-mail, senha).
+    // O perfil Desenvolvedor continua reservado (ver IConfiguracaoService); recusa = 403 com mensagem.
     private bool ChamadorDesenvolvedor => User.FindFirst("nivel")?.Value == "Desenvolvedor";
+
+    private Guid ChamadorId => Guid.Parse(
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+        ?? User.FindFirst("sub")?.Value
+        ?? throw new InvalidOperationException("Usuário não autenticado"));
 
     private ObjectResult Reservado(PerfilReservadoException e) =>
         StatusCode(StatusCodes.Status403Forbidden, new { mensagem = e.Message });
@@ -63,10 +69,10 @@ public class ConfiguracaoController : ControllerBase
     [HttpGet("usuarios")]
     [Authorize(Policy = Politicas.AdministradorOuDesenvolvedor)]
     public async Task<IActionResult> GetUsuarios() =>
-        Ok(await _service.GetUsuariosAsync(ChamadorDesenvolvedor));
+        Ok(await _service.GetUsuariosAsync(ChamadorDesenvolvedor, ChamadorDesenvolvedor ? null : ChamadorId));
 
     [HttpPost("usuarios")]
-    [Authorize(Policy = Politicas.AdministradorOuDesenvolvedor)]
+    [Authorize(Policy = Politicas.Desenvolvedor)]
     public async Task<IActionResult> CriarUsuario([FromBody] CriarUsuarioRequest req)
     {
         try { return Ok(await _service.CriarUsuarioAsync(req, ChamadorDesenvolvedor)); }
@@ -78,13 +84,20 @@ public class ConfiguracaoController : ControllerBase
     [Authorize(Policy = Politicas.AdministradorOuDesenvolvedor)]
     public async Task<IActionResult> EditarUsuario(Guid id, [FromBody] EditarUsuarioRequest req)
     {
-        try { return Ok(await _service.EditarUsuarioAsync(id, req, ChamadorDesenvolvedor)); }
+        try
+        {
+            if (ChamadorDesenvolvedor)
+                return Ok(await _service.EditarUsuarioAsync(id, req, true));
+            if (id != ChamadorId)
+                return StatusCode(StatusCodes.Status403Forbidden, new { mensagem = "Só o Desenvolvedor altera outros usuários." });
+            return Ok(await _service.EditarPropriaContaAsync(id, req));
+        }
         catch (PerfilReservadoException e) { return Reservado(e); }
         catch (ClienteObrigatorioException e) { return BadRequest(new { mensagem = e.Message }); }
     }
 
     [HttpDelete("usuarios/{id}")]
-    [Authorize(Policy = Politicas.AdministradorOuDesenvolvedor)]
+    [Authorize(Policy = Politicas.Desenvolvedor)]
     public async Task<IActionResult> DeletarUsuario(Guid id)
     {
         try { await _service.DeletarUsuarioAsync(id, ChamadorDesenvolvedor); }

@@ -8,7 +8,13 @@ public interface IConfiguracaoService
     /// ou desativa um usuário Desenvolvedor, e só ele dá esse nível a alguém. Um Administrador que
     /// tente recebe <see cref="PerfilReservadoException"/>.
     /// </summary>
-    Task<IList<UsuarioConfDto>> GetUsuariosAsync(bool chamadorDesenvolvedor);
+    /// <summary>
+    /// Desenvolvedor vê todos. Qualquer outro (Administrador) vê só a própria conta
+    /// (<paramref name="somenteUsuario"/>): desde 23/11 gerir usuários é do Desenvolvedor.
+    /// </summary>
+    Task<IList<UsuarioConfDto>> GetUsuariosAsync(bool chamadorDesenvolvedor, Guid? somenteUsuario = null);
+    /// <summary>Administrador editando a própria conta: só nome, login, e-mail e senha (nível, cliente e ativo ficam).</summary>
+    Task<UsuarioConfDto> EditarPropriaContaAsync(Guid id, EditarUsuarioRequest req);
     Task<UsuarioConfDto> CriarUsuarioAsync(CriarUsuarioRequest req, bool chamadorDesenvolvedor);
     Task<UsuarioConfDto> EditarUsuarioAsync(Guid id, EditarUsuarioRequest req, bool chamadorDesenvolvedor);
     Task DeletarUsuarioAsync(Guid id, bool chamadorDesenvolvedor);

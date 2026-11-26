@@ -151,7 +151,7 @@ Se a empresa tiver **folha timbrada**, o Administrador a cadastra em Configuraç
 | Aba | Para quê |
 |---|---|
 | **Geral** | O que é deste computador: criar o **atalho** na área de trabalho e ver a versão instalada. E a lista de **motivos de paradas planejadas** (almoço, setup, troca de turno…) usada ao pausar qualquer medição: acrescentar, trocar o texto ou tirar da lista. |
-| **Usuários** | Criar e editar usuários, nível, cliente e e-mail; desativar. |
+| **Usuários** | Administrador: só a **própria conta** (nome, login, e-mail, senha). Criar usuários, mudar nível/cliente e desativar é com o suporte (Desenvolvedor). |
 | **Clientes** | Clientes (nome, estado) e, dentro de cada um, as **Linhas**: quais máquinas, em que ordem (arraste), velocidade nominal, sobre velocidade, se é **crítica**, se **mede produção**, modo (Manual/IoT), tempo para detectar parada e regras de classificação específicas daquela linha. |
 | **Máquinas** | Catálogo de máquinas: nome, fabricante, **campos extras** da coleta Manual, **motivos de parada** (interno/externo/programado) e, na aba IoT, a **quantidade de WISE dedicados para a máquina**, os nomes dos sensores e as **regras** padrão que dão motivo às paradas automáticas. |
 | **Dispositivos IoT** | Cadastrar os aparelhos (endereço e nome), ver a conexão de cada um (**conectado**, **conectando** — ligado e na rede, mas ainda sem falar com o sistema — ou **desconectado**) e a qualidade do **Sinal** Wi‑Fi (Excelente / Bom / Fraco / Ruim — Fraco ou Ruim é hora de aproximar o roteador ou pôr um repetidor), **Validar entradas** (ver os 8 sinais ao vivo) e **Ping** ("conectado"/"desconectado"). Um aparelho em uso numa medição não pode ser removido. |

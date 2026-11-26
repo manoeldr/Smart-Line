@@ -42,11 +42,12 @@ public class ConfiguracaoService : IConfiguracaoService
 
         return id;
     }
-    public async Task<IList<UsuarioConfDto>> GetUsuariosAsync(bool chamadorDesenvolvedor) =>
+    public async Task<IList<UsuarioConfDto>> GetUsuariosAsync(bool chamadorDesenvolvedor, Guid? somenteUsuario = null) =>
         await _context.Usuarios
             .Include(u => u.Cliente)
-            // O Administrador nem vê os Desenvolvedores.
+            // O Administrador nem vê os Desenvolvedores — e, desde 23/11, só vê a própria conta.
             .Where(u => chamadorDesenvolvedor || u.Nivel != NivelUsuario.Desenvolvedor)
+            .Where(u => somenteUsuario == null || u.Id == somenteUsuario)
             .OrderBy(u => u.Nome)
             .Select(u => new UsuarioConfDto(
                 u.Id.ToString(), u.Nome, u.Login,
@@ -107,6 +108,27 @@ public class ConfiguracaoService : IConfiguracaoService
             usuario.Id.ToString(), usuario.Nome, usuario.Login,
             usuario.Nivel.ToString(), usuario.Ativo,
             usuario.ClienteId?.ToString(), null, usuario.Email
+        );
+    }
+
+    public async Task<UsuarioConfDto> EditarPropriaContaAsync(Guid id, EditarUsuarioRequest req)
+    {
+        var usuario = await _context.Usuarios.Include(u => u.Cliente).FirstOrDefaultAsync(u => u.Id == id)
+            ?? throw new Exception("Usuário não encontrado");
+        if (usuario.Nivel == NivelUsuario.Desenvolvedor)
+            throw new PerfilReservadoException();
+
+        // Só o que é da pessoa: nível, cliente e ativo quem muda é o Desenvolvedor.
+        usuario.Nome = req.Nome;
+        usuario.Login = req.Login;
+        usuario.Email = LimparEmail(req.Email);
+        if (!string.IsNullOrWhiteSpace(req.Senha))
+            usuario.SenhaHash = BCrypt.Net.BCrypt.HashPassword(req.Senha);
+        await _context.SaveChangesAsync();
+        return new UsuarioConfDto(
+            usuario.Id.ToString(), usuario.Nome, usuario.Login,
+            usuario.Nivel.ToString(), usuario.Ativo,
+            usuario.ClienteId?.ToString(), usuario.Cliente?.Nome, usuario.Email
         );
     }
 

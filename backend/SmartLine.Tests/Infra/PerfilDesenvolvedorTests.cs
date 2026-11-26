@@ -44,6 +44,39 @@ public class PerfilDesenvolvedorTests : IDisposable
     }
 
     [Fact]
+    public async Task Administrador_SoVeAPropriaConta_ESoMexeNoQueEDele()
+    {
+        var outroAdmin = Guid.NewGuid();
+        var cliente = Guid.NewGuid();
+        await using (var db = _banco.NovoContexto())
+        {
+            db.Clientes.Add(new Cliente { Id = cliente, Nome = "Cliente", Ativo = true });
+            db.Usuarios.AddRange(
+                new Usuario { Id = outroAdmin, Nome = "Outro", Login = "outro", SenhaHash = "x", Nivel = NivelUsuario.Administrador },
+                new Usuario { Id = Guid.NewGuid(), Nome = "Auditor", Login = "auditor", SenhaHash = "x", Nivel = NivelUsuario.Auditor, ClienteId = cliente });
+            await db.SaveChangesAsync();
+        }
+
+        await using var leitura = _banco.NovoContexto();
+        var s = Servico(leitura);
+
+        // A lista do Administrador é só ele; a do Desenvolvedor é todo mundo
+        Assert.Equal(new[] { "admin" }, (await s.GetUsuariosAsync(false, somenteUsuario: _admin)).Select(u => u.Login));
+        Assert.Equal(4, (await s.GetUsuariosAsync(true)).Count);
+
+        // Editar a própria conta troca nome, login, e-mail e senha; nível, cliente e ativo ficam como estavam
+        var pedido = new EditarUsuarioRequest("Novo Nome", "novo.login", "nova-senha", "Auditor", false, cliente.ToString(), "a@b.c");
+        var editado = await s.EditarPropriaContaAsync(_admin, pedido);
+        Assert.Equal(("Novo Nome", "novo.login", "Administrador", true, (string?)null, "a@b.c"),
+            (editado.Nome, editado.Login, editado.Nivel, editado.Ativo, editado.ClienteId, editado.Email));
+        await using var confere = _banco.NovoContexto();
+        Assert.True(BCrypt.Net.BCrypt.Verify("nova-senha", (await confere.Usuarios.SingleAsync(u => u.Id == _admin)).SenhaHash));
+
+        // A própria conta de um Desenvolvedor não passa por aqui (a senha dele não fica no banco)
+        await Assert.ThrowsAsync<PerfilReservadoException>(() => s.EditarPropriaContaAsync(_dev, pedido));
+    }
+
+    [Fact]
     public async Task Administrador_NaoMexeNoDesenvolvedor_NemPromoveNinguem()
     {
         await using var db = _banco.NovoContexto();

@@ -65,7 +65,8 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 
 | Método e rota | Quem | O que faz |
 |---|---|---|
-| `GET/POST /api/configuracao/usuarios`, `PUT/DELETE …/usuarios/{id}` | AD | Usuários (Desenvolvedores invisíveis ao Administrador). |
+| `GET /api/configuracao/usuarios`, `PUT …/usuarios/{id}` | AD | Dev: lista completa e edita qualquer um. Administrador: `GET` devolve só a própria conta e `PUT` só aceita o próprio id (nome, login, e-mail, senha; nível/cliente/ativo ignorados). |
+| `POST /api/configuracao/usuarios`, `DELETE …/usuarios/{id}` | Dev | Criar e remover usuários (23/11: só Desenvolvedor). |
 | `GET/POST /api/configuracao/clientes`, `PUT/DELETE …/clientes/{id}` | * | Clientes. A restrição "Auditor só mexe em linhas" é feita na tela, não no backend. |
 | `GET/POST /api/configuracao/linhas`, `PUT/DELETE …/linhas/{id}` | * | Linhas. |
 | `GET/POST /api/configuracao/maquinas`, `PUT/DELETE …/maquinas/{id}` | * | Máquinas do catálogo (`quantidadeWise` no DTO). |

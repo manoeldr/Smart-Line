@@ -1,7 +1,6 @@
-// Aba "Usuários" da tela de Configurações — acesso exclusivo do Administrador/Desenvolvedor.
-// CRUD completo: nome, login, senha, nível de acesso e cliente vinculado (opcional).
-// O perfil Desenvolvedor é reservado: o Administrador não vê os Desenvolvedores (o backend não os
-// manda) nem pode dar esse nível a alguém; aqui a opção nem aparece para ele.
+// Aba "Usuários" da tela de Configurações. Desde 23/11 gerir usuários é do Desenvolvedor: só ele
+// vê a lista toda e cria, muda nível, ativa/desativa e remove. O Administrador vê aqui só a
+// própria conta (o backend manda só ela) e edita nome, login, e-mail e senha.
 import { useEffect, useState } from 'react'
 import { useParametroUrl } from '../../hooks/useParametroUrl'
 import { useAuth } from '../../contexts/AuthContext'
@@ -20,7 +19,9 @@ const NIVEIS = ['Administrador', 'Auditor', 'Cliente', 'Desenvolvedor']
 
 export default function AbaUsuarios() {
   const { usuario } = useAuth()
-  const niveis = usuario?.nivel === 'Desenvolvedor' ? NIVEIS : NIVEIS.filter(n => n !== 'Desenvolvedor')
+  // Só o Desenvolvedor gerencia; o resto (Administrador) só mexe na própria conta
+  const gerencia = usuario?.nivel === 'Desenvolvedor'
+  const niveis = NIVEIS
   const [erro, setErro] = useState<string | null>(null)
   const [usuarios, setUsuarios] = useState<UsuarioConfDto[]>([])
   const [clientes, setClientes] = useState<ClienteConfDto[]>([])
@@ -125,11 +126,20 @@ export default function AbaUsuarios() {
         </div>
       )}
       <div className="flex items-center justify-between mb-4">
-        <p className="text-sm font-medium text-texto">Usuários</p>
-        <button onClick={abrirNovo} className={`${btnPrimarySm} flex items-center gap-1.5`}>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Novo usuário
-        </button>
+        <div>
+          <p className="text-sm font-medium text-texto">{gerencia ? 'Usuários' : 'Sua conta'}</p>
+          {!gerencia && (
+            <p className="text-xs text-texto-3 mt-0.5">
+              Aqui você altera o seu nome, login, e-mail e senha. Criar usuários, mudar nível ou desativar alguém é com o suporte.
+            </p>
+          )}
+        </div>
+        {gerencia && (
+          <button onClick={abrirNovo} className={`${btnPrimarySm} flex items-center gap-1.5`}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Novo usuário
+          </button>
+        )}
       </div>
 
       {loading ? (
@@ -162,9 +172,11 @@ export default function AbaUsuarios() {
                   <button onClick={() => abrirEditar(u)} className={btnIcon}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   </button>
-                  <button onClick={() => setUsuarioParaDeletar(u.id)} className={btnIconDanger}>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-                  </button>
+                  {gerencia && (
+                    <button onClick={() => setUsuarioParaDeletar(u.id)} className={btnIconDanger}>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -177,7 +189,7 @@ export default function AbaUsuarios() {
           <div className={modalContainerMd}>
             <div className="flex items-center justify-between mb-4">
               <p className="text-sm font-medium text-texto">
-                {editando ? 'Editar usuário' : 'Novo usuário'}
+                {!gerencia ? 'Sua conta' : editando ? 'Editar usuário' : 'Novo usuário'}
               </p>
               <button onClick={fecharModal} className="text-texto-3 hover:text-texto">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -204,6 +216,9 @@ export default function AbaUsuarios() {
                 <label className={label}>E-mail (opcional)</label>
                 <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="Recebe cópia dos relatórios que enviar" className={inputBase} />
               </div>
+              {/* Nível e cliente: só quem gerencia muda; o Administrador vê os dele como estão */}
+              {gerencia ? (
+              <>
               <div>
                 <label className={label}>Nível</label>
                 <select value={form.nivel} onChange={e => setForm(f => ({ ...f, nivel: e.target.value }))} className={inputBase}>
@@ -222,6 +237,10 @@ export default function AbaUsuarios() {
                   </p>
                 )}
               </div>
+              </>
+              ) : (
+                <p className="text-[10px] text-texto-3">Nível: {form.nivel}. Para mudar o nível ou o cliente, fale com o suporte.</p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button onClick={fecharModal} className={btnSecondarySm}>Cancelar</button>
