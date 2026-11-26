@@ -2,10 +2,11 @@
 
 > Parte da [documentação do Smart Line Scan](README.md). O que entrou em cada versão, da mais nova para a mais antiga. A versão vive em `backend/Directory.Build.props` e só é alterada ao fechar uma release (tag `vX.Y.Z` no repositório público de pacotes — ver [8.4](08-build-publicacao-e-instalacao.md#84-atualizar-uma-instalação-existente)). O que falta fazer está no [roadmap](10-roadmap-e-decisoes-em-aberto.md); o detalhe de cada recurso, no [catálogo de funcionalidades](13-catalogo-de-funcionalidades.md).
 
-## Em desenvolvimento (depois da 1.2.2)
+## 1.2.3 (26/11)
 
 - **26/11** — Overview com três gráficos embaixo: principal motivo de parada interna por máquina, produção por hora e o **V-Graph da linha** (velocidade nominal de cada máquina na ordem da linha, a crítica em destaque; **ritmo real** = velocidade agora ao vivo, média da medição no relatório; **pico de produção** = maior velocidade momentânea da medição, em traço pontilhado vermelho). O mesmo V-Graph no Resumo geral do relatório. Rótulos dos gráficos pela **sigla** da máquina (campo "Sigla" obrigatório no cadastro, junto com o nome; antes "Descrição"). Cadastro de linhas mostra quantas máquinas cada linha tem. Cards das máquinas mais baixos (botão de paradas sem classificação só quando há alguma). Simulador em medição segue a velocidade nominal da medição (piques até a sobrevelocidade, nunca acima).
 - **23/11** — Gestão de usuários só pelo Desenvolvedor; o Administrador vê e edita apenas a própria conta.
+- **26/11** — README da raiz resumido (apresentação geral); funcionalidades em detalhe e histórico de versões passam para a documentação técnica.
 
 ## 1.2.2 (11/11)
 
