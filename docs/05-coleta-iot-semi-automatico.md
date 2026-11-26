@@ -1,6 +1,6 @@
 # 5. Coleta IoT (Modo Semi Automático)
 
-> Parte da [documentação do Smart Line Scan](README.md). Código em `SmartLine.Core/Iot`, `SmartLine.Core/Coleta`, `SmartLine.Iot` e `SmartLine.Infrastructure/Coleta`. Especificação de negócio original: documento "SmartLine — Especificação do Modo Semi Automático (IoT)" no claude.ai. Configuração do aparelho: [`Manual-Configuracao-WISE-4051.docx`](Manual-Configuracao-WISE-4051.docx) e a seção "Configuração do WISE-4051" do README da raiz.
+> Parte da [documentação do Smart Line Scan](README.md). Código em `SmartLine.Core/Iot`, `SmartLine.Core/Coleta`, `SmartLine.Iot` e `SmartLine.Infrastructure/Coleta`. Especificação de negócio original: documento "SmartLine — Especificação do Modo Semi Automático (IoT)" no claude.ai. Configuração do aparelho: [`Manual-Configuracao-WISE-4051.docx`](Manual-Configuracao-WISE-4051.docx) e a seção 5.3.1 abaixo.
 
 ## 5.1 Visão geral
 
@@ -55,6 +55,22 @@ Cada contador marcado na medição tem um **multiplicador** (garrafas por pulso;
 Tópicos: `Advantech/<MAC>/Device_Status` (connect/disconnect) e `Advantech/<MAC>/data` com `{"s","t","q","c","di1".."di8"}`. Contadores vêm como número, sensores como `true/false`; `t` é o relógio do WISE sem acerto (ignorado — o instante usado é o da chegada no broker). O IP de origem da conexão MQTT identifica o aparelho e liga a mensagem ao `Acompanhamento` iniciado com aquele IP.
 
 Configuração do WISE validada na bancada (13/10): Cloud = **iSensing MQTT** (não "Private Server"), host = IP do PC, porta 1883, sem SSL/WebSocket/usuário, QoS 0; Data Logger → Push Notification → I/O Log ligado; **By Period = 100** (0,1 s → 10 s); Log Enabled nos 8 canais; Change of State só nos sensores; Reset Counter desligado. A entrada DI do WISE precisa do **DCOM0/DCOM1 no 0 V** da mesma fonte da saída do CLP (jumper do −Vs serve).
+
+### 5.3.1 Configuração do WISE-4051 (validada na bancada)
+
+Pela tela web do WISE (`http://<ip-do-wise>`, usuário `root`). Os nomes dos canais são só etiqueta (máximo 21 caracteres); o sistema identifica pelo número: **DI0 = S1 … DI7 = S8**.
+
+| Onde | O quê |
+|---|---|
+| Configuration → Network | IP fixo na mesma rede do PC; a senha de acesso é a que vai em `WISE_HTTP_SENHA` |
+| I/O Status / Configuration → DI | DI1, DI2, DI4, DI5 (S2, S3, S5, S6) em modo **Counter**; DI0, DI3, DI6, DI7 (S1, S4, S7, S8) em modo **DI**. **Sem Invert Signal**: o sistema lê 1 = ativo, 0 = normal, e a regra da máquina diz se a falha é com o sensor ativo ou normal. Filtro curto nos contadores, ~10 s nos sensores |
+| Configuration → Cloud | Select Service: **iSensing MQTT**. Host: IP do PC. Porta `1883`. SSL e WebSocket: Disable. Usuário e senha: em branco (o broker não autentica). QoS 0, Retain: Disable |
+| Advanced → Data Logger → Logger Configuration | **Push Notification → I/O Log** ligado (Memory Storage pode ficar desligado) |
+| Advanced → Data Logger → Data Configuration → I/O | **By Period** = `100` (a unidade é 0,1 s → 10 s; o sistema considera sem comunicação aos 90 s). Em **Log Data → DI**: **Log Enabled** nos 8 canais; **Change of State** só nos sensores (S1, S4, S7, S8); **Reset Counter desligado** em todos |
+
+Conferência: em Configurações → Dispositivos IoT o WISE aparece **conectado**; na Área do Desenvolvedor → Logs, com `MQTT_LOG_BRUTO=true`, chega uma linha `Advantech/<MAC>/data` a cada 10 s com `{"s":…,"di1":false,"di2":0,…}` (contadores como número, sensores como true/false); **Validar entradas** mostra os 8 canais; ao iniciar uma medição o log diz "Contadores do WISE … zerados" e o `Val` em `http://<ip>/di_value/slot_0/ch_1` volta a 0.
+
+> **Nota (Windows):** se o `global.json` exigir uma versão específica do SDK que você não tem instalada, ajuste o campo `version` para a versão disponível e adicione `"rollForward": "latestMinor"`.
 
 ## 5.4 Ciclo de vida de uma coleta
 

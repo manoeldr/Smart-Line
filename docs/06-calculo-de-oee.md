@@ -79,5 +79,5 @@ Um 0 % "calculado" é indistinguível de "deu zero mesmo". Casos sem OEE: máqui
 1. Alterar só `OeeService` (e `DashboardService` se for regra de linha).
 2. Atualizar/adicionar teste em `OeeServiceTests` (inclusive `Fatias_SomamOTempoTotal`).
 3. Conferir com uma sessão real importada do legado se o resultado continua batendo onde a regra não mudou.
-4. Registrar a mudança na seção "Cálculo de OEE" do README e, se for estrutural, num ADR.
+4. Registrar a mudança aqui, na seção "Como os cálculos são feitos" do README da raiz (versão resumida), no [catálogo de funcionalidades](13-catalogo-de-funcionalidades.md) e, se for estrutural, num ADR.
 5. Conferir as telas que mostram as fatias (relatório "Resumo geral", página da máquina com 16 quadros) — elas exibem o que o backend manda, mas rótulos novos precisam caber (~138 px).

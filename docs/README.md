@@ -1,6 +1,6 @@
 # Documentação do Smart Line Scan
 
-Esta pasta é a documentação consolidada do sistema: da arquitetura à manutenção, mais o manual do usuário. O [README da raiz](../README.md) continua sendo a porta de entrada (o que o sistema faz, instalação rápida, roadmap); aqui está o aprofundamento.
+Esta pasta é a documentação consolidada do sistema: da arquitetura à manutenção, mais o manual do usuário. O [README da raiz](../README.md) é a apresentação geral (o que o sistema é, para que serve, os modos de medição e como os cálculos são feitos) para equipe, cliente e faculdade; tudo o que é técnico — instalação, build, funcionalidades em detalhe, histórico e roadmap — está aqui.
 
 ## Guias
 
@@ -17,6 +17,8 @@ Esta pasta é a documentação consolidada do sistema: da arquitetura à manuten
 | 9 | [Operação e manutenção](09-operacao-e-manutencao.md) | Suporte | Onde estão as coisas, backup/restauração, rotina, problemas conhecidos e solução, checklist de release, dívidas |
 | 10 | [Roadmap e decisões em aberto](10-roadmap-e-decisoes-em-aberto.md) | Todos | Modo Automático, rede, nuvem, multiplataforma, decisões pendentes |
 | 11 | [Manual do usuário](11-manual-do-usuario.md) | Auditores, administradores, cliente | Telas e fluxos sem termos técnicos |
+| 12 | [Histórico de versões](12-historico-de-versoes.md) | Todos | O que entrou em cada versão, da mais nova para a mais antiga |
+| 13 | [Catálogo de funcionalidades](13-catalogo-de-funcionalidades.md) | Equipe, suporte | Os três modos de medição e cada tela/recurso em detalhe, regra por regra (o antigo "Funcionalidades" do README) |
 
 ## Decisões arquiteturais
 
@@ -24,13 +26,14 @@ Esta pasta é a documentação consolidada do sistema: da arquitetura à manuten
 
 ## Outros documentos
 
-- [`Manual-Configuracao-WISE-4051.docx`](Manual-Configuracao-WISE-4051.docx) — configuração do aparelho pela tela web dele (também resumido no README da raiz).
+- [`Manual-Configuracao-WISE-4051.docx`](Manual-Configuracao-WISE-4051.docx) — configuração do aparelho pela tela web dele (também resumido em [5.3.1](05-coleta-iot-semi-automatico.md)).
 - Versão para leitura e comentários no claude.ai, uma aba por guia: [Smart Line Scan — Documentação técnica](https://claude.ai/artifact/KnwXyj1zcLigTz6WyAMdRB). A fonte continua sendo esta pasta: corrija aqui primeiro e depois repasse ao doc.
 - Especificações e planos no claude.ai: "Especificação do Modo Semi Automático (IoT)", "Plano de migração para a nuvem (coletor local + AWS)"; registros de andamento em `claude/*.md`.
 
 ## Como manter esta documentação
 
-- **Mudou uma regra de negócio** (OEE, parada, coleta): atualize o guia correspondente e a seção do README da raiz no mesmo commit (`docs:` ou junto do `feat:`/`fix:`).
+- **Mudou uma regra de negócio** (OEE, parada, coleta): atualize o guia correspondente e o [catálogo de funcionalidades](13-catalogo-de-funcionalidades.md) no mesmo commit (`docs:` ou junto do `feat:`/`fix:`); se a mudança altera o que o README da raiz resume (modos de medição, fórmulas), ajuste lá também.
+- **Fechou uma versão ou entregou algo**: linha no [histórico](12-historico-de-versoes.md) (as entregas entre versões ficam em "Em desenvolvimento" até a próxima release).
 - **Mudou uma decisão estrutural**: ADR novo em `adr/`, com "Substitui" apontando o anterior.
 - **Endpoint novo ou alterado**: tabela em [3](03-api-e-seguranca.md).
 - **Tela nova ou fluxo novo**: [4](04-frontend.md) (dev) e [11](11-manual-do-usuario.md) (usuário).

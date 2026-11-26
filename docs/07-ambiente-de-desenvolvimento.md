@@ -1,6 +1,6 @@
 # 7. Ambiente de desenvolvimento e fluxo de trabalho
 
-> Parte da [documentação do Smart Line Scan](README.md). O passo a passo de instalação do zero está no README da raiz ("Instalação e execução"); aqui estão as convenções e o dia a dia.
+> Parte da [documentação do Smart Line Scan](README.md). Como subir o projeto do zero, as convenções e o dia a dia.
 
 ## 7.1 Requisitos
 
@@ -13,13 +13,19 @@
 ## 7.2 Subir tudo em desenvolvimento
 
 ```bash
-# 1. .env na raiz (ver 7.3)
-# 2. backend — migra o banco sozinho, broker MQTT na 1883, API na 5278, Swagger em /swagger
+# 0. clonar
+git clone https://github.com/manoeldr/Smart-Line.git && cd Smart-Line
+# 1. .env na raiz (ver 7.3) — o mínimo é JWT_SECRET com 32+ caracteres
+# 2. backend — migra o banco sozinho (não precisa de dotnet ef), broker MQTT na 1883, API na 5278, Swagger em /swagger
 cd backend
 dotnet run --project SmartLine.API/SmartLine.API.csproj
 # 3. frontend — Vite na 5173 com proxy /api → 5278
 cd ../frontend && npm install && npm run dev
+# 4. licença: no primeiro acesso o sistema pede a chave do MAC deste computador
+cd ../backend/SmartLine.LicenseGenerator && dotnet run -- <MAC_ADDRESS>
 ```
+
+Não é necessário Docker nem PostgreSQL: o banco é um arquivo SQLite local, criado e migrado ao iniciar. Clientes, linhas e máquinas são cadastrados pela própria interface (Configurações).
 
 O backend cria `admin`/`admin123` e o `desenvolvedor` na primeira subida (ver [8.3](08-build-publicacao-e-instalacao.md)); o projeto `backend/Seed` ficou só como utilitário antigo, com o caminho do banco no código.
 
@@ -27,6 +33,25 @@ Em Development o backend imprime no console a **senha do Desenvolvedor** deste c
 
 **Simulador de WISE**: pela tela (Desenvolvedor → Simulador de WISE) ou pelo console:
 `dotnet run --project SmartLine.SimuladorWise -- maquinas=4 intervalo=20 ritmo=600 pulso=1,1,1,84` (IPs `127.0.0.21`–`.24`; a 4ª conta caixas de 84 e precisa do multiplicador 84 no S2 da medição; `quedas=10` para ver quedas de comunicação logo). Comandos: `1 falta`, `1 semrede`, `1 auto`, `1 manual`, `todas parada`, `status`, `sair`. "Arquivo bloqueado por…" = instância antiga rodando (`Stop-Process -Id <n>`).
+
+Cada máquina simulada publica de um IP próprio (`127.0.0.21`, `.22`…), cadastrado em Configurações → Dispositivos IoT (os do simulador interno já aparecem lá sozinhos). Por padrão as máquinas param sozinhas, em intervalos e por motivos sorteados, e a comunicação cai de vez em quando (rede ou WISE sem energia).
+
+| Parâmetro | Padrão | O que faz |
+|-----------|--------|-----------|
+| `maquinas` | 2 | Quantos WISE simular (1 a 50) |
+| `intervalo` | 20 | Segundos entre publicações |
+| `ritmo` | 600 | Garrafas por minuto que a linha produz (um valor ou um por máquina) |
+| `pulso` | 1 | Garrafas por pulso do contador, um por máquina: `pulso=1,1,1,84` faz a 4ª mandar ritmo÷84 pulsos/min. Cadastre o mesmo número como multiplicador da máquina no SmartLine |
+| `auto` | sim | Paradas e quedas automáticas (`nao`: só por comando) |
+| `rodando` / `paradaMin` / `paradaMax` | 10 / 1 / 5 | Minutos médios entre paradas e duração delas |
+| `desligar` | sim | Quedas de comunicação automáticas |
+| `http` | 80 | Porta da interface HTTP de cada WISE simulado (zerar contadores); `0` desliga |
+| `esvaziamento` | 30 | Segundos que o contador ainda anda depois de uma falta na entrada (S8, S1), como o produto que ainda está dentro da máquina, e que demora a voltar quando a falta acaba; bloqueio na saída para na hora. `0` = imediato |
+| `quedas` / `quedaMin` / `quedaMax` | 60 / 3 / 10 | Minutos médios entre quedas e duração delas |
+
+Comandos no console (número da máquina ou `todas` + ação): `rodando`, `falta`, `minimo`, `saida`, `caixas`, `parada`, `desligar`, `semrede`, `reiniciar`, `auto`, `manual`, além de `status` e `sair`.
+
+Dentro do backend, um WISE simulado **em medição segue a velocidade da medição** (26/11): o ritmo fica na nominal (oscilando até ±2 %), de vez em quando dá um pique de 20–60 s entre a nominal e a sobrevelocidade, e **nunca passa de nominal × (1 + sobrevelocidade)**; com mais de um WISE contando produção na mesma medição, a nominal é dividida entre eles; fora de medição vale o ritmo do formulário. E WISE simulados que estão **na mesma medição** (máquina com mais de um WISE) se comportam como uma máquina só: o comando ou a parada automática num deles põe o sensor nele e faz a contagem dos outros parar junto (com o esvaziamento) e voltar junto; no automático, só o de menor número sorteia as paradas e os outros acompanham. As quedas de comunicação continuam de cada aparelho.
 
 **Desktop em dev**: `SmartLine.Desktop/bin/Debug/net10.0-windows/servidor.txt` com `localhost:5173` abre a janela apontando para o Vite.
 

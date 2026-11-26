@@ -1,6 +1,6 @@
 # 10. Roadmap e decisões em aberto
 
-> Parte da [documentação do Smart Line Scan](README.md). Estado em 23/10/2026. O que já foi entregue está no "Roadmap → Concluído" do README da raiz; aqui fica o que vem pela frente e o que ainda precisa ser decidido.
+> Parte da [documentação do Smart Line Scan](README.md). Estado em 23/10/2026. O que já foi entregue está no [histórico de versões](12-historico-de-versoes.md); aqui fica o que vem pela frente e o que ainda precisa ser decidido.
 
 ## 10.1 Ordem das frentes
 

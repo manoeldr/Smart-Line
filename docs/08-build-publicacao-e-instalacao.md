@@ -43,7 +43,27 @@ O que o script faz, na ordem:
 O `.env` do pacote precisa ter, além do `JWT_SECRET`: `MQTT_PORTA`, `MQTT_LOG_BRUTO=false`, `WISE_HTTP_PORTA`, `WISE_HTTP_USUARIO`, `WISE_HTTP_SENHA` (lição de 22/10: sem as `WISE_*` o zerar falhava com 400).
 
 ### Publicação manual (sem o script)
-Os passos equivalentes estão no README da raiz ("Build de produção"). Resumo: `npm run build` → copiar `dist` para `wwwroot` → `dotnet publish` da API → copiar `SmartLine.API.exe`, `wwwroot` e `.env` para a pasta de build do Desktop.
+Resumo: `npm run build` → copiar `dist` para `wwwroot` → `dotnet publish` da API → copiar `SmartLine.API.exe`, `wwwroot` e `.env` para a pasta de build do Desktop (`bin\Debug\net10.0-windows\` ou `bin\Release\...`). O `SmartLineScan.exe` sobe o backend como processo filho (porta 5278 fixa via `ASPNETCORE_URLS`), espera ele responder e abre a interface numa janela WebView2; fechar a janela encerra o backend.
+
+#### 1. Builda o frontend e copia pro backend
+
+```bash
+cd frontend
+npm run build
+```
+
+```powershell
+# Windows PowerShell
+Remove-Item "backend\SmartLine.API\wwwroot" -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item "frontend\dist" "backend\SmartLine.API\wwwroot" -Recurse
+```
+
+#### 2. Publica o backend como self-contained
+
+```powershell
+cd backend
+dotnet publish SmartLine.API/SmartLine.API.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+```
 
 ## 8.3 Instalar no cliente
 
