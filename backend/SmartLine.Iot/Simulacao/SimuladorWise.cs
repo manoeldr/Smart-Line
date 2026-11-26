@@ -56,7 +56,21 @@ public sealed record SituacaoMaquinaSimulada(
     bool Contando = true,
     string? Contagem = null,
     // Outros WISE simulados que estão na mesma medição (mesma máquina) que este
-    IReadOnlyList<int>? MesmaMaquina = null);
+    IReadOnlyList<int>? MesmaMaquina = null,
+    // Ritmo agora (pulsos/min) e, em medição, até onde ele pode ir (nominal × sobrevelocidade, em pulsos/min)
+    double? PulsosPorMinutoAgora = null,
+    double? PulsosPorMinutoLimite = null);
+
+/// <summary>
+/// Uma medição IoT em andamento, como o simulador precisa vê-la: os IPs dos WISE dela, quais
+/// deles têm o contador de produção (S2) marcado, e a velocidade da medição em garrafas/h.
+/// </summary>
+/// <param name="SobreVelocidadePercentual">Quanto acima da nominal a máquina pode chegar (ex.: 5 = 5 %); o ritmo nunca passa disso.</param>
+public sealed record MedicaoSimulada(
+    IReadOnlyList<string> Ips,
+    IReadOnlyList<string> IpsQueContamProducao,
+    double VelocidadeNominalPorHora,
+    double SobreVelocidadePercentual);
 
 /// <summary>Ação sobre uma máquina simulada (as mesmas do console).</summary>
 public enum AcaoSimulada
@@ -85,12 +99,14 @@ public sealed class SimuladorWise : IAsyncDisposable
     public event Action<string>? Publicacao;
 
     /// <summary>
-    /// Quem diz quais WISE estão na mesma máquina: grupos de IPs das medições em andamento (o
-    /// backend responde com os WISE de cada coleta IoT). Os WISE de um grupo param e voltam
-    /// juntos na contagem (<see cref="MaquinaSimulada.SeguirMaquina"/>); o sensor da causa fica só
-    /// no que recebeu o comando. Nulo (console) = cada WISE é uma máquina.
+    /// Quem diz em que medição cada WISE simulado está (o backend responde com as coletas IoT em
+    /// andamento). Serve para duas coisas: os WISE da mesma medição são a mesma máquina — param e
+    /// voltam juntos na contagem (<see cref="MaquinaSimulada.SeguirMaquina"/>), o sensor da causa
+    /// fica só no que recebeu o comando — e o ritmo dos que contam produção segue a velocidade
+    /// nominal da medição (ver <see cref="Execucao.AjustarRitmo"/>). Nulo (console) = cada WISE é
+    /// uma máquina no ritmo do formulário.
     /// </summary>
-    public Func<CancellationToken, Task<IReadOnlyList<IReadOnlyList<string>>>>? GruposDeWise { get; set; }
+    public Func<CancellationToken, Task<IReadOnlyList<MedicaoSimulada>>>? MedicoesDosWise { get; set; }
 
     public bool Ligado => _execucao is not null;
     public OpcoesSimulador? Opcoes => _execucao?.Opcoes;
@@ -156,7 +172,9 @@ public sealed class SimuladorWise : IAsyncDisposable
             execucao.ServidoresHttp.Any(s => s.Maquina == p.Maquina),
             p.Maquina.Contando,
             p.Maquina.SituacaoContagem,
-            execucao.Companheiros(p).Select(c => c.Maquina.Numero).ToList())).ToList();
+            execucao.Companheiros(p).Select(c => c.Maquina.Numero).ToList(),
+            p.Maquina.PulsosPorMinuto,
+            execucao.LimiteDeRitmo(p))).ToList();
     }
 
     /// <summary>Aplica uma ação a uma máquina (<paramref name="numero"/> 1..N) ou a todas (0).</summary>
@@ -312,7 +330,12 @@ public sealed class SimuladorWise : IAsyncDisposable
 
         // IP → os outros IPs da mesma medição (atualizado pelo laço automático a cada 10 s)
         private volatile Dictionary<string, IReadOnlyList<string>> _companheiros = new();
+        // IP → a medição em que ele está (para o ritmo seguir a velocidade nominal)
+        private volatile Dictionary<string, MedicaoSimulada> _medicoes = new();
         private DateTime _companheirosEm = DateTime.MinValue;
+        // Ritmo: por IP, até quando vale o ritmo atual e se está num "pique" de sobrevelocidade
+        private readonly Dictionary<string, (DateTime Ate, bool Pique)> _ritmo = new();
+        private readonly Random _sorteio = new();
 
         /// <summary>
         /// Numa máquina com vários WISE no automático, só o de menor número sorteia as paradas;
@@ -327,21 +350,83 @@ public sealed class SimuladorWise : IAsyncDisposable
                 ? Publicadores.Where(o => o != p && ips.Contains(o.EnderecoOrigem)).ToList()
                 : [];
 
-        // Pergunta ao SmartLine quem está junto com quem (só com GruposDeWise, dentro do backend).
+        /// <summary>Em medição: o teto do ritmo (nominal × (1 + sobrevelocidade)), em pulsos/min; nulo fora de medição.</summary>
+        public double? LimiteDeRitmo(PublicadorWiseSimulado p) =>
+            _medicoes.TryGetValue(p.EnderecoOrigem, out var m) && m.IpsQueContamProducao.Contains(p.EnderecoOrigem)
+                ? RitmoNominal(p, m) * (1 + m.SobreVelocidadePercentual / 100)
+                : null;
+
+        // Pulsos/min que este WISE precisa mandar para a soma dos contadores dar a nominal:
+        // a nominal dividida entre os WISE da medição que contam produção, e pelo
+        // "garrafas por pulso" da máquina (a que conta caixas manda menos pulsos).
+        private double RitmoNominal(PublicadorWiseSimulado p, MedicaoSimulada m)
+        {
+            var quantosContam = Math.Max(1, m.IpsQueContamProducao.Count);
+            var garrafasPorMinuto = m.VelocidadeNominalPorHora / 60 / quantosContam;
+            return garrafasPorMinuto / Math.Max(Opcoes.GarrafasPorPulsoDa(p.Maquina.Numero), 0.001);
+        }
+
+        /// <summary>
+        /// Ritmo de cada WISE em medição: fica o máximo do tempo na nominal (com uma oscilação de
+        /// até ±2 %, trocada a cada 20–40 s) e, de vez em quando (em média a cada 4 min), dá um
+        /// pique de 20–60 s entre a nominal e o teto da sobrevelocidade — nunca acima dele.
+        /// Fora de medição, o ritmo é o do formulário. Chamado sob a trava, a cada segundo.
+        /// </summary>
+        public void AjustarRitmo(PublicadorWiseSimulado p, DateTime agora)
+        {
+            var ip = p.EnderecoOrigem;
+            if (!_medicoes.TryGetValue(ip, out var m) || !m.IpsQueContamProducao.Contains(ip) || m.VelocidadeNominalPorHora <= 0)
+            {
+                if (_ritmo.Remove(ip))
+                    p.Maquina.DefinirRitmo(null, agora); // saiu da medição: volta ao formulário
+                return;
+            }
+
+            if (_ritmo.TryGetValue(ip, out var atual) && agora < atual.Ate)
+                return;
+
+            var nominal = RitmoNominal(p, m);
+            var teto = nominal * (1 + m.SobreVelocidadePercentual / 100);
+            // Pique só se há sobrevelocidade para ir; ~12 % das trocas (≈ 1 a cada 4 min com trocas de 30 s)
+            var pique = teto > nominal && !(atual.Pique) && _sorteio.NextDouble() < 0.12;
+            double ritmo;
+            TimeSpan duracao;
+            if (pique)
+            {
+                ritmo = nominal + (teto - nominal) * (0.4 + 0.6 * _sorteio.NextDouble());
+                duracao = TimeSpan.FromSeconds(20 + _sorteio.Next(41));
+            }
+            else
+            {
+                ritmo = nominal * (0.98 + 0.04 * _sorteio.NextDouble());
+                duracao = TimeSpan.FromSeconds(20 + _sorteio.Next(21));
+            }
+            p.Maquina.DefinirRitmo(Math.Min(ritmo, teto), agora);
+            _ritmo[ip] = (agora + duracao, pique);
+        }
+
+        // Pergunta ao SmartLine em que medição cada WISE está (só com MedicoesDosWise, dentro do backend).
         private async Task AtualizarCompanheirosAsync(DateTime agora, CancellationToken cancellationToken)
         {
-            var consulta = _dono.GruposDeWise;
+            var consulta = _dono.MedicoesDosWise;
             if (consulta is null || agora - _companheirosEm < TimeSpan.FromSeconds(10))
                 return;
             _companheirosEm = agora;
             try
             {
-                var grupos = await consulta(cancellationToken);
+                var medicoes = await consulta(cancellationToken);
                 var novo = new Dictionary<string, IReadOnlyList<string>>();
-                foreach (var grupo in grupos.Where(g => g.Count > 1))
-                    foreach (var ip in grupo)
-                        novo[ip] = grupo;
+                var porIp = new Dictionary<string, MedicaoSimulada>();
+                foreach (var medicao in medicoes)
+                {
+                    foreach (var ip in medicao.Ips)
+                    {
+                        porIp[ip] = medicao;
+                        if (medicao.Ips.Count > 1) novo[ip] = medicao.Ips;
+                    }
+                }
                 _companheiros = novo;
+                _medicoes = porIp;
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
@@ -424,6 +509,7 @@ public sealed class SimuladorWise : IAsyncDisposable
                         try
                         {
                             var agora = DateTime.UtcNow;
+                            AjustarRitmo(p, agora);
                             companheiros = Companheiros(p);
                             // Numa máquina com vários WISE, só o de menor número sorteia as paradas;
                             // os outros acompanham (as quedas de comunicação continuam de cada um).

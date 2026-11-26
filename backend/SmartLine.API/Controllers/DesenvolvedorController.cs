@@ -130,7 +130,9 @@ public class DesenvolvedorController : ControllerBase
         int Numero, string EnderecoIp, string Cenario, string? Falha, uint ContadorProducao, uint ContadorRejeito,
         bool Conectada, bool Automatico, DateTime? ProximaMudanca, DateTime? ProximaMudancaComunicacao,
         double GarrafasPorMinuto, double GarrafasPorPulso, bool InterfaceHttp,
-        bool Contando = true, string? Contagem = null, IReadOnlyList<int>? MesmaMaquina = null);
+        bool Contando = true, string? Contagem = null, IReadOnlyList<int>? MesmaMaquina = null,
+        // Ritmo agora (pulsos/min) e, em medição, o teto (nominal × sobrevelocidade); fora de medição o teto é nulo
+        double? PulsosPorMinutoAgora = null, double? PulsosPorMinutoLimite = null);
 
     public sealed record SimuladorDto(bool Ligado, DateTime? LigadoEm, int PortaBroker, LigarSimuladorRequest? Opcoes, IReadOnlyList<MaquinaSimuladaDto> Maquinas, string? Aviso = null);
 
@@ -253,7 +255,7 @@ public class DesenvolvedorController : ControllerBase
             m.Numero, m.EnderecoIp, m.Cenario.ToString(), m.Falha?.ToString(), m.ContadorProducao, m.ContadorRejeito,
             m.Conectada, m.Automatico, m.ProximaMudancaUtc, m.ProximaMudancaComunicacaoUtc,
             m.GarrafasPorMinuto, m.GarrafasPorPulso, m.InterfaceHttp,
-            m.Contando, m.Contagem, m.MesmaMaquina)).ToList();
+            m.Contando, m.Contagem, m.MesmaMaquina, m.PulsosPorMinutoAgora, m.PulsosPorMinutoLimite)).ToList();
 
         return new SimuladorDto(_simulador.Ligado, _simulador.LigadoEmUtc, _broker.Porta, opcoes, maquinas);
     }

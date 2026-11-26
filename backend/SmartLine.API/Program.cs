@@ -103,18 +103,40 @@ builder.Services.AddSingleton(sp =>
     var log = sp.GetRequiredService<ILogger<SmartLine.Iot.Simulacao.SimuladorWise>>();
     simulador.Mensagem += texto => log.LogInformation("{Texto}", texto);
     simulador.Publicacao += texto => log.LogDebug("{Texto}", texto);
-    // WISE simulados que estão na mesma medição são a mesma máquina: param e voltam juntos.
+    // WISE simulados que estão na mesma medição são a mesma máquina (param e voltam juntos) e o
+    // ritmo dos que contam produção segue a velocidade nominal da medição, até a sobrevelocidade.
     var escopos = sp.GetRequiredService<IServiceScopeFactory>();
-    simulador.GruposDeWise = async ct =>
+    simulador.MedicoesDosWise = async ct =>
     {
         using var escopo = escopos.CreateScope();
         var db = escopo.ServiceProvider.GetRequiredService<SmartLine.Infrastructure.Data.SmartLineDbContext>();
         var wises = await db.AcompanhamentoWises.AsNoTracking()
             .Where(w => w.EmUso)
-            .Select(w => new { w.AcompanhamentoId, w.EnderecoIp })
+            .Select(w => new { w.AcompanhamentoId, w.EnderecoIp, w.Numero })
+            .ToListAsync(ct);
+        if (wises.Count == 0) return [];
+        var ids = wises.Select(w => w.AcompanhamentoId).Distinct().ToList();
+        // Velocidade: a da sessão em andamento da coleta (a informada ao iniciar)
+        var velocidades = await db.Sessoes.AsNoTracking()
+            .Where(s => s.AcompanhamentoId != null && ids.Contains(s.AcompanhamentoId.Value) && s.Fim == null)
+            .Select(s => new { AcompanhamentoId = s.AcompanhamentoId!.Value, s.VelocidadeNominal, s.SobreVelocidade })
+            .ToListAsync(ct);
+        // Quem conta produção: o WISE que tem o S2 marcado na medição
+        var contam = await db.AcompanhamentoCanais.AsNoTracking()
+            .Where(c => ids.Contains(c.AcompanhamentoId) && c.Canal == SmartLine.Core.Iot.CanalWise.S2)
+            .Select(c => new { c.AcompanhamentoId, c.NumeroWise })
             .ToListAsync(ct);
         return wises.GroupBy(w => w.AcompanhamentoId)
-            .Select(g => (IReadOnlyList<string>)g.Select(w => w.EnderecoIp).ToList())
+            .Select(g =>
+            {
+                var v = velocidades.FirstOrDefault(x => x.AcompanhamentoId == g.Key);
+                var numerosQueContam = contam.Where(c => c.AcompanhamentoId == g.Key).Select(c => c.NumeroWise).ToHashSet();
+                return new SmartLine.Iot.Simulacao.MedicaoSimulada(
+                    g.Select(w => w.EnderecoIp).ToList(),
+                    g.Where(w => numerosQueContam.Contains(w.Numero)).Select(w => w.EnderecoIp).ToList(),
+                    (double)(v?.VelocidadeNominal ?? 0),
+                    (double)(v?.SobreVelocidade ?? 0));
+            })
             .ToList();
     };
     return simulador;

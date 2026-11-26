@@ -46,8 +46,8 @@ public enum FalhaComunicacao
 /// <remarks>
 /// Dirigida pelo tempo, não pelo número de mensagens: publicar mais ou menos
 /// vezes não muda o que a máquina produziu, só a resolução com que se observa.
-/// Guarda o tempo rodando em ticks (inteiro, exato) e calcula os pulsos em
-/// decimal na hora de ler, para não acumular erro de arredondamento.
+/// Guarda os pulsos acumulados em decimal (o ritmo pode mudar no meio: em medição ele
+/// segue a velocidade nominal da máquina) e arredonda só na hora de ler.
 /// Sensores: 1 = ativo (situação de falha do cenário), 0 = normal, em todos.
 /// <para>
 /// Esvaziamento: numa máquina de verdade a falta na entrada (S8, S1) só chega ao contador
@@ -65,10 +65,14 @@ public sealed class MaquinaSimulada
 {
     private const decimal MaximoContador = 4_294_967_296m; // 2^32: o contador do WISE vira aqui
 
-    private readonly decimal _pulsosPorMinuto;
+    private readonly decimal _pulsosPorMinutoPadrao;
     private readonly decimal _percentualRejeito;
     private readonly TimeSpan _esvaziamento;
-    private long _ticksRodando; // tempo total produzindo desde o último reinício do WISE
+
+    // Ritmo atual (pode mudar no meio: em medição o simulador segue a velocidade nominal da
+    // máquina). Por isso o que se acumula são pulsos (decimal), não tempo rodando.
+    private decimal _pulsosPorMinuto;
+    private decimal _pulsos; // pulsos de produção desde o último reinício do WISE
     private DateTime _ultimoAvancoUtc;
     private int _sequencia;
 
@@ -88,7 +92,7 @@ public sealed class MaquinaSimulada
         if (percentualRejeito is < 0 or > 100) throw new ArgumentOutOfRangeException(nameof(percentualRejeito));
 
         Numero = numero;
-        _pulsosPorMinuto = (decimal)pulsosPorMinuto;
+        _pulsosPorMinutoPadrao = _pulsosPorMinuto = (decimal)pulsosPorMinuto;
         _percentualRejeito = (decimal)percentualRejeito;
         _ultimoAvancoUtc = inicioUtc;
         _esvaziamento = esvaziamento is { } e && e > TimeSpan.Zero ? e : TimeSpan.Zero;
@@ -128,15 +132,31 @@ public sealed class MaquinaSimulada
     {
         Avancar(agoraUtc);
         if (Falha == FalhaComunicacao.SemEnergia)
-            _ticksRodando = 0;
+            _pulsos = 0;
         Falha = null;
     }
 
     /// <summary>Valor atual do contador de produção (S2).</summary>
-    public uint ContadorProducao => Contar(_pulsosPorMinuto);
+    public uint ContadorProducao => Contar(_pulsos);
 
     /// <summary>Valor atual do contador de rejeito (S3).</summary>
-    public uint ContadorRejeito => Contar(_pulsosPorMinuto * _percentualRejeito / 100);
+    public uint ContadorRejeito => Contar(_pulsos * _percentualRejeito / 100);
+
+    /// <summary>Ritmo do contador agora, em pulsos por minuto.</summary>
+    public double PulsosPorMinuto => (double)_pulsosPorMinuto;
+
+    /// <summary>Ritmo do formulário do simulador (o de fora de medição).</summary>
+    public double PulsosPorMinutoPadrao => (double)_pulsosPorMinutoPadrao;
+
+    /// <summary>
+    /// Troca o ritmo a partir de agora (o que já foi produzido até aqui fica contado no ritmo
+    /// antigo). Nulo volta ao ritmo do formulário.
+    /// </summary>
+    public void DefinirRitmo(double? pulsosPorMinuto, DateTime agoraUtc)
+    {
+        Avancar(agoraUtc);
+        _pulsosPorMinuto = pulsosPorMinuto is { } r && r > 0 ? (decimal)r : _pulsosPorMinutoPadrao;
+    }
 
     /// <summary>Troca o cenário, contabilizando antes o que foi produzido até agora.</summary>
     public void MudarCenario(CenarioSimulado cenario, DateTime agoraUtc)
@@ -192,7 +212,7 @@ public sealed class MaquinaSimulada
     public void Reiniciar(DateTime agoraUtc)
     {
         Avancar(agoraUtc);
-        _ticksRodando = 0;
+        _pulsos = 0;
     }
 
     /// <summary>Produz o que o tempo decorrido manda, se estiver rodando.</summary>
@@ -219,7 +239,7 @@ public sealed class MaquinaSimulada
     private void Acumular(DateTime deUtc, DateTime ateUtc)
     {
         if (_contando && Falha != FalhaComunicacao.SemEnergia && ateUtc > deUtc)
-            _ticksRodando += (ateUtc - deUtc).Ticks;
+            _pulsos += (ateUtc - deUtc).Ticks * _pulsosPorMinuto / TimeSpan.TicksPerMinute;
     }
 
     /// <summary>
@@ -254,7 +274,6 @@ public sealed class MaquinaSimulada
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
-    /// <summary>Pulsos no ritmo dado pelo tempo rodando, com a virada em 2^32 do contador real.</summary>
-    private uint Contar(decimal pulsosPorMinuto) =>
-        (uint)(Math.Floor(_ticksRodando * pulsosPorMinuto / TimeSpan.TicksPerMinute) % MaximoContador);
+    /// <summary>Pulsos acumulados como contador, com a virada em 2^32 do contador real.</summary>
+    private static uint Contar(decimal pulsos) => (uint)(Math.Floor(pulsos) % MaximoContador);
 }

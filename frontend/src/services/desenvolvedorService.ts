@@ -62,6 +62,9 @@ export interface MaquinaSimuladaDto {
   contagem: string | null
   // Outros WISE simulados que estão na mesma medição (máquina)
   mesmaMaquina: number[] | null
+  // Ritmo agora (pulsos/min) e, em medição, o teto (nominal × sobrevelocidade da medição); teto nulo fora de medição
+  pulsosPorMinutoAgora: number | null
+  pulsosPorMinutoLimite: number | null
 }
 
 export interface SimuladorDto {

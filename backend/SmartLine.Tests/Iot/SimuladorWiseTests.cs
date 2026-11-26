@@ -168,6 +168,22 @@ public class MaquinaSimuladaTests
     }
 
     [Fact]
+    public void DefinirRitmo_TrocaNoMeio_SemPerderOQueJaContou()
+    {
+        var m = Nova(ritmo: 600);
+        m.Avancar(T0.AddMinutes(1));          // 600 no ritmo do formulário
+        m.DefinirRitmo(300, T0.AddMinutes(1)); // em medição: metade
+        m.Avancar(T0.AddMinutes(3));          // + 600 em 2 min
+        Assert.Equal(1200u, m.ContadorProducao);
+        Assert.Equal(300d, m.PulsosPorMinuto);
+
+        m.DefinirRitmo(null, T0.AddMinutes(3)); // saiu da medição: volta ao formulário
+        m.Avancar(T0.AddMinutes(4));
+        Assert.Equal(1800u, m.ContadorProducao);
+        Assert.Equal(600d, m.PulsosPorMinuto);
+    }
+
+    [Fact]
     public void Reiniciar_ZeraOsContadores()
     {
         var m = Nova();

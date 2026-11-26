@@ -297,7 +297,9 @@ export default function AbaSimulador() {
                   <td className={tableBodyCell}>
                     {m.numero}
                     <span className="block text-[10px] text-texto-3">
-                      {m.garrafasPorMinuto} pulsos/min
+                      {m.pulsosPorMinutoLimite != null && m.pulsosPorMinutoAgora != null
+                        ? `${Math.round(m.pulsosPorMinutoAgora)} pulsos/min · segue a nominal da medição (até ${Math.round(m.pulsosPorMinutoLimite)})`
+                        : `${m.garrafasPorMinuto} pulsos/min`}
                     </span>
                   </td>
                   <td className={tableBodyCell}>
