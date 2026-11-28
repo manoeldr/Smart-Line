@@ -101,6 +101,7 @@ Em **modo estação** (`servidor.txt` com um IP), o `.exe` não sobe a API: a We
 | `SmartLine.Core` | Entidades, enums, interfaces de serviço, `OeeService`, motor puro da coleta IoT (`EstadoMaquinaIot`, `MotorRegras`), contratos do PLC (`IPlcDataSource`, `LeituraPlc`, `EstadoWs`), eventos de coleta. **Sem dependência de EF, MQTT ou ASP.NET.** | — |
 | `SmartLine.Infrastructure` | `SmartLineDbContext`, migrations, implementações dos serviços ("Repositories"), gravação da coleta (`RegistradorColeta`, `RetomadaColetaService`), `RelatorioPdfService`. | Core |
 | `SmartLine.Iot` | Broker MQTT embutido, `ColetaIotService` (hosted service), parser do WISE, ping, zerar contadores por HTTP, simulador de WISE, `LogEmMemoria`. | Core |
+| `SmartLine.Integracoes` | Comunicação com **aplicações externas** (a primeira é o sistema de visão): chave de API (`ChaveDeApi`), contrato e conferência das leituras recebidas (`Visao/`). Separado do `SmartLine.Iot`, que é só do WISE. | Core |
 | `SmartLine.Plc` | Layout e parser do DB Weihenstephan, `S7DataSource`, simuladores de PLC. | Core |
 | `SmartLine.API` | Controllers, `Program.cs` (DI, JWT, políticas, migrations na subida), `LicencaMiddleware`, `wwwroot`. | Core, Infrastructure, Iot |
 | `SmartLine.Desktop` | Janela nativa; sobe a API como processo filho; ponte WebView2 para PDF, e-mail, servidor/estação e firewall. | — (fala com a API por HTTP) |

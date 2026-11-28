@@ -44,6 +44,11 @@ public class SmartLineDbContext : DbContext
     public DbSet<TextoEntradaWise> TextosEntradasWise => Set<TextoEntradaWise>();
     public DbSet<Wise> Wises => Set<Wise>();
 
+    // Integrações com aplicações externas — mapeamento em Data/Configurations/IntegracoesConfiguration.cs
+    public DbSet<ChaveApi> ChavesApi => Set<ChaveApi>();
+    public DbSet<EquipamentoVisao> EquipamentosVisao => Set<EquipamentoVisao>();
+    public DbSet<LeituraVisao> LeiturasVisao => Set<LeituraVisao>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

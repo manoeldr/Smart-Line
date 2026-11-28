@@ -24,6 +24,7 @@
     <ProjectReference Include="..\SmartLine.Plc\SmartLine.Plc.csproj" />
     <ProjectReference Include="..\SmartLine.Infrastructure\SmartLine.Infrastructure.csproj" />
     <ProjectReference Include="..\SmartLine.Iot\SmartLine.Iot.csproj" />
+    <ProjectReference Include="..\SmartLine.Integracoes\SmartLine.Integracoes.csproj" />
   </ItemGroup>
 
 </Project>

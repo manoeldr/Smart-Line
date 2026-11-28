@@ -32,7 +32,7 @@ O perfil **Desenvolvedor é reservado**: `ConfiguracaoService` lança `PerfilRes
 
 ## 3.3 Endpoints
 
-Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `Operacao` · `AD` = `AdministradorOuDesenvolvedor` · `Dev` = `Desenvolvedor` · `—` = anônimo.
+Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `Operacao` · `AD` = `AdministradorOuDesenvolvedor` · `Dev` = `Desenvolvedor` · `Chave` = chave de API de aplicação externa (`X-Api-Key`) · `—` = anônimo.
 
 ### Licença e autenticação
 
@@ -51,6 +51,18 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 | `GET /api/painel` | — | As linhas **em medição** no formato que os blocos do Overview consomem: a linha (como `clientes/{id}/linhas`) e a visão geral (como `dashboard/linhas/{id}/geral`, que já traz os fatores de OEE por máquina). Para a tela de TV (`pages/painel`). |
 
 Único endpoint de negócio anônimo, e fechado por construção: **só GET**, **sem nenhum parâmetro** (o dia é sempre hoje, pelo relógio do servidor) e devolve apenas nome de cliente, linha e máquina, situação e números do dia — e só das linhas com alguma máquina medindo agora (sem medição, devolve lista vazia). Não há como pedir outro dia, outro cliente ou dado de cadastro por aqui. `PainelService` não calcula nada próprio: junta `IClienteService.GetLinhasAsync` (situação ao vivo, como o Overview) com `IDashboardService.GetLinhaGeralAsync` (indicadores, como a visão Linha); o controller acrescenta por cima a situação do motor e o WISE conectado, como o Overview faz. A licença continua valendo — o `LicencaMiddleware` bloqueia tudo em `/api` numa máquina não licenciada.
+
+### Integrações com aplicações externas
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `POST /api/v1/integracoes/visao/leituras` | Chave | `{ leituras: [{ id, equipamento, horario, contadores }] }`, de 1 a 500. Cada leitura é avaliada separadamente; resposta `{ aceitas, repetidas, recusadas: [{ id, motivo }] }`. `400` sem a lista, `401` sem chave válida, `413` acima de 500. |
+| `GET /api/integracoes/chaves` | AD | Chaves de API, inclusive revogadas — nome, final, datas. Nunca o texto. |
+| `POST /api/integracoes/chaves` | AD | `{ nome }` → gera a chave e devolve o texto dela (`chave`) **só nesta resposta**. |
+| `DELETE /api/integracoes/chaves/{id}` | AD | Revoga; a chave para de valer na hora. |
+| `GET /api/integracoes/visao/equipamentos`, `POST …`, `PUT …/{id}`, `DELETE …/{id}` | AD | Cadastro das câmeras: `{ codigo, nome?, maquinaLinhaId?, enderecoSistema?, chaveSistema? }`. Na edição, `chaveSistema` nula mantém a atual e vazia remove. Remover apaga as leituras do equipamento. |
+
+A rota que a aplicação externa chama tem **versão** (`v1`) e é a parte pública do contrato de integração com o sistema de visão; mudança que quebre quem já envia sai como `v2`. Ela não tem `[Authorize]`: quem chama não é um usuário, e no lugar do login vale a chave de API (`ExigeChaveDeApiAttribute`, um filtro de autorização que responde `401` antes de o corpo ser lido). A conferência do formato fica em `SmartLine.Integracoes` (`ValidadorLeituraVisao`: `id` UUID, código do equipamento, `horario` ISO 8601 **com fuso** e no máximo 5 minutos no futuro, contadores inteiros ≥ 0 com `em_pe` e `tombadas`); o que depende do banco (equipamento cadastrado, `id` repetido) fica em `LeiturasVisaoService`. Recusas vão para o log. O comando de zerar e a imagem da câmera (SmartLine → sistema de visão) ainda não existem.
 
 ### Clientes, linhas e Overview
 
@@ -167,6 +179,7 @@ Legenda da coluna **Quem**: `*` = qualquer usuário logado · `Op` = política `
 - Perfil Desenvolvedor reservado e com senha derivada, impossível de alterar pelo banco.
 - Validação de dono/nível em operações sensíveis nos serviços.
 - Medição em andamento presa ao computador que a iniciou (`IGuardaDeMedicao`): o aplicativo manda `X-SmartLine-Computador` em toda chamada, a sessão guarda `IniciadaNoComputador`, e produção, leitura extra, parada, foto, estender, fechar e finalizar recusam com 403 vindo de outra estação. O servidor (nome igual ao dele, conexão loopback ou IP da própria placa) opera qualquer uma; sessão sem computador gravado segue liberada.
+- Chave de API para aplicações externas (`X-Api-Key`): 192 bits aleatórios, gravada só como SHA-256, mostrada uma vez, revogável. Vale apenas nas rotas marcadas com `ExigeChaveDeApi` — não substitui o login em nenhuma outra.
 - O painel de fábrica (`GET /api/painel`) é anônimo **de propósito** e é o único assim fora da licença e do login: quem está na rede do servidor vê a produção de hoje, mas não alcança histórico, cadastro nem nenhuma escrita (ver a observação na seção 3.3).
 
 **Não existe (por decisão, dado o contexto de rede industrial fechada)**

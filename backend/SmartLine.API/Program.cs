@@ -68,6 +68,13 @@ builder.Services.AddScoped<IRegrasClassificacaoService, RegrasClassificacaoServi
 builder.Services.AddScoped<IEntradasWiseService, EntradasWiseService>();
 builder.Services.AddScoped<IWiseService, WiseService>();
 
+// Integrações com aplicações externas (a primeira é o sistema de visão): chaves de API, cadastro
+// dos equipamentos e recebimento das leituras. Fica fora do SmartLine.Iot, que é só do WISE.
+builder.Services.AddScoped<IChavesApiService, ChavesApiService>();
+builder.Services.AddScoped<IEquipamentosVisaoService, EquipamentosVisaoService>();
+builder.Services.AddScoped<ILeiturasVisaoService, LeiturasVisaoService>();
+builder.Services.AddScoped<SmartLine.Integracoes.Visao.ReceptorLeiturasVisao>();
+
 // Coleta automática: relógio injetável (testes usam FakeTimeProvider) e parâmetros globais.
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new SmartLine.Core.Coleta.OpcoesColetaIot());

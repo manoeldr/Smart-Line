@@ -72,6 +72,14 @@ erDiagram
 | `MaquinaLinha` | `LinhaId`, `MaquinaId`, `TipoColeta` (`Manual`/`SemiAutomatico`/`Automatico`), `VelocidadeNominal`, `SobreVelocidade`, `Critica`, `MedeProducao`, `TempoDeteccaoParadaSegundos` (Z, padrão 60), `Ordem`, `Ativo` | A configuração daquela máquina **naquela linha**. `MedeProducao=false` → sem Performance/OEE. Z precisa ser maior que o filtro de 10 s dos sensores no WISE. |
 | `Wise` | `EnderecoIp`, `Nome?`, `CriadoEm` | Cadastro dos WISE da instalação. IPs `127.*` são simulados e somem na subida. |
 
+### Integrações externas
+
+| Entidade | Campos relevantes | Notas |
+|---|---|---|
+| `ChaveApi` | `Nome`, `Hash`, `Final`, `CriadaEm`, `RevogadaEm?`, `UltimoUsoEm?` | Chave que uma aplicação externa manda em `X-Api-Key`. Só o **SHA-256** é gravado (índice único); o texto aparece uma vez, ao gerar. Revogada não volta. `UltimoUsoEm` é regravado no máximo uma vez por minuto. |
+| `EquipamentoVisao` | `Codigo` (único, maiúsculo), `Nome?`, `MaquinaLinhaId?`, `EnderecoSistema?`, `ChaveSistema?`, `CriadoEm` | Uma câmera do sistema de visão. É pelo código que a leitura acha a máquina da linha. `EnderecoSistema` e `ChaveSistema` são do sentido inverso (SmartLine → sistema de visão: zerar e imagem); a chave fica em texto porque precisa ser enviada, e a API nunca a devolve. Apagar a máquina da linha deixa o equipamento sem máquina (`SetNull`). |
+| `LeituraVisao` | `Id` (o `id` enviado), `EquipamentoVisaoId`, `Horario`, `RecebidaEm`, `Contadores` (JSON) | Leitura crua, como chegou. A chave primária é o `id` do sistema de visão: reenvio não duplica. Some com o equipamento (`Cascade`). Índice `(EquipamentoVisaoId, Horario)`. **Não entra em produção, refugo nem OEE** nesta fase. |
+
 ### Medição
 
 | Entidade | Campos relevantes | Notas |
@@ -116,6 +124,7 @@ erDiagram
 | `CadastroWise` | 29/09 | Tabela `Wises` |
 | `SemComunicacaoNaProducao` | 01/10 | `Producao.SemComunicacao` |
 | `EmailDoUsuario` | 13/10 | `Usuario.Email` |
+| `IntegracaoVisao` | 27/11 | Tabelas `ChavesApi`, `EquipamentosVisao` e `LeiturasVisao` |
 
 Como criar uma nova migration: ver [7. Ambiente de desenvolvimento](07-ambiente-de-desenvolvimento.md#76-migrations).
 
