@@ -8,6 +8,11 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Imagem de teste do sistema de visão simulado (Área do Desenvolvedor). -->
+    <EmbeddedResource Include="Simulacao\Quadros\*.jpg" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

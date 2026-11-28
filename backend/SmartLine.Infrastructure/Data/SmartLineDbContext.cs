@@ -48,6 +48,7 @@ public class SmartLineDbContext : DbContext
     public DbSet<ChaveApi> ChavesApi => Set<ChaveApi>();
     public DbSet<EquipamentoVisao> EquipamentosVisao => Set<EquipamentoVisao>();
     public DbSet<LeituraVisao> LeiturasVisao => Set<LeituraVisao>();
+    public DbSet<ZeramentoVisao> ZeramentosVisao => Set<ZeramentoVisao>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

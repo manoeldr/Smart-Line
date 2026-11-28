@@ -9,8 +9,9 @@ namespace SmartLine.Infrastructure.Data.Configurations;
 //
 // Regras de exclusão:
 // - As leituras somem com o equipamento (Cascade): sem o cadastro não há a que máquina ligá-las.
-// - Tirar a máquina da linha não apaga o equipamento nem as leituras (SetNull): ele volta a
-//   ficar "sem máquina" e pode ser ligado a outra.
+// - Apagar a linha ou a máquina de referência não apaga o equipamento nem as leituras
+//   (SetNull): ele volta a ficar "sem linha" ou "sem posição" e pode ser colocado em outra.
+// - Quem zerou é dado de auditoria: o usuário é protegido (Restrict), como no resto do sistema.
 
 public class ChaveApiConfiguration : IEntityTypeConfiguration<ChaveApi>
 {
@@ -37,8 +38,12 @@ public class EquipamentoVisaoConfiguration : IEntityTypeConfiguration<Equipament
         b.Property(e => e.EnderecoSistema).HasMaxLength(LimitesEquipamentoVisao.TamanhoMaximoEndereco);
         b.Property(e => e.ChaveSistema).HasMaxLength(LimitesEquipamentoVisao.TamanhoMaximoChave);
 
-        b.HasOne(e => e.MaquinaLinha).WithMany()
-            .HasForeignKey(e => e.MaquinaLinhaId)
+        b.HasOne(e => e.Linha).WithMany()
+            .HasForeignKey(e => e.LinhaId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        b.HasOne(e => e.DepoisDaMaquinaLinha).WithMany()
+            .HasForeignKey(e => e.DepoisDaMaquinaLinhaId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }
@@ -57,5 +62,22 @@ public class LeituraVisaoConfiguration : IEntityTypeConfiguration<LeituraVisao>
 
         // Última leitura e leituras de um período, por equipamento.
         b.HasIndex(l => new { l.EquipamentoVisaoId, l.Horario });
+    }
+}
+
+public class ZeramentoVisaoConfiguration : IEntityTypeConfiguration<ZeramentoVisao>
+{
+    public void Configure(EntityTypeBuilder<ZeramentoVisao> b)
+    {
+        b.HasOne(z => z.EquipamentoVisao).WithMany()
+            .HasForeignKey(z => z.EquipamentoVisaoId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne(z => z.Usuario).WithMany()
+            .HasForeignKey(z => z.UsuarioId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Último zeramento de um equipamento.
+        b.HasIndex(z => new { z.EquipamentoVisaoId, z.Em });
     }
 }

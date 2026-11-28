@@ -509,11 +509,14 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("DepoisDaMaquinaLinhaId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("EnderecoSistema")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid?>("MaquinaLinhaId")
+                    b.Property<Guid?>("LinhaId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Nome")
@@ -525,7 +528,9 @@ namespace SmartLine.Infrastructure.Migrations
                     b.HasIndex("Codigo")
                         .IsUnique();
 
-                    b.HasIndex("MaquinaLinhaId");
+                    b.HasIndex("DepoisDaMaquinaLinhaId");
+
+                    b.HasIndex("LinhaId");
 
                     b.ToTable("EquipamentosVisao");
                 });
@@ -945,6 +950,30 @@ namespace SmartLine.Infrastructure.Migrations
                     b.ToTable("Wises");
                 });
 
+            modelBuilder.Entity("SmartLine.Core.Entities.Tenant.ZeramentoVisao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Em")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("EquipamentoVisaoId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("EquipamentoVisaoId", "Em");
+
+                    b.ToTable("ZeramentosVisao");
+                });
+
             modelBuilder.Entity("SmartLine.Core.Entities.Global.CampoMaquina", b =>
                 {
                     b.HasOne("SmartLine.Core.Entities.Global.Maquina", "Maquina")
@@ -1085,12 +1114,19 @@ namespace SmartLine.Infrastructure.Migrations
 
             modelBuilder.Entity("SmartLine.Core.Entities.Tenant.EquipamentoVisao", b =>
                 {
-                    b.HasOne("SmartLine.Core.Entities.Tenant.MaquinaLinha", "MaquinaLinha")
+                    b.HasOne("SmartLine.Core.Entities.Tenant.MaquinaLinha", "DepoisDaMaquinaLinha")
                         .WithMany()
-                        .HasForeignKey("MaquinaLinhaId")
+                        .HasForeignKey("DepoisDaMaquinaLinhaId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.Navigation("MaquinaLinha");
+                    b.HasOne("SmartLine.Core.Entities.Tenant.Linha", "Linha")
+                        .WithMany()
+                        .HasForeignKey("LinhaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("DepoisDaMaquinaLinha");
+
+                    b.Navigation("Linha");
                 });
 
             modelBuilder.Entity("SmartLine.Core.Entities.Tenant.HistoricoClassificacaoParada", b =>
@@ -1302,6 +1338,25 @@ namespace SmartLine.Infrastructure.Migrations
                         .HasForeignKey("ClienteId");
 
                     b.Navigation("Cliente");
+                });
+
+            modelBuilder.Entity("SmartLine.Core.Entities.Tenant.ZeramentoVisao", b =>
+                {
+                    b.HasOne("SmartLine.Core.Entities.Tenant.EquipamentoVisao", "EquipamentoVisao")
+                        .WithMany()
+                        .HasForeignKey("EquipamentoVisaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SmartLine.Core.Entities.Tenant.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("EquipamentoVisao");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("SmartLine.Core.Entities.Global.CampoMaquina", b =>

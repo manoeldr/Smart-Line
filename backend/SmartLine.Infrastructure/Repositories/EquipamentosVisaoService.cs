@@ -46,7 +46,8 @@ public class EquipamentosVisaoService : IEquipamentosVisaoService
             Id = Guid.NewGuid(),
             Codigo = dados.Codigo,
             Nome = dados.Nome,
-            MaquinaLinhaId = dados.MaquinaLinhaId,
+            LinhaId = dados.LinhaId,
+            DepoisDaMaquinaLinhaId = dados.DepoisDaMaquinaLinhaId,
             EnderecoSistema = dados.EnderecoSistema,
             ChaveSistema = string.IsNullOrWhiteSpace(dados.ChaveSistema) ? null : dados.ChaveSistema,
             CriadoEm = _tempo.GetUtcNow().UtcDateTime
@@ -73,7 +74,8 @@ public class EquipamentosVisaoService : IEquipamentosVisaoService
 
         equipamento.Codigo = dados.Codigo;
         equipamento.Nome = dados.Nome;
-        equipamento.MaquinaLinhaId = dados.MaquinaLinhaId;
+        equipamento.LinhaId = dados.LinhaId;
+        equipamento.DepoisDaMaquinaLinhaId = dados.DepoisDaMaquinaLinhaId;
         equipamento.EnderecoSistema = dados.EnderecoSistema;
         // Chave: nula = fica a que está; vazia = remove; preenchida = troca.
         if (dados.ChaveSistema is not null)
@@ -96,10 +98,31 @@ public class EquipamentosVisaoService : IEquipamentosVisaoService
         return ResultadoCadastro<bool>.Ok(true);
     }
 
+    public async Task<AcessoSistemaVisao?> ObterAcessoAsync(Guid id, CancellationToken cancellationToken = default) =>
+        await _context.EquipamentosVisao
+            .AsNoTracking()
+            .Where(e => e.Id == id)
+            .Select(e => new AcessoSistemaVisao(e.Id, e.Codigo, e.EnderecoSistema, e.ChaveSistema))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<DateTime> RegistrarZeramentoAsync(Guid id, Guid usuarioId, CancellationToken cancellationToken = default)
+    {
+        var em = _tempo.GetUtcNow().UtcDateTime;
+        _context.ZeramentosVisao.Add(new ZeramentoVisao
+        {
+            Id = Guid.NewGuid(),
+            EquipamentoVisaoId = id,
+            UsuarioId = usuarioId,
+            Em = em
+        });
+        await _context.SaveChangesAsync(cancellationToken);
+        return em;
+    }
+
     // ── Apoio ───────────────────────────────────────────────────────
 
     /// <param name="ChaveSistema">Nula = não veio; vazia = veio em branco; senão, a chave sem espaços nas pontas.</param>
-    private sealed record DadosValidados(string Codigo, string? Nome, Guid? MaquinaLinhaId, string? EnderecoSistema, string? ChaveSistema);
+    private sealed record DadosValidados(string Codigo, string? Nome, Guid? LinhaId, Guid? DepoisDaMaquinaLinhaId, string? EnderecoSistema, string? ChaveSistema);
 
     private async Task<(DadosValidados? Dados, string? Erro)> ValidarAsync(
         Guid? id,
@@ -132,9 +155,27 @@ public class EquipamentosVisaoService : IEquipamentosVisaoService
         if (chave?.Length > LimitesEquipamentoVisao.TamanhoMaximoChave)
             return (null, $"A chave pode ter no máximo {LimitesEquipamentoVisao.TamanhoMaximoChave} caracteres.");
 
-        if (request.MaquinaLinhaId is { } maquinaLinhaId
-            && !await _context.MaquinasLinha.AsNoTracking().AnyAsync(m => m.Id == maquinaLinhaId, cancellationToken))
-            return (null, "A máquina escolhida não existe mais.");
+        // Posição: a máquina de referência precisa ser da linha da câmera. Vindo só a máquina,
+        // a linha é a dela.
+        var linhaId = request.LinhaId;
+        if (request.DepoisDaMaquinaLinhaId is { } maquinaLinhaId)
+        {
+            var linhaDaMaquina = await _context.MaquinasLinha
+                .AsNoTracking()
+                .Where(m => m.Id == maquinaLinhaId)
+                .Select(m => (Guid?)m.LinhaId)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (linhaDaMaquina is null)
+                return (null, "A máquina escolhida não existe mais.");
+            if (linhaId is not null && linhaId != linhaDaMaquina)
+                return (null, "A máquina escolhida não é da linha escolhida.");
+            linhaId = linhaDaMaquina;
+        }
+        else if (linhaId is { } linhaEscolhida
+            && !await _context.Linhas.AsNoTracking().AnyAsync(l => l.Id == linhaEscolhida, cancellationToken))
+        {
+            return (null, "A linha escolhida não existe mais.");
+        }
 
         var repetido = await _context.EquipamentosVisao
             .AsNoTracking()
@@ -142,7 +183,7 @@ public class EquipamentosVisaoService : IEquipamentosVisaoService
         if (repetido)
             return (null, $"Já existe um equipamento cadastrado com o código {codigo}.");
 
-        return (new DadosValidados(codigo, nome, request.MaquinaLinhaId, endereco, chave), null);
+        return (new DadosValidados(codigo, nome, linhaId, request.DepoisDaMaquinaLinhaId, endereco, chave), null);
     }
 
     private async Task<EquipamentoVisaoDto?> DtoAsync(Guid id, CancellationToken cancellationToken)
@@ -155,10 +196,11 @@ public class EquipamentosVisaoService : IEquipamentosVisaoService
                 x.Id,
                 x.Codigo,
                 x.Nome,
-                x.MaquinaLinhaId,
-                Maquina = x.MaquinaLinha != null ? x.MaquinaLinha.Maquina.Nome : null,
-                Linha = x.MaquinaLinha != null ? x.MaquinaLinha.Linha.Nome : null,
-                Cliente = x.MaquinaLinha != null ? x.MaquinaLinha.Linha.Cliente.Nome : null,
+                x.LinhaId,
+                Linha = x.Linha != null ? x.Linha.Nome : null,
+                Cliente = x.Linha != null ? x.Linha.Cliente.Nome : null,
+                x.DepoisDaMaquinaLinhaId,
+                DepoisDaMaquina = x.DepoisDaMaquinaLinha != null ? x.DepoisDaMaquinaLinha.Maquina.Nome : null,
                 x.EnderecoSistema,
                 TemChaveSistema = x.ChaveSistema != null,
                 x.CriadoEm
@@ -176,7 +218,7 @@ public class EquipamentosVisaoService : IEquipamentosVisaoService
             .FirstOrDefaultAsync(cancellationToken);
 
         return new EquipamentoVisaoDto(
-            e.Id, e.Codigo, e.Nome, e.MaquinaLinhaId, e.Maquina, e.Linha, e.Cliente,
+            e.Id, e.Codigo, e.Nome, e.LinhaId, e.Linha, e.Cliente, e.DepoisDaMaquinaLinhaId, e.DepoisDaMaquina,
             e.EnderecoSistema, e.TemChaveSistema, e.CriadoEm, ultima?.Horario);
     }
 

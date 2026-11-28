@@ -23,8 +23,8 @@ public class EquipamentosVisaoServiceTests : IDisposable
     }
 
     private Task<ResultadoCadastro<EquipamentoVisaoDto>> Adicionar(
-        string? codigo, string? nome = null, Guid? maquinaLinha = null, string? endereco = null, string? chave = null) =>
-        Com(s => s.AdicionarAsync(new SalvarEquipamentoVisaoRequest(codigo, nome, maquinaLinha, endereco, chave)));
+        string? codigo, string? nome = null, Guid? depoisDaMaquina = null, string? endereco = null, string? chave = null, Guid? linha = null) =>
+        Com(s => s.AdicionarAsync(new SalvarEquipamentoVisaoRequest(codigo, nome, linha, depoisDaMaquina, endereco, chave)));
 
     private string? ChaveGravada(Guid id)
     {
@@ -33,14 +33,17 @@ public class EquipamentosVisaoServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Adicionar_GravaCodigoCanonico_ComAMaquinaEOEnderecoLimpo()
+    public async Task Adicionar_GravaCodigoCanonico_NaLinhaDaMaquinaDeReferencia_ComOEnderecoLimpo()
     {
         var r = await Adicionar(" visao-01 ", "  Saída da enchedora  ", _c.MaquinaLinha, " http://192.168.10.50:8080/ ", " segredo ");
 
         Assert.True(r.Sucesso, r.Erro);
         var e = r.Valor!;
         Assert.Equal(("VISAO-01", "Saída da enchedora", "http://192.168.10.50:8080"), (e.Codigo, e.Nome, e.EnderecoSistema));
-        Assert.Equal(("Enchedora", "Linha 1", "Cliente"), (e.Maquina, e.Linha, e.Cliente));
+        // Veio só a máquina de referência: a linha é a dela.
+        Assert.Equal(("Enchedora", "Linha 1", "Cliente"), (e.DepoisDaMaquina, e.Linha, e.Cliente));
+        Assert.Equal(_c.MaquinaLinha, e.DepoisDaMaquinaLinhaId);
+        Assert.NotNull(e.LinhaId);
         Assert.True(e.TemChaveSistema);
         Assert.Equal(T0.UtcDateTime, e.CriadoEm);
         Assert.Null(e.UltimaLeituraEm);
@@ -48,13 +51,14 @@ public class EquipamentosVisaoServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Adicionar_SoComOCodigo_FicaSemMaquinaESemEndereco()
+    public async Task Adicionar_SoComOCodigo_FicaSemLinhaESemEndereco()
     {
         var r = await Adicionar("VISAO-02");
 
         Assert.True(r.Sucesso, r.Erro);
-        Assert.Null(r.Valor!.MaquinaLinhaId);
-        Assert.Null(r.Valor.Maquina);
+        Assert.Null(r.Valor!.LinhaId);
+        Assert.Null(r.Valor.DepoisDaMaquinaLinhaId);
+        Assert.Null(r.Valor.DepoisDaMaquina);
         Assert.Null(r.Valor.EnderecoSistema);
         Assert.False(r.Valor.TemChaveSistema);
     }
@@ -76,14 +80,31 @@ public class EquipamentosVisaoServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Adicionar_EnderecoQueNaoEhHttp_OuMaquinaQueNaoExiste_Recusa()
+    public async Task Adicionar_EnderecoQueNaoEhHttp_OuLinhaOuMaquinaQueNaoExiste_Recusa()
     {
         var endereco = await Adicionar("VISAO-03", endereco: "192.168.10.50");
-        var maquina = await Adicionar("VISAO-03", maquinaLinha: Guid.NewGuid());
+        var maquina = await Adicionar("VISAO-03", depoisDaMaquina: Guid.NewGuid());
+        var linha = await Adicionar("VISAO-03", linha: Guid.NewGuid());
+        var outraLinha = await Adicionar("VISAO-03", depoisDaMaquina: _c.MaquinaLinha, linha: Guid.NewGuid());
 
         Assert.Contains("Endereço inválido", endereco.Erro);
-        Assert.Contains("não existe", maquina.Erro);
+        Assert.Contains("máquina escolhida não existe", maquina.Erro);
+        Assert.Contains("linha escolhida não existe", linha.Erro);
+        Assert.Contains("não é da linha escolhida", outraLinha.Erro);
         Assert.Empty(await Com(s => s.ListarAsync()));
+    }
+
+    [Fact]
+    public async Task Adicionar_SoComALinha_FicaNoInicioDela()
+    {
+        var linhaId = (await Adicionar("VISAO-01", depoisDaMaquina: _c.MaquinaLinha)).Valor!.LinhaId;
+
+        var r = await Adicionar("VISAO-02", linha: linhaId);
+
+        Assert.True(r.Sucesso, r.Erro);
+        Assert.Equal(linhaId, r.Valor!.LinhaId);
+        Assert.Equal("Linha 1", r.Valor.Linha);
+        Assert.Null(r.Valor.DepoisDaMaquinaLinhaId);
     }
 
     [Fact]
@@ -91,13 +112,13 @@ public class EquipamentosVisaoServiceTests : IDisposable
     {
         var id = (await Adicionar("VISAO-01", chave: "antiga")).Valor!.Id;
 
-        await Com(s => s.EditarAsync(id, new SalvarEquipamentoVisaoRequest("VISAO-01", "Com nome", null, null, null)));
+        await Com(s => s.EditarAsync(id, new SalvarEquipamentoVisaoRequest("VISAO-01", "Com nome", null, null, null, null)));
         Assert.Equal("antiga", ChaveGravada(id));
 
-        await Com(s => s.EditarAsync(id, new SalvarEquipamentoVisaoRequest("VISAO-01", null, null, null, "nova")));
+        await Com(s => s.EditarAsync(id, new SalvarEquipamentoVisaoRequest("VISAO-01", null, null, null, null, "nova")));
         Assert.Equal("nova", ChaveGravada(id));
 
-        var r = await Com(s => s.EditarAsync(id, new SalvarEquipamentoVisaoRequest("VISAO-01", null, null, null, "")));
+        var r = await Com(s => s.EditarAsync(id, new SalvarEquipamentoVisaoRequest("VISAO-01", null, null, null, null, "")));
         Assert.Null(ChaveGravada(id));
         Assert.False(r.Valor!.TemChaveSistema);
     }
@@ -108,9 +129,9 @@ public class EquipamentosVisaoServiceTests : IDisposable
         var id = (await Adicionar("VISAO-01")).Valor!.Id;
         await Adicionar("VISAO-02");
 
-        var troca = await Com(s => s.EditarAsync(id, new SalvarEquipamentoVisaoRequest("visao-09", null, null, null, null)));
-        var repetido = await Com(s => s.EditarAsync(id, new SalvarEquipamentoVisaoRequest("VISAO-02", null, null, null, null)));
-        var inexistente = await Com(s => s.EditarAsync(Guid.NewGuid(), new SalvarEquipamentoVisaoRequest("VISAO-05", null, null, null, null)));
+        var troca = await Com(s => s.EditarAsync(id, new SalvarEquipamentoVisaoRequest("visao-09", null, null, null, null, null)));
+        var repetido = await Com(s => s.EditarAsync(id, new SalvarEquipamentoVisaoRequest("VISAO-02", null, null, null, null, null)));
+        var inexistente = await Com(s => s.EditarAsync(Guid.NewGuid(), new SalvarEquipamentoVisaoRequest("VISAO-05", null, null, null, null, null)));
 
         Assert.Equal("VISAO-09", troca.Valor!.Codigo);
         Assert.Contains("Já existe", repetido.Erro);

@@ -74,6 +74,23 @@ builder.Services.AddScoped<IChavesApiService, ChavesApiService>();
 builder.Services.AddScoped<IEquipamentosVisaoService, EquipamentosVisaoService>();
 builder.Services.AddScoped<ILeiturasVisaoService, LeiturasVisaoService>();
 builder.Services.AddScoped<SmartLine.Integracoes.Visao.ReceptorLeiturasVisao>();
+// O sentido inverso: o SmartLine chama o sistema de visão para zerar os contadores e buscar a imagem.
+builder.Services.AddSingleton<SmartLine.Integracoes.Visao.IClienteSistemaVisao>(_ => new SmartLine.Integracoes.Visao.ClienteSistemaVisao());
+// Área do Desenvolvedor: sistema de visão simulado dentro do backend. As leituras dele entram
+// pelo mesmo recebimento que atende o sistema real.
+builder.Services.AddSingleton(sp =>
+{
+    var simulador = new SmartLine.Integracoes.Simulacao.SimuladorVisao(sp.GetRequiredService<TimeProvider>());
+    var log = sp.GetRequiredService<ILogger<SmartLine.Integracoes.Simulacao.SimuladorVisao>>();
+    simulador.Mensagem += texto => log.LogInformation("{Texto}", texto);
+    var escopos = sp.GetRequiredService<IServiceScopeFactory>();
+    simulador.Entregar = async (lote, ct) =>
+    {
+        using var escopo = escopos.CreateScope();
+        await escopo.ServiceProvider.GetRequiredService<SmartLine.Integracoes.Visao.ReceptorLeiturasVisao>().ReceberAsync(lote, ct);
+    };
+    return simulador;
+});
 
 // Coleta automática: relógio injetável (testes usam FakeTimeProvider) e parâmetros globais.
 builder.Services.AddSingleton(TimeProvider.System);

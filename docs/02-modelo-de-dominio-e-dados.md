@@ -77,8 +77,9 @@ erDiagram
 | Entidade | Campos relevantes | Notas |
 |---|---|---|
 | `ChaveApi` | `Nome`, `Hash`, `Final`, `CriadaEm`, `RevogadaEm?`, `UltimoUsoEm?` | Chave que uma aplicação externa manda em `X-Api-Key`. Só o **SHA-256** é gravado (índice único); o texto aparece uma vez, ao gerar. Revogada não volta. `UltimoUsoEm` é regravado no máximo uma vez por minuto. |
-| `EquipamentoVisao` | `Codigo` (único, maiúsculo), `Nome?`, `MaquinaLinhaId?`, `EnderecoSistema?`, `ChaveSistema?`, `CriadoEm` | Uma câmera do sistema de visão. É pelo código que a leitura acha a máquina da linha. `EnderecoSistema` e `ChaveSistema` são do sentido inverso (SmartLine → sistema de visão: zerar e imagem); a chave fica em texto porque precisa ser enviada, e a API nunca a devolve. Apagar a máquina da linha deixa o equipamento sem máquina (`SetNull`). |
+| `EquipamentoVisao` | `Codigo` (único, maiúsculo), `Nome?`, `LinhaId?`, `DepoisDaMaquinaLinhaId?`, `EnderecoSistema?`, `ChaveSistema?`, `CriadoEm` | Uma câmera do sistema de visão. Não é de nenhuma máquina: fica num trecho de transporte, identificado pela linha e pela máquina de onde o transporte sai (nulo = início da linha). É pelo código que a leitura acha a câmera. `EnderecoSistema` e `ChaveSistema` são do sentido inverso (SmartLine → sistema de visão: zerar e imagem); a chave fica em texto porque precisa ser enviada, e a API nunca a devolve. Apagar a linha ou a máquina de referência deixa o equipamento sem linha ou sem posição (`SetNull`). |
 | `LeituraVisao` | `Id` (o `id` enviado), `EquipamentoVisaoId`, `Horario`, `RecebidaEm`, `Contadores` (JSON) | Leitura crua, como chegou. A chave primária é o `id` do sistema de visão: reenvio não duplica. Some com o equipamento (`Cascade`). Índice `(EquipamentoVisaoId, Horario)`. **Não entra em produção, refugo nem OEE** nesta fase. |
+| `ZeramentoVisao` | `EquipamentoVisaoId`, `UsuarioId`, `Em` | Quem mandou zerar os contadores de uma câmera e quando. Só é gravado depois de o sistema de visão confirmar. Usuário protegido (`Restrict`); some com o equipamento. |
 
 ### Medição
 
@@ -125,6 +126,7 @@ erDiagram
 | `SemComunicacaoNaProducao` | 01/10 | `Producao.SemComunicacao` |
 | `EmailDoUsuario` | 13/10 | `Usuario.Email` |
 | `IntegracaoVisao` | 27/11 | Tabelas `ChavesApi`, `EquipamentosVisao` e `LeiturasVisao` |
+| `VisaoPorLinhaEZeramento` | 28/11 | `EquipamentosVisao`: sai `MaquinaLinhaId`, entram `LinhaId` e `DepoisDaMaquinaLinhaId`; tabela `ZeramentosVisao` |
 
 Como criar uma nova migration: ver [7. Ambiente de desenvolvimento](07-ambiente-de-desenvolvimento.md#76-migrations).
 
