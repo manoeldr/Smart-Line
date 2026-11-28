@@ -1,4 +1,5 @@
 // Menu lateral de navegação. Item "Configurações" só aparece para Administrador, Desenvolvedor e Auditor;
+// a seção "Visão" (Estatísticas e Imagem) só aparece quando há alguma câmera cadastrada no servidor;
 // "Desenvolvedor" (logs e simulador) só para o nível Desenvolvedor.
 // Clicar na engrenagem recolhe/expande: recolhido mostra só os ícones (com dica ao passar o mouse);
 // a escolha fica guardada neste navegador.
@@ -6,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import Logo from '../Logo'
+import { visaoService } from '../../services/visaoService'
 
 const CHAVE_RECOLHIDA = 'smartline.menu.recolhido'
 
@@ -27,12 +29,36 @@ function navLinkClass(recolhida: boolean) {
     }`
 }
 
+// Há alguma câmera do sistema de visão cadastrada no servidor? Confere ao abrir e a cada
+// minuto (uma câmera cadastrada agora faz a seção Visão aparecer sem precisar de F5). Se a
+// consulta falhar, fica como estava.
+function useTemCameras(): boolean {
+  const [tem, setTem] = useState(false)
+  useEffect(() => {
+    let ativo = true
+    async function conferir() {
+      try {
+        const cameras = await visaoService.situacao()
+        if (ativo) setTem(cameras.length > 0)
+      } catch { /* sem resposta: mantém */ }
+    }
+    conferir()
+    const id = setInterval(conferir, 60000)
+    return () => {
+      ativo = false
+      clearInterval(id)
+    }
+  }, [])
+  return tem
+}
+
 export default function Sidebar() {
   const { usuario, logout } = useAuth()
   const navigate = useNavigate()
   const nivel = usuario?.nivel ?? ''
   const temConfiguracao = ['Administrador', 'Desenvolvedor', 'Auditor'].includes(nivel)
   const desenvolvedor = nivel === 'Desenvolvedor'
+  const temCameras = useTemCameras()
   const [recolhida, setRecolhida] = useState(lerRecolhida)
 
   // Largura do menu publicada em CSS, para o modal da máquina ocupar a tela menos o menu
@@ -121,6 +147,25 @@ export default function Sidebar() {
             {rotulo('Dashboard')}
           </NavLink>
         </div>
+
+        {/* Visão: as câmeras do sistema de visão (só existe com alguma câmera cadastrada) */}
+        {temCameras && (
+          <div className={recolhida ? '' : 'mt-4'}>
+            {secao('Visão')}
+            <NavLink to="/visao/estatisticas" className={link} title="Estatísticas">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="9"/>
+              </svg>
+              {rotulo('Estatísticas')}
+            </NavLink>
+            <NavLink to="/visao/imagem" className={link} title="Imagem">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
+              </svg>
+              {rotulo('Imagem')}
+            </NavLink>
+          </div>
+        )}
 
         {/* Configurações — empurrado para baixo */}
         {temConfiguracao && (

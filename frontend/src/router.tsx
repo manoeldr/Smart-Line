@@ -11,6 +11,8 @@ import Ativacao from './pages/ativacao'
 import Desenvolvedor from './pages/desenvolvedor'
 import Relatorios from './pages/relatorios'
 import PainelFabrica from './pages/painel'
+import VisaoEstatisticas from './pages/visao/Estatisticas'
+import VisaoImagem from './pages/visao/Imagem'
 import { licencaService } from './services/licencaService'
 import { noDesktop } from './utils/desktop'
 import Carregando from './components/Carregando'
@@ -90,6 +92,9 @@ export default function Router() {
           <Route path="medicao" element={<Medicao />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="relatorios" element={<Relatorios />} />
+          <Route path="visao" element={<Navigate to="/visao/imagem" replace />} />
+          <Route path="visao/estatisticas" element={<VisaoEstatisticas />} />
+          <Route path="visao/imagem" element={<VisaoImagem />} />
           <Route path="configuracao" element={<Configuracao />} />
           <Route path="desenvolvedor" element={<Desenvolvedor />} />
         </Route>

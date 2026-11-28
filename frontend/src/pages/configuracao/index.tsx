@@ -9,12 +9,13 @@ import AbaClientes from './AbaClientes'
 import AbaMaquinas from './AbaMaquinas'
 import AbaExportImport from './AbaExportImport'
 import AbaDispositivosIot from './AbaDispositivosIot'
+import AbaIntegracoes from './AbaIntegracoes'
 import AbaRelatorio from './AbaRelatorio'
 import AbaServidor from './AbaServidor'
 import AbaGeral from './AbaGeral'
 import { tabButton } from '../../styles/tables'
 
-type Aba = 'geral' | 'usuarios' | 'clientes' | 'maquinas' | 'dispositivos' | 'relatorio' | 'servidor' | 'exportimport'
+type Aba = 'geral' | 'usuarios' | 'clientes' | 'maquinas' | 'dispositivos' | 'integracoes' | 'relatorio' | 'servidor' | 'exportimport'
 
 export default function Configuracao() {
   const { usuario } = useAuth()
@@ -29,6 +30,7 @@ export default function Configuracao() {
     { id: 'clientes', label: 'Clientes', niveis: ['Administrador', 'Desenvolvedor', 'Auditor'] },
     { id: 'maquinas', label: 'Máquinas', niveis: ['Administrador', 'Desenvolvedor', 'Auditor'] },
     { id: 'dispositivos', label: 'Dispositivos IoT', niveis: ['Administrador', 'Desenvolvedor'] },
+    { id: 'integracoes', label: 'Integrações', niveis: ['Administrador', 'Desenvolvedor'] },
     { id: 'relatorio', label: 'Relatório', niveis: ['Administrador', 'Desenvolvedor'] },
     { id: 'servidor', label: 'Servidor', niveis: ['Administrador', 'Desenvolvedor'] },
     { id: 'exportimport', label: 'Exportar/Importar', niveis: ['Administrador', 'Desenvolvedor'] },
@@ -62,6 +64,7 @@ export default function Configuracao() {
         {abaAtiva === 'clientes' && <AbaClientes />}
         {abaAtiva === 'maquinas' && <AbaMaquinas />}
         {abaAtiva === 'dispositivos' && <AbaDispositivosIot />}
+        {abaAtiva === 'integracoes' && <AbaIntegracoes />}
         {abaAtiva === 'relatorio' && <AbaRelatorio />}
         {abaAtiva === 'servidor' && <AbaServidor />}
         {abaAtiva === 'exportimport' && <AbaExportImport />}

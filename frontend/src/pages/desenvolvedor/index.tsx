@@ -8,17 +8,19 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import AbaLogs from './AbaLogs'
 import AbaSimulador from './AbaSimulador'
+import AbaSimuladorVisao from './AbaSimuladorVisao'
 import AbaColeta from './AbaColeta'
 import AbaLicenca from './AbaLicenca'
 import { desenvolvedorService } from '../../services/desenvolvedorService'
 import { tabButton } from '../../styles/tables'
 
-type Aba = 'logs' | 'coleta' | 'simulador' | 'licenca'
+type Aba = 'logs' | 'coleta' | 'simulador' | 'simuladorVisao' | 'licenca'
 
 const ABAS: { id: Aba; label: string }[] = [
   { id: 'logs', label: 'Logs' },
   { id: 'coleta', label: 'Coleta' },
   { id: 'simulador', label: 'Simulador de WISE' },
+  { id: 'simuladorVisao', label: 'Simulador de visão' },
   { id: 'licenca', label: 'Licença' },
 ]
 
@@ -62,6 +64,7 @@ export default function Desenvolvedor() {
         {abaAtiva === 'logs' && <AbaLogs />}
         {abaAtiva === 'coleta' && <AbaColeta />}
         {abaAtiva === 'simulador' && <AbaSimulador />}
+        {abaAtiva === 'simuladorVisao' && <AbaSimuladorVisao />}
         {abaAtiva === 'licenca' && <AbaLicenca />}
       </div>
     </div>
