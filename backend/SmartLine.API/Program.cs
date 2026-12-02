@@ -47,6 +47,7 @@ builder.Services.AddScoped<IPainelService, PainelService>();
 builder.Services.AddScoped<IUsuariosPadraoService, UsuariosPadraoService>();
 builder.Services.AddScoped<ITabelasPlcService, TabelasPlcService>();
 builder.Services.AddScoped<IAcompanhamentoPlcService, AcompanhamentoPlcService>();
+builder.Services.AddScoped<IGravadorColetaPlc, SmartLine.Infrastructure.Coleta.GravadorColetaPlc>();
 builder.Services.AddScoped<IInstalacoesRegistradasService, InstalacoesRegistradasService>();
 builder.Services.AddScoped<IGuardaDeMedicao, GuardaDeMedicao>();
 // Atualização: um só para o backend inteiro, porque guarda em cache o que o GitHub respondeu.
