@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartLine.Core.Entities.Global;
 using SmartLine.Core.Entities.Tenant;
+using SmartLine.Core.Enums;
 using SmartLine.Core.Interfaces;
 using SmartLine.Core.Iot;
 
@@ -75,6 +76,9 @@ public class AcompanhamentoConfiguration : IEntityTypeConfiguration<Acompanhamen
     public void Configure(EntityTypeBuilder<Acompanhamento> b)
     {
         b.Ignore(a => a.EmAndamento);
+
+        // Coletas anteriores ao Modo Automático são todas de WISE (sem o padrão, o EF gravaria 0 = Manual).
+        b.Property(a => a.TipoColeta).HasDefaultValue(TipoColeta.SemiAutomatico);
 
         b.HasOne(a => a.MaquinaLinha).WithMany()
             .HasForeignKey(a => a.MaquinaLinhaId)

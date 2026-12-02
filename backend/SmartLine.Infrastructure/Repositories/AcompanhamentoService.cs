@@ -266,7 +266,8 @@ public class AcompanhamentoService : IAcompanhamentoService
     {
         var acompanhamentos = await _context.Acompanhamentos
             .AsNoTracking()
-            .Where(a => a.FinalizadoEm == null && (maquinaLinhaId == null || a.MaquinaLinhaId == maquinaLinhaId))
+            .Where(a => a.FinalizadoEm == null && a.TipoColeta == TipoColeta.SemiAutomatico // só as de WISE
+                        && (maquinaLinhaId == null || a.MaquinaLinhaId == maquinaLinhaId))
             .Select(a => new
             {
                 a.Id,

@@ -112,7 +112,8 @@ Para validar tudo antes do PLC físico, em dois níveis:
 3. ~~`EstadoMaquinaPlc`, com testes~~ (feito: `AmostraPlc`, `ConfiguracaoColetaPlc`, `EstadoMaquinaPlc`, `EstadoMaquinaPlcTests` com leituras montadas à mão)
 4. Banco, em duas partes:
    - ~~4a. Cadastro das tabelas~~ (feito: entidades `TabelaPlcCadastro`/`TabelaPlcDado`/`TabelaPlcStatus` em `TabelasPlc*`, migration `TabelasPlc`, `MapeadorTabelaPlc`, `ITabelasPlcService`/`TabelasPlcService` com salvar, copiar, excluir e a tabela padrão criada na subida quando não há nenhuma; `TabelasPlcServiceTests`)
-   - 4b. Acompanhamento automático: tipo da coleta, cópia da tabela, conexão, multiplicador e Z no `Acompanhamento`; retomada própria. **Regra: só acrescentar, sem alterar o comportamento do IoT** (classes novas para o Automático; no IoT, apenas o filtro para a retomada ignorar acompanhamentos automáticos)
+   - ~~4b. Banco do acompanhamento automático~~ (feito: `Acompanhamento.TipoColeta` com padrão Semi Automático, `ConfiguracaoPlc` em JSON — `ConfiguracaoPlcGravada`: conexão, multiplicador e cópia da tabela com o motivo de cada status —, `UltimoContadorProducaoPlc`/`UltimoContadorRefugoPlc`; migration `AcompanhamentoAutomatico`; o Z usa `TempoDeteccaoParadaSegundos`. **No IoT mudaram só dois filtros** — `RetomadaColetaService.RetomarAsync` e `AcompanhamentoService.ListarEmAndamentoAsync` passaram a pegar apenas acompanhamentos de WISE —, travados por `IotIgnoraColetaAutomaticaTests`)
+   - 4c. Iniciar, finalizar e retomar a medição automática, em classes novas (sessão, motivos na máquina a partir da tabela, configuração a partir do JSON). **Regra: só acrescentar, sem alterar o comportamento do IoT**
 5. Leitura S7 por lista de endereços + `ColetaPlcService`, com `FakeTimeProvider`
 6. Endpoints (tabelas e coleta)
 7. Telas (tabelas, configurar medição, painel ao vivo)

@@ -34,7 +34,7 @@ public class RetomadaColetaService : IRetomadaColetaService
         var agora = _tempo.GetUtcNow().UtcDateTime;
         var emAndamento = await _context.Acompanhamentos
             .AsNoTracking()
-            .Where(a => a.FinalizadoEm == null)
+            .Where(a => a.FinalizadoEm == null && a.TipoColeta == TipoColeta.SemiAutomatico) // as do PLC têm retomada própria
             .Select(a => new { a.Id, a.MaquinaLinhaId, a.IniciadoEm })
             .ToListAsync(cancellationToken);
 

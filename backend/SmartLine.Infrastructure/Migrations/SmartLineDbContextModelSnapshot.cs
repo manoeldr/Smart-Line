@@ -400,6 +400,9 @@ namespace SmartLine.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ConfiguracaoPlc")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("EnderecoIpWise")
                         .HasMaxLength(45)
                         .HasColumnType("TEXT");
@@ -419,8 +422,19 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Property<int>("TempoDeteccaoParadaSegundos")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("TipoColeta")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1);
+
                     b.Property<DateTime?>("UltimaMensagemWiseEm")
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("UltimoContadorProducaoPlc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("UltimoContadorRefugoPlc")
+                        .HasColumnType("INTEGER");
 
                     b.Property<Guid>("UsuarioId")
                         .HasColumnType("TEXT");

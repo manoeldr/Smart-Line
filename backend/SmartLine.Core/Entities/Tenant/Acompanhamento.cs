@@ -1,3 +1,5 @@
+using SmartLine.Core.Enums;
+
 namespace SmartLine.Core.Entities.Tenant;
 
 /// <summary>
@@ -47,6 +49,25 @@ public class Acompanhamento
     /// máquina estava comunicando.
     /// </summary>
     public DateTime? UltimaMensagemWiseEm { get; set; }
+
+    /// <summary>
+    /// De onde vêm os dados: WISE (Semi Automático) ou PLC (Automático). Tudo o que foi
+    /// iniciado antes de existir o Automático é Semi Automático (valor padrão da coluna).
+    /// </summary>
+    public TipoColeta TipoColeta { get; set; } = TipoColeta.SemiAutomatico;
+
+    /// <summary>
+    /// Só no Automático: cópia, em JSON, da tabela de PLC, da conexão e do multiplicador
+    /// usados ao iniciar (<c>ConfiguracaoPlcGravada</c>). É cópia para a coleta em andamento
+    /// não mudar se a tabela for editada ou excluída.
+    /// </summary>
+    public string? ConfiguracaoPlc { get; set; }
+
+    /// <summary>Só no Automático: último valor bruto do contador de produção, para retomar após reinício.</summary>
+    public long? UltimoContadorProducaoPlc { get; set; }
+
+    /// <summary>Só no Automático: último valor bruto do contador de refugo.</summary>
+    public long? UltimoContadorRefugoPlc { get; set; }
 
     /// <summary>Em andamento enquanto não foi finalizado.</summary>
     public bool EmAndamento => FinalizadoEm is null;
