@@ -66,7 +66,7 @@ Cada tabela tem um nome, a forma de ler o status (**por bit** ou **por valor igu
 
 "Conta como" é uma das quatro: **Rodando**, **Parada interna**, **Parada externa**, **Parada programada** (`TipoParada`). Regras de leitura:
 
-- **Por bit** (caso da Sanmartin: um bit por estado): a primeira linha da tabela cujo bit está ligado decide; a ordem das linhas é a prioridade.
+- **Por bit** (caso da Sanmartin: um bit por estado): a primeira linha da tabela cujo bit está ligado decide; a ordem das linhas é a prioridade, e o usuário a muda **arrastando as linhas** (drag and drop, como a sequência das máquinas da linha).
 - **Por valor igual**: para PLC que manda 1, 2, 3…
 - Valor **0** ou que não está na tabela: não é parada nem produção — o estado anterior é mantido e o valor fica visível no painel ao vivo, para a tabela ser completada.
 - O texto vira o **motivo de parada**: ao iniciar, o sistema cria na máquina os motivos que faltam (texto de até 28 caracteres, tipo conforme "Conta como"). Parada sem motivo contaria como Interna.
@@ -106,8 +106,8 @@ Para validar tudo antes do PLC físico, em dois níveis:
 
 **Etapas (um commit cada):**
 
-1. Este documento + ADR 0012
-2. Modelo puro da tabela + classificador, com testes por tabela
+1. ~~Este documento + ADR 0012~~ (feito)
+2. ~~Modelo puro da tabela + classificador, com testes por tabela~~ (feito: `TabelaPlc`, `ClassificadorStatusPlc`, `TabelaPlcPadrao`, `TabelaPlcTests`)
 3. `EstadoMaquinaPlc`, com testes sobre `SimuladorRoteiro`
 4. Entidades, migration, tabela padrão, generalização do registrador e da retomada
 5. Leitura S7 por lista de endereços + `ColetaPlcService`, com `FakeTimeProvider`
