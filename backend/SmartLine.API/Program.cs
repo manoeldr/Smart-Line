@@ -45,6 +45,7 @@ builder.Services.AddScoped<ILinhaMaquinaService, LinhaMaquinaService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IPainelService, PainelService>();
 builder.Services.AddScoped<IUsuariosPadraoService, UsuariosPadraoService>();
+builder.Services.AddScoped<ITabelasPlcService, TabelasPlcService>();
 builder.Services.AddScoped<IInstalacoesRegistradasService, InstalacoesRegistradasService>();
 builder.Services.AddScoped<IGuardaDeMedicao, GuardaDeMedicao>();
 // Atualização: um só para o backend inteiro, porque guarda em cache o que o GitHub respondeu.
@@ -215,6 +216,10 @@ using (var scope = app.Services.CreateScope())
     // (instalação nova, máquinas vindas de importação). Idempotente: não mexe no que existe.
     var regrasPadrao = scope.ServiceProvider.GetRequiredService<IRegrasPadraoService>();
     await regrasPadrao.GarantirParaTodasAsync();
+
+    // Tabela de PLC que acompanha o sistema (Modo Automático), só quando não há nenhuma:
+    // depois de criada ela é do usuário, que pode editar, copiar ou excluir.
+    await scope.ServiceProvider.GetRequiredService<ITabelasPlcService>().GarantirPadraoAsync();
 
     // Os usuários que toda instalação precisa ter: o Administrador do primeiro login e o
     // Desenvolvedor do suporte. Instalação nova (o banco do pacote nasce vazio) já abre com os

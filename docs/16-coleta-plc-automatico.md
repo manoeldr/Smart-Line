@@ -24,7 +24,7 @@ flowchart LR
 
 ## 16.2 Tabelas de PLC
 
-Cadastro em Configurações → **Tabelas de PLC**. Não há número fixo de tabelas: cria-se do zero ou **copiando** uma existente. O sistema sai com uma tabela "Sanmartin – Weihenstephan" pronta (valores da paletizadora usada como base), que serve de ponto de partida. Editam: Administrador e Desenvolvedor; o Auditor só escolhe uma ao iniciar a medição.
+Cadastro em Configurações → **Tabelas de PLC**. Não há número fixo de tabelas: cria-se do zero ou **copiando** uma existente. Valem para o sistema inteiro (como o catálogo de máquinas). Excluir é sempre permitido, com o modal de confirmação do sistema: a medição em andamento guarda a própria cópia. A tabela padrão é criada na subida só quando não existe nenhuma; depois é do usuário e não volta sozinha. O sistema sai com uma tabela "Sanmartin – Weihenstephan" pronta (valores da paletizadora usada como base), que serve de ponto de partida. Editam: Administrador e Desenvolvedor; o Auditor só escolhe uma ao iniciar a medição.
 
 Cada tabela tem um nome, a forma de ler o status (**por bit** ou **por valor igual**) e duas listas.
 
@@ -110,7 +110,9 @@ Para validar tudo antes do PLC físico, em dois níveis:
 1. ~~Este documento + ADR 0012~~ (feito)
 2. ~~Modelo puro da tabela + classificador, com testes por tabela~~ (feito: `TabelaPlc`, `ClassificadorStatusPlc`, `TabelaPlcPadrao`, `TabelaPlcTests`)
 3. ~~`EstadoMaquinaPlc`, com testes~~ (feito: `AmostraPlc`, `ConfiguracaoColetaPlc`, `EstadoMaquinaPlc`, `EstadoMaquinaPlcTests` com leituras montadas à mão)
-4. Entidades, migration, tabela padrão, generalização do registrador e da retomada
+4. Banco, em duas partes:
+   - ~~4a. Cadastro das tabelas~~ (feito: entidades `TabelaPlcCadastro`/`TabelaPlcDado`/`TabelaPlcStatus` em `TabelasPlc*`, migration `TabelasPlc`, `MapeadorTabelaPlc`, `ITabelasPlcService`/`TabelasPlcService` com salvar, copiar, excluir e a tabela padrão criada na subida quando não há nenhuma; `TabelasPlcServiceTests`)
+   - 4b. Acompanhamento automático: tipo da coleta, cópia da tabela, conexão, multiplicador e Z no `Acompanhamento`; retomada própria. **Regra: só acrescentar, sem alterar o comportamento do IoT** (classes novas para o Automático; no IoT, apenas o filtro para a retomada ignorar acompanhamentos automáticos)
 5. Leitura S7 por lista de endereços + `ColetaPlcService`, com `FakeTimeProvider`
 6. Endpoints (tabelas e coleta)
 7. Telas (tabelas, configurar medição, painel ao vivo)

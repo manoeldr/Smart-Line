@@ -249,6 +249,91 @@ namespace SmartLine.Infrastructure.Migrations
                     b.ToTable("RegrasClassificacao");
                 });
 
+            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcCadastro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("LeituraStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nome")
+                        .IsUnique();
+
+                    b.ToTable("TabelasPlc", (string)null);
+                });
+
+            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcDado", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Bit")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Dado")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Endereco")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("TabelaPlcId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TabelaPlcId", "Dado")
+                        .IsUnique();
+
+                    b.ToTable("TabelasPlcDados", (string)null);
+                });
+
+            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcStatus", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ContaComo")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("TabelaPlcId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(28)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Valor")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TabelaPlcId", "Valor")
+                        .IsUnique();
+
+                    b.ToTable("TabelasPlcStatus", (string)null);
+                });
+
             modelBuilder.Entity("SmartLine.Core.Entities.Global.TextoEntradaWise", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1042,6 +1127,28 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Navigation("MotivoParada");
                 });
 
+            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcDado", b =>
+                {
+                    b.HasOne("SmartLine.Core.Entities.Global.TabelaPlcCadastro", "TabelaPlc")
+                        .WithMany("Dados")
+                        .HasForeignKey("TabelaPlcId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TabelaPlc");
+                });
+
+            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcStatus", b =>
+                {
+                    b.HasOne("SmartLine.Core.Entities.Global.TabelaPlcCadastro", "TabelaPlc")
+                        .WithMany("Status")
+                        .HasForeignKey("TabelaPlcId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TabelaPlc");
+                });
+
             modelBuilder.Entity("SmartLine.Core.Entities.Global.TextoEntradaWise", b =>
                 {
                     b.HasOne("SmartLine.Core.Entities.Global.Maquina", "Maquina")
@@ -1383,6 +1490,13 @@ namespace SmartLine.Infrastructure.Migrations
             modelBuilder.Entity("SmartLine.Core.Entities.Global.RegraClassificacao", b =>
                 {
                     b.Navigation("Condicoes");
+                });
+
+            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcCadastro", b =>
+                {
+                    b.Navigation("Dados");
+
+                    b.Navigation("Status");
                 });
 
             modelBuilder.Entity("SmartLine.Core.Entities.Tenant.Acompanhamento", b =>

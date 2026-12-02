@@ -18,6 +18,9 @@ public class SmartLineDbContext : DbContext
     public DbSet<TipoMedicao> TiposMedicao => Set<TipoMedicao>();
     public DbSet<Licenca> Licencas => Set<Licenca>();
     public DbSet<InstalacaoRegistrada> InstalacoesRegistradas => Set<InstalacaoRegistrada>();
+    public DbSet<TabelaPlcCadastro> TabelasPlc => Set<TabelaPlcCadastro>();
+    public DbSet<TabelaPlcDado> TabelasPlcDados => Set<TabelaPlcDado>();
+    public DbSet<TabelaPlcStatus> TabelasPlcStatus => Set<TabelaPlcStatus>();
 
     // Tenant
     public DbSet<Cliente> Clientes => Set<Cliente>();
