@@ -83,10 +83,11 @@ No PLC é preciso: PUT/GET habilitado na CPU, DB com acesso otimizado desligado,
 
 ## 16.4 Interpretação (`EstadoMaquinaPlc`, puro)
 
-Recebe cada leitura já com o instante, e devolve eventos:
+Recebe cada leitura (`AmostraPlc`) já com o instante e devolve eventos; `Verificar(agora)` avança o tempo quando não há leitura nova (inclusive quando a leitura falha). A configuração da medição (`ConfiguracaoColetaPlc`) recusa tabela com status sem "conta como".
 
 - **Produção**: diferença do contador × multiplicador → `ProducaoApurada`. A primeira leitura é só referência. Contador menor que o anterior → `ContadorReiniciado`, intervalo descartado.
-- **Paradas**: por **transição de status**, não por tempo sem contagem. Rodando → status de parada: `ParadaIniciada` com a classificação da tabela; mudança de status com a máquina ainda parada mantém a **primeira causa** (como no IoT); volta a rodar: `ParadaEncerrada`.
+- **Paradas**: quem manda é o **status**, não o contador (status "rodando" com contador parado não é parada; produção com a máquina parada é contada, mas não encerra a parada). O status precisa ficar fora de "rodando" por **Z** para virar parada, e ela é registrada com início no instante em que o status mudou; as mais curtas não viram registro (contam como tempo rodando). **Z no Automático: 10 s por padrão**, informado ao iniciar a medição com a explicação na tela; 0 registra toda parada (decisão de 02/12/2026). Mudança de status durante a espera ou com a máquina já parada mantém a **primeira causa** (como no IoT); volta a rodar: `ParadaEncerrada`.
+- **Status fora da tabela**: situação mantida, aviso no painel (`StatusForaDaTabela`).
 - **Sem comunicação**: 90 s sem leitura bem-sucedida → `ComunicacaoPerdida`; na volta, `ComunicacaoRestabelecida` e a produção do período gravada à parte, fora do OEE ([ADR 0005](adr/0005-sem-comunicacao-fora-do-oee.md)).
 
 ## 16.5 Serviço de coleta (`ColetaPlcService`)
@@ -108,7 +109,7 @@ Para validar tudo antes do PLC físico, em dois níveis:
 
 1. ~~Este documento + ADR 0012~~ (feito)
 2. ~~Modelo puro da tabela + classificador, com testes por tabela~~ (feito: `TabelaPlc`, `ClassificadorStatusPlc`, `TabelaPlcPadrao`, `TabelaPlcTests`)
-3. `EstadoMaquinaPlc`, com testes sobre `SimuladorRoteiro`
+3. ~~`EstadoMaquinaPlc`, com testes~~ (feito: `AmostraPlc`, `ConfiguracaoColetaPlc`, `EstadoMaquinaPlc`, `EstadoMaquinaPlcTests` com leituras montadas à mão)
 4. Entidades, migration, tabela padrão, generalização do registrador e da retomada
 5. Leitura S7 por lista de endereços + `ColetaPlcService`, com `FakeTimeProvider`
 6. Endpoints (tabelas e coleta)
