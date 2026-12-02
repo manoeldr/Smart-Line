@@ -113,10 +113,10 @@ Para validar tudo antes do PLC físico, em dois níveis:
 4. Banco, em duas partes:
    - ~~4a. Cadastro das tabelas~~ (feito: entidades `TabelaPlcCadastro`/`TabelaPlcDado`/`TabelaPlcStatus` em `TabelasPlc*`, migration `TabelasPlc`, `MapeadorTabelaPlc`, `ITabelasPlcService`/`TabelasPlcService` com salvar, copiar, excluir e a tabela padrão criada na subida quando não há nenhuma; `TabelasPlcServiceTests`)
    - ~~4b. Banco do acompanhamento automático~~ (feito: `Acompanhamento.TipoColeta` com padrão Semi Automático, `ConfiguracaoPlc` em JSON — `ConfiguracaoPlcGravada`: conexão, multiplicador e cópia da tabela com o motivo de cada status —, `UltimoContadorProducaoPlc`/`UltimoContadorRefugoPlc`; migration `AcompanhamentoAutomatico`; o Z usa `TempoDeteccaoParadaSegundos`. **No IoT mudaram só dois filtros** — `RetomadaColetaService.RetomarAsync` e `AcompanhamentoService.ListarEmAndamentoAsync` passaram a pegar apenas acompanhamentos de WISE —, travados por `IotIgnoraColetaAutomaticaTests`)
-   - 4c. Iniciar, finalizar e retomar a medição automática, em classes novas (sessão, motivos na máquina a partir da tabela, configuração a partir do JSON). **Regra: só acrescentar, sem alterar o comportamento do IoT**
-5. Leitura S7 por lista de endereços + `ColetaPlcService`, com `FakeTimeProvider`
+   - ~~4c. Iniciar e carregar a medição automática~~ (feito, sem alterar arquivo do IoT: `IAcompanhamentoPlcService`/`AcompanhamentoPlcService` — `IniciarAsync` valida, cria os motivos que faltam a partir dos textos da tabela (interno/externo na máquina do catálogo, programado na instalação), grava `Acompanhamento` e `Sessao` como Automático; `CarregarAsync`, `ListarEmAndamentoAsync`, `UltimaConfiguracaoAsync`. **Finalizar** usa `IAcompanhamentoService.FinalizarAsync` como está. `AcompanhamentoPlcServiceTests`)
+5. Leitura S7 por lista de endereços + `ColetaPlcService`, com `FakeTimeProvider`; inclui a **retomada depois de reinício** da medição automática (própria, sem usar a do IoT)
 6. Endpoints (tabelas e coleta)
-7. Telas (tabelas, configurar medição, painel ao vivo)
+7. Telas (tabelas, configurar medição, painel ao vivo). Atenção: `SessaoDetalheService` trata sessão que não é Semi Automático como Manual em três pontos (linhas ~116, ~406, ~439): o detalhe da sessão automática precisa seguir o do IoT — código compartilhado, mostrar o diff ao Manoel antes
 8. Simulador de PLC na tela
 9. Bancada com PLC real
 

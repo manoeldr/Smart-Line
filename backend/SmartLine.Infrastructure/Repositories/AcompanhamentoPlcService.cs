@@ -1,0 +1,280 @@
+using Microsoft.EntityFrameworkCore;
+using SmartLine.Core.Coleta;
+using SmartLine.Core.Entities.Global;
+using SmartLine.Core.Entities.Tenant;
+using SmartLine.Core.Enums;
+using SmartLine.Core.Interfaces;
+using SmartLine.Core.Iot;
+using SmartLine.Core.Plc;
+using SmartLine.Infrastructure.Data;
+
+namespace SmartLine.Infrastructure.Repositories;
+
+/// <inheritdoc cref="IAcompanhamentoPlcService"/>
+public class AcompanhamentoPlcService : IAcompanhamentoPlcService
+{
+    private readonly SmartLineDbContext _context;
+    private readonly TimeProvider _tempo;
+    private readonly OpcoesColetaIot _opcoes;
+
+    /// <param name="opcoes">Parâmetros globais da coleta (o tempo sem comunicação é o mesmo dos dois modos).</param>
+    public AcompanhamentoPlcService(SmartLineDbContext context, TimeProvider tempo, OpcoesColetaIot opcoes)
+    {
+        _context = context;
+        _tempo = tempo;
+        _opcoes = opcoes;
+    }
+
+    // ── Iniciar ─────────────────────────────────────────────────────
+
+    public async Task<ResultadoIniciarAcompanhamento> IniciarAsync(
+        Guid usuarioId,
+        IniciarAcompanhamentoPlcRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var ml = await _context.MaquinasLinha
+            .FirstOrDefaultAsync(x => x.Id == request.MaquinaLinhaId, cancellationToken);
+        var cadastro = await _context.TabelasPlc
+            .AsNoTracking()
+            .Include(t => t.Dados)
+            .Include(t => t.Status)
+            .FirstOrDefaultAsync(t => t.Id == request.TabelaPlcId, cancellationToken);
+
+        var ip = request.Simulado ? "simulador" : EnderecoRede.Normalizar(request.Ip);
+        var cpu = string.IsNullOrWhiteSpace(request.Cpu) ? LimitesColetaPlc.Cpus[0] : request.Cpu.Trim();
+
+        var erro = await ValidarAsync(ml, cadastro, request, ip, cpu, cancellationToken);
+        if (erro is not null)
+            return new ResultadoIniciarAcompanhamento(null, erro);
+
+        var tabela = MapeadorTabelaPlc.ParaModelo(cadastro!);
+        var motivos = await GarantirMotivosAsync(ml!.MaquinaId, tabela, cancellationToken);
+        var conexao = new ConexaoPlc(ip!, request.NumeroDb, request.Rack, request.Slot, cpu, request.Porta, request.Simulado);
+        var gravada = ConfiguracaoPlcGravada.De(tabela, conexao, request.Multiplicador, motivos);
+
+        var agora = _tempo.GetUtcNow().UtcDateTime;
+        var acompanhamento = new Acompanhamento
+        {
+            Id = Guid.NewGuid(),
+            MaquinaLinhaId = ml.Id,
+            UsuarioId = usuarioId,
+            IniciadoEm = agora,
+            TipoColeta = TipoColeta.Automatico,
+            TempoDeteccaoParadaSegundos = request.TempoDeteccaoParadaSegundos,
+            ConfiguracaoPlc = gravada.ParaJson()
+        };
+        _context.Acompanhamentos.Add(acompanhamento);
+
+        // Mesma forma da sessão do Semi Automático (AcompanhamentoService.NovaSessao), repetida
+        // aqui para não mexer naquele código: a leitura inicial é a "produção até então", e o
+        // que o PLC contar soma a partir dela.
+        var sessao = new Sessao
+        {
+            Id = Guid.NewGuid(),
+            MaquinaLinhaId = ml.Id,
+            UsuarioId = usuarioId,
+            AcompanhamentoId = acompanhamento.Id,
+            Inicio = agora,
+            Status = StatusSessao.EmAndamento,
+            TipoColeta = TipoColeta.Automatico,
+            VelocidadeNominal = request.VelocidadeNominal ?? ml.VelocidadeNominal,
+            SobreVelocidade = request.SobreVelocidade ?? ml.SobreVelocidade,
+            IniciadaNoComputador = string.IsNullOrWhiteSpace(request.Computador) ? null : request.Computador.Trim(),
+            CriadoEm = agora
+        };
+        sessao.Producoes.Add(new Producao
+        {
+            Id = Guid.NewGuid(),
+            Quantidade = ml.MedeProducao ? request.ProducaoInicial ?? 0 : 0,
+            Refugo = 0,
+            Hora = agora
+        });
+        _context.Sessoes.Add(sessao);
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Índice único "um acompanhamento em andamento por máquina": outra estação iniciou
+            // nesta máquina entre a validação e a gravação.
+            _context.ChangeTracker.Clear();
+            return new ResultadoIniciarAcompanhamento(null,
+                "Outra estação iniciou uma medição nesta máquina agora há pouco. Atualize e tente de novo.");
+        }
+
+        return new ResultadoIniciarAcompanhamento(
+            new AcompanhamentoIniciadoDto(acompanhamento.Id, ml.Id, sessao.Id), null);
+    }
+
+    private async Task<string?> ValidarAsync(
+        MaquinaLinha? ml,
+        TabelaPlcCadastro? cadastro,
+        IniciarAcompanhamentoPlcRequest request,
+        string? ip,
+        string cpu,
+        CancellationToken cancellationToken)
+    {
+        if (ml is null || !ml.Ativo)
+            return "Máquina não encontrada ou inativa.";
+        if (request.ProducaoInicial < 0)
+            return "A produção até então não pode ser negativa.";
+
+        if (cadastro is null)
+            return "Escolha a tabela de PLC. O cadastro é em Configurações → Tabelas de PLC.";
+
+        TabelaPlc tabela;
+        try
+        {
+            tabela = MapeadorTabelaPlc.ParaModelo(cadastro);
+        }
+        catch (ArgumentException ex)
+        {
+            return $"A tabela \"{cadastro.Nome}\" está inconsistente: {ex.Message}";
+        }
+
+        var semClassificacao = tabela.StatusSemClassificacao;
+        if (semClassificacao.Count > 0)
+        {
+            return $"A tabela \"{tabela.Nome}\" ainda tem status sem \"conta como\": " +
+                   $"{string.Join(", ", semClassificacao.Select(s => s.Texto))}. " +
+                   "Defina em Configurações → Tabelas de PLC antes de iniciar.";
+        }
+
+        if (ml.MedeProducao && !tabela.Le(DadoPlc.ContadorProducao))
+            return $"Esta máquina mede produção, mas a tabela \"{tabela.Nome}\" não tem o contador de produção.";
+
+        if (!request.Simulado)
+        {
+            if (string.IsNullOrWhiteSpace(request.Ip))
+                return "Informe o IP do PLC.";
+            if (ip is null)
+                return $"IP do PLC inválido: \"{request.Ip.Trim()}\". Use o formato 192.168.10.50.";
+        }
+
+        if (request.NumeroDb < 1)
+            return "Informe o número do DB (1 ou mais).";
+        if (request.Multiplicador < 1)
+            return "O multiplicador precisa ser 1 ou mais.";
+        if (request.TempoDeteccaoParadaSegundos is < 0 or > LimitesColetaPlc.TempoDeteccaoParadaMaximo)
+            return $"O tempo de detecção de parada (Z) vai de 0 a {LimitesColetaPlc.TempoDeteccaoParadaMaximo} segundos.";
+        if (request.Rack < 0 || request.Slot < 0)
+            return "Rack e slot não podem ser negativos.";
+        if (request.Porta is < 1 or > 65535)
+            return "Porta do PLC inválida.";
+        if (!LimitesColetaPlc.Cpus.Contains(cpu))
+            return $"Modelo de CPU não reconhecido: \"{cpu}\".";
+
+        // Só esta máquina: as outras da linha continuam livres (Manual, IoT ou Automático).
+        var ocupada =
+            await _context.Acompanhamentos.AnyAsync(a => a.FinalizadoEm == null && a.MaquinaLinhaId == ml.Id, cancellationToken)
+            || await _context.Sessoes.AnyAsync(s => s.Status == StatusSessao.EmAndamento && s.MaquinaLinhaId == ml.Id, cancellationToken);
+        return ocupada ? "Já existe uma medição em andamento nesta máquina." : null;
+    }
+
+    /// <summary>
+    /// Motivo de parada para cada status de parada da tabela. Parada sem motivo contaria como
+    /// Interna, então todo status precisa do seu. Reaproveita o motivo de mesmo nome e tipo
+    /// (sem diferenciar maiúsculas); cria o que faltar. Interno e externo são da máquina do
+    /// catálogo; o programado é da instalação inteira (sem máquina), como no resto do sistema.
+    /// </summary>
+    private async Task<Dictionary<long, Guid>> GarantirMotivosAsync(Guid maquinaId, TabelaPlc tabela, CancellationToken cancellationToken)
+    {
+        var existentes = await _context.MotivosParada
+            .Where(m => m.MaquinaId == maquinaId || (m.MaquinaId == null && m.Tipo == TipoParada.Planejada))
+            .ToListAsync(cancellationToken);
+
+        var porStatus = new Dictionary<long, Guid>();
+        foreach (var status in tabela.Status)
+        {
+            if (status.TipoParada is not { } tipo)
+                continue; // rodando não tem motivo
+
+            Guid? dono = tipo == TipoParada.Planejada ? null : maquinaId;
+            var motivo = existentes.FirstOrDefault(m =>
+                m.MaquinaId == dono && m.Tipo == tipo
+                && string.Equals(m.Nome.Trim(), status.Texto, StringComparison.CurrentCultureIgnoreCase));
+
+            if (motivo is null)
+            {
+                motivo = new MotivoParada { Id = Guid.NewGuid(), MaquinaId = dono, Nome = status.Texto, Tipo = tipo, Ativo = true };
+                _context.MotivosParada.Add(motivo);
+                existentes.Add(motivo);
+            }
+
+            porStatus[status.Valor] = motivo.Id;
+        }
+
+        return porStatus;
+    }
+
+    // ── Para o coletor ──────────────────────────────────────────────
+
+    public async Task<IReadOnlyList<Guid>> ListarEmAndamentoAsync(CancellationToken cancellationToken = default) =>
+        await _context.Acompanhamentos
+            .AsNoTracking()
+            .Where(a => a.FinalizadoEm == null && a.TipoColeta == TipoColeta.Automatico)
+            .OrderBy(a => a.IniciadoEm)
+            .Select(a => a.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<ColetaPlcCarregada> CarregarAsync(Guid acompanhamentoId, CancellationToken cancellationToken = default)
+    {
+        var a = await _context.Acompanhamentos
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == acompanhamentoId, cancellationToken)
+            ?? throw new InvalidOperationException($"Acompanhamento {acompanhamentoId} não existe.");
+
+        if (a.TipoColeta != TipoColeta.Automatico)
+            throw new InvalidOperationException($"Acompanhamento {acompanhamentoId} não é uma medição pelo PLC.");
+
+        var gravada = ConfiguracaoPlcGravada.DeJson(a.ConfiguracaoPlc);
+
+        ConfiguracaoColetaPlc configuracao;
+        try
+        {
+            configuracao = gravada.ParaColeta(TimeSpan.FromSeconds(a.TempoDeteccaoParadaSegundos), _opcoes.TempoSemComunicacao);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidOperationException($"A configuração do PLC guardada está inconsistente: {ex.Message}", ex);
+        }
+
+        return new ColetaPlcCarregada(
+            a.Id, a.MaquinaLinhaId, a.IniciadoEm, gravada.Conexao, configuracao,
+            a.UltimoContadorProducaoPlc, a.UltimoContadorRefugoPlc);
+    }
+
+    // ── Última configuração ─────────────────────────────────────────
+
+    public async Task<UltimaConfiguracaoPlcDto?> UltimaConfiguracaoAsync(Guid maquinaLinhaId, CancellationToken cancellationToken = default)
+    {
+        var ultimo = await _context.Acompanhamentos
+            .AsNoTracking()
+            .Where(a => a.MaquinaLinhaId == maquinaLinhaId && a.TipoColeta == TipoColeta.Automatico)
+            .OrderByDescending(a => a.IniciadoEm)
+            .Select(a => new { a.IniciadoEm, a.ConfiguracaoPlc, a.TempoDeteccaoParadaSegundos })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (ultimo is null)
+            return null;
+
+        ConfiguracaoPlcGravada gravada;
+        try
+        {
+            gravada = ConfiguracaoPlcGravada.DeJson(ultimo.ConfiguracaoPlc);
+        }
+        catch (InvalidOperationException)
+        {
+            return null; // sem o que sugerir: a tela abre em branco
+        }
+
+        var tabelaId = await _context.TabelasPlc
+            .Where(t => t.Nome == gravada.NomeTabela)
+            .Select(t => (Guid?)t.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return new UltimaConfiguracaoPlcDto(
+            ultimo.IniciadoEm, gravada.NomeTabela, tabelaId, gravada.Conexao, gravada.Multiplicador, ultimo.TempoDeteccaoParadaSegundos);
+    }
+}
