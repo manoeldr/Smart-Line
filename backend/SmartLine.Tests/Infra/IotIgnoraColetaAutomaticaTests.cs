@@ -65,6 +65,23 @@ public class IotIgnoraColetaAutomaticaTests : IDisposable
         Assert.Empty(verificacao.PeriodosSemComunicacao.Where(p => p.MaquinaLinhaId == maquinaAutomatica));
     }
 
+    /// <summary>
+    /// É por aqui que o relógio do coletor de WISE (a cada segundo) descobre as coletas a
+    /// vigiar. Se a medição automática aparecesse, ele a trataria como um WISE calado e, em
+    /// 90 s, abriria um período sem comunicação numa máquina que o PLC está lendo normalmente.
+    /// </summary>
+    [Fact]
+    public async Task RelogioDoColetorDeWise_NaoEnxergaAMedicaoAutomatica()
+    {
+        await using var db = _c.Banco.NovoContexto();
+        var localizador = new LocalizadorColetaIot(db);
+        var maquinaAutomatica = db.Acompanhamentos.Single(a => a.Id == _automatica).MaquinaLinhaId;
+
+        Assert.Equal(_c.Acompanhamento, Assert.Single(await localizador.ColetasEmAndamentoAsync()).AcompanhamentoId);
+        Assert.Null(await localizador.ColetaEmAndamentoAsync(maquinaAutomatica));
+        Assert.NotNull(await localizador.ColetaEmAndamentoAsync(_c.MaquinaLinha));
+    }
+
     [Fact]
     public async Task ListaDeColetasDoIot_NaoTrazAMedicaoAutomatica()
     {

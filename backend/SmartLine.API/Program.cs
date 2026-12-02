@@ -176,6 +176,14 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<BrokerMqttService>
 builder.Services.AddSingleton<ColetaIotService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ColetaIotService>());
 
+// Modo Automático: o coletor do PLC. Um laço de leitura por medição em andamento; sem
+// nenhuma medição automática aberta ele sobe e fica só conferindo o banco.
+builder.Services.AddSingleton<SmartLine.Core.Plc.IFabricaFontePlc, SmartLine.Plc.Coleta.FabricaFontePlc>();
+builder.Services.AddScoped<IRetomadaColetaPlcService, SmartLine.Infrastructure.Coleta.RetomadaColetaPlcService>();
+builder.Services.AddSingleton(new SmartLine.Plc.Coleta.OpcoesColetaPlc());
+builder.Services.AddSingleton<SmartLine.Plc.Coleta.ColetaPlcService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SmartLine.Plc.Coleta.ColetaPlcService>());
+
 // JWT
 var jwtSecret = Environment.GetEnvironmentVariable("JWT_SECRET")
                 ?? throw new InvalidOperationException("JWT_SECRET não configurada.");

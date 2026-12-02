@@ -54,6 +54,7 @@ public sealed class ColetaPlcMaquina : IAsyncDisposable
     private bool _leituraDesdeConsolidacao;
     private DateTime? _ultimaLeituraUtc;
     private DateTime? _ultimaLeituraGuardadaUtc;
+    private bool _posicaoInicialGuardada;
     private DateTime _proximaConsolidacaoUtc;
     private DateTime _proximaViradaUtc;
 
@@ -161,6 +162,12 @@ public sealed class ColetaPlcMaquina : IAsyncDisposable
             await ConsolidarAsync(agora, cancellationToken).ConfigureAwait(false);
             _proximaConsolidacaoUtc = ProximoMultiplo(agora, _opcoes.IntervaloConsolidacao);
         }
+        else if (amostra is not null && !_posicaoInicialGuardada)
+        {
+            // Primeira leitura boa: guarda já de onde o contador partiu, sem esperar os 5 minutos.
+            // Se o backend cair antes da primeira consolidação, a retomada tem de onde contar.
+            await ConsolidarAsync(agora, cancellationToken).ConfigureAwait(false);
+        }
         else
         {
             await GuardarUltimaLeituraSeForHoraAsync(cancellationToken).ConfigureAwait(false);
@@ -188,6 +195,7 @@ public sealed class ColetaPlcMaquina : IAsyncDisposable
         _pendente = ProducaoPendente.Nenhuma;
         _leituraDesdeConsolidacao = false;
         _ultimaLeituraGuardadaUtc = _ultimaLeituraUtc;
+        _posicaoInicialGuardada |= _ultimaLeituraUtc is not null;
     }
 
     /// <summary>Faz as viradas de meia-noite que já passaram, levando o pendente para a sessão que fecha.</summary>

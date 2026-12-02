@@ -157,7 +157,7 @@ public class ColetaPlcMaquinaTests : IDisposable
         await using (var db = _banco.NovoContexto())
         {
             var a = db.Acompanhamentos.Single();
-            Assert.Null(a.UltimoContadorProducaoPlc);           // contador só é guardado junto com a produção
+            Assert.Equal(100, a.UltimoContadorProducaoPlc);     // de onde o contador partiu (guardado na 1ª leitura); depois, só junto com a produção
             Assert.Equal(Em(241), a.UltimaMensagemWiseEm);      // o instante da última leitura, sim (1 vez por minuto)
         }
 

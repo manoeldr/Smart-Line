@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartLine.Core.Entities.Tenant;
+using SmartLine.Core.Enums;
 using SmartLine.Core.Interfaces;
 using SmartLine.Infrastructure.Data;
 
@@ -88,6 +89,7 @@ public class LocalizadorColetaIot : ILocalizadorColetaIot
     private IQueryable<ColetaEmAndamento> EmAndamento(Guid? maquinaLinhaId) =>
         _context.Acompanhamentos
             .AsNoTracking()
-            .Where(a => a.FinalizadoEm == null && (maquinaLinhaId == null || a.MaquinaLinhaId == maquinaLinhaId))
+            .Where(a => a.FinalizadoEm == null && a.TipoColeta == TipoColeta.SemiAutomatico // só as de WISE: as do PLC têm coletor próprio
+                        && (maquinaLinhaId == null || a.MaquinaLinhaId == maquinaLinhaId))
             .Select(a => new ColetaEmAndamento(a.Id, a.MaquinaLinhaId, DateTime.SpecifyKind(a.IniciadoEm, DateTimeKind.Utc)));
 }
