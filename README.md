@@ -116,6 +116,7 @@ A documentação técnica completa está em [`docs/`](docs/README.md):
 |---|---|
 | Quem chega ao projeto | [Visão geral e arquitetura](docs/01-visao-geral-e-arquitetura.md) · [Catálogo de funcionalidades](docs/13-catalogo-de-funcionalidades.md) · [Histórico de versões](docs/12-historico-de-versoes.md) · [Roadmap](docs/10-roadmap-e-decisoes-em-aberto.md) |
 | Usuários | [Manual do usuário](docs/11-manual-do-usuario.md) |
+| Engenharia de software | [Requisitos e casos de uso](docs/14-requisitos-e-casos-de-uso.md) (atores, casos de uso, requisitos, regras de negócio, rastreabilidade) · [Modelagem UML](docs/15-modelagem-uml.md) (classes, estados, sequência, atividades, componentes, implantação, testes) |
 | Desenvolvedores | [Ambiente de desenvolvimento](docs/07-ambiente-de-desenvolvimento.md) (como subir o projeto) · [Modelo de dados](docs/02-modelo-de-dominio-e-dados.md) · [API e segurança](docs/03-api-e-seguranca.md) · [Frontend](docs/04-frontend.md) · [Coleta IoT](docs/05-coleta-iot-semi-automatico.md) · [Cálculo de OEE](docs/06-calculo-de-oee.md) · [Decisões de arquitetura (ADR)](docs/adr/README.md) |
 | Quem instala e dá suporte | [Build, publicação e instalação](docs/08-build-publicacao-e-instalacao.md) · [Operação e manutenção](docs/09-operacao-e-manutencao.md) |
 

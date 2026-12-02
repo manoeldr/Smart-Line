@@ -19,6 +19,9 @@ Esta pasta é a documentação consolidada do sistema: da arquitetura à manuten
 | 11 | [Manual do usuário](11-manual-do-usuario.md) | Auditores, administradores, cliente | Telas e fluxos sem termos técnicos |
 | 12 | [Histórico de versões](12-historico-de-versoes.md) | Todos | O que entrou em cada versão, da mais nova para a mais antiga |
 | 13 | [Catálogo de funcionalidades](13-catalogo-de-funcionalidades.md) | Equipe, suporte | Os três modos de medição e cada tela/recurso em detalhe, regra por regra (o antigo "Funcionalidades" do README) |
+| 14 | [Requisitos e casos de uso](14-requisitos-e-casos-de-uso.md) | Analista, dev, faculdade | Atores, diagramas de casos de uso, especificações, requisitos funcionais e não funcionais, regras de negócio, rastreabilidade até código e testes |
+| 15 | [Modelagem UML](15-modelagem-uml.md) | Dev, faculdade | Pacotes, componentes, classes, estados, sequência, atividades, implantação e estratégia de testes |
+| 16 | [Coleta por PLC (Modo Automático)](16-coleta-plc-automatico.md) | Dev | Em desenvolvimento: tabelas de PLC, leitura S7, interpretação, serviço de coleta, simulador e etapas |
 
 ## Decisões arquiteturais
 
@@ -36,6 +39,7 @@ Esta pasta é a documentação consolidada do sistema: da arquitetura à manuten
 - **Fechou uma versão ou entregou algo**: linha no [histórico](12-historico-de-versoes.md) (as entregas entre versões ficam em "Em desenvolvimento" até a próxima release).
 - **Mudou uma decisão estrutural**: ADR novo em `adr/`, com "Substitui" apontando o anterior.
 - **Endpoint novo ou alterado**: tabela em [3](03-api-e-seguranca.md).
+- **Funcionalidade nova, regra de negócio nova ou nível de acesso alterado**: `UC`/`RF`/`RN` e a matriz de rastreabilidade em [14](14-requisitos-e-casos-de-uso.md); se mexe em entidade, estado da coleta, projeto da solução ou porta de rede, o diagrama correspondente em [15](15-modelagem-uml.md).
 - **Tela nova ou fluxo novo**: [4](04-frontend.md) (dev) e [11](11-manual-do-usuario.md) (usuário).
 - **Problema de campo resolvido**: linha nova na tabela de [9.4](09-operacao-e-manutencao.md#94-problemas-conhecidos-e-o-que-fazer).
 - Datas no formato dd/mm/aaaa; termos fixos: Refugo, IoT, "paradas sem classificação", Smart Line Scan.
