@@ -17,5 +17,6 @@ Formato: `NNNN-titulo-curto.md`, com os campos **Status**, **Data**, **Contexto*
 | [0009](0009-senha-desenvolvedor-derivada.md) | Senha do Desenvolvedor derivada do segredo + MAC, fora do banco | Aceito (revisão em discussão) |
 | [0010](0010-relatorio-uma-renderizacao.md) | Relatório com uma só renderização: tela React = PDF | Aceito |
 | [0011](0011-fatias-de-tempo-oee.md) | Cinco fatias de tempo no OEE; externa desconta disponibilidade | Aceito (substitui a regra de 30/09/2026) |
+| [0012](0012-tabelas-de-plc-configuraveis.md) | Tabelas de PLC configuráveis em vez de layout fixo do bloco | Proposto (revê parte do 0007) |
 
 Para propor uma decisão nova: copie um ADR existente, numere em sequência, deixe o status "Proposto" e abra a discussão com o Manoel.

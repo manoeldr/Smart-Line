@@ -1,0 +1,124 @@
+# 16. Coleta por PLC (Modo Automático)
+
+> Parte da [documentação do Smart Line Scan](README.md). **Em desenvolvimento** na branch `modo-automatico` (aberta em 02/12/2026). Este documento é o desenho combinado com o Manoel antes de qualquer código novo; cada seção diz o que já existe e o que falta. Código em `SmartLine.Core/Plc`, `SmartLine.Plc` e, na parte comum, `SmartLine.Core/Coleta` e `SmartLine.Infrastructure/Coleta`. Decisões: [ADR 0006](adr/0006-eventos-de-coleta-comuns.md), [ADR 0007](adr/0007-leitura-direta-s7-em-vez-de-ws-protocol.md), [ADR 0012](adr/0012-tabelas-de-plc-configuraveis.md).
+
+## 16.1 Visão geral
+
+No Modo Automático o sistema lê direto do **PLC da máquina**, por protocolo S7 (PUT/GET, porta 102), o status e os contadores, e transforma isso em produção, paradas e motivos, sem operador e sem hardware adicional. O que ler e onde está em cada PLC vem de uma **tabela de PLC** cadastrada em Configurações, porque o endereço muda de fabricante para fabricante (e, na própria Sanmartin, o DB das máquinas é diferente do DB dos transportes).
+
+Da leitura para dentro, tudo é igual ao Semi Automático: a interpretação é **pura** e emite os eventos de `Core/Coleta/EventosColeta.cs`; quem grava, consolida a cada 5 min e vira o dia é o mesmo `RegistradorColeta`.
+
+```mermaid
+flowchart LR
+    PLC[PLC S7] -- PUT/GET :102 --> S[S7DataSource<br/>lê os endereços da tabela]
+    SIM[Simulador de PLC] --> F
+    S --> F[laço da máquina<br/>1 leitura por segundo]
+    T[(Tabela de PLC<br/>dados + status)] --> S
+    T --> E
+    F --> E[EstadoMaquinaPlc<br/>puro]
+    E -- eventos --> R[RegistradorColeta]
+    R --> DB[(SQLite)]
+```
+
+**Fora do escopo por enquanto:** transportes (só máquinas); Modo e Programa do PLC (Networks 26 e 27 da FC ainda não levantadas); OPC UA.
+
+## 16.2 Tabelas de PLC
+
+Cadastro em Configurações → **Tabelas de PLC**. Não há número fixo de tabelas: cria-se do zero ou **copiando** uma existente. O sistema sai com uma tabela "Sanmartin – Weihenstephan" pronta (valores da paletizadora usada como base), que serve de ponto de partida. Editam: Administrador e Desenvolvedor; o Auditor só escolhe uma ao iniciar a medição.
+
+Cada tabela tem um nome, a forma de ler o status (**por bit** ou **por valor igual**) e duas listas.
+
+### Dados — o que ler e onde
+
+| Dado | Obrigatório | Tipo de dado | Endereço |
+|---|---|---|---|
+| Status | Sim | UDInt | 8 |
+| Contador de produção | Sim, se a máquina mede produção | UDInt | 52 |
+| Contador de refugo | Não | — | — |
+| Código de falha | Não | UDInt | 28 |
+| Velocidade atual | Não | Real | 12 |
+| Velocidade nominal | Não | Real | 20 |
+
+(valores da tabela padrão). O endereço é o byte dentro do DB; tipos aceitos: Bool (byte.bit), Int, DInt, Word, UDInt, Real. O número do DB **não** fica na tabela: é informado ao iniciar a medição. Os seis dados acima são os que o sistema entende; linhas livres (hectolitros, energia, receita), gravadas como campos extras de coleta, ficam para uma etapa posterior.
+
+- Sem contador de refugo, a Qualidade segue a regra já usada no Semi Automático sem S3.
+- Velocidade nominal: a do PLC quando vier maior que zero; senão a informada ao iniciar.
+- Código de falha é só detalhe da parada; não classifica.
+
+### Status — o texto de cada sinal e como ele conta
+
+| Valor | Texto | Conta como |
+|---|---|---|
+| 128 | Operando | Rodando |
+| 2 | Partindo | Rodando |
+| 256 | Parando | Rodando |
+| 8 | Falta de produto | Parada externa |
+| 16 | Acúmulo na saída | Parada externa |
+| 32 | Falta na linha ramificada | Parada externa |
+| 64 | Acúmulo na linha ramificada | Parada externa |
+| 2048 | Falha externa | Parada externa |
+| 512 | Abortando | Parada interna |
+| 1024 | Falha do equipamento | Parada interna |
+| 4096 | Emergência | Parada interna |
+| 1 | Parada | a definir pelo usuário |
+| 4 | Preparada | a definir pelo usuário |
+| 32768 | Ociosa | a definir pelo usuário |
+
+"Conta como" é uma das quatro: **Rodando**, **Parada interna**, **Parada externa**, **Parada programada** (`TipoParada`). Regras de leitura:
+
+- **Por bit** (caso da Sanmartin: um bit por estado): a primeira linha da tabela cujo bit está ligado decide; a ordem das linhas é a prioridade.
+- **Por valor igual**: para PLC que manda 1, 2, 3…
+- Valor **0** ou que não está na tabela: não é parada nem produção — o estado anterior é mantido e o valor fica visível no painel ao vivo, para a tabela ser completada.
+- O texto vira o **motivo de parada**: ao iniciar, o sistema cria na máquina os motivos que faltam (texto de até 28 caracteres, tipo conforme "Conta como"). Parada sem motivo contaria como Interna.
+
+## 16.3 Iniciar a medição
+
+Mesmo fluxo do Semi Automático: Medição → máquina → **Automático** → Configurar medição. Quem inicia é o dono da sessão (e o PC dele); política `Operacao`; finalização manual; sessão diária virando à meia-noite dentro do mesmo `Acompanhamento`.
+
+Informa-se: **tabela de PLC**, **IP do PLC**, **número do DB**, rack/slot/CPU (padrão 0/1/S7-1500), **multiplicador** (garrafas por unidade contada — a produção é sempre gravada em garrafas), velocidade nominal e produção até então. **Testar leitura** mostra os valores ao vivo (status com o texto da tabela, contadores, velocidade) antes de iniciar. A tela abre como na última medição automática da máquina.
+
+O acompanhamento guarda **cópia** da tabela e da conexão usadas: editar a tabela depois não muda uma coleta em andamento.
+
+No PLC é preciso: PUT/GET habilitado na CPU, DB com acesso otimizado desligado, porta 102 alcançável a partir do servidor.
+
+## 16.4 Interpretação (`EstadoMaquinaPlc`, puro)
+
+Recebe cada leitura já com o instante, e devolve eventos:
+
+- **Produção**: diferença do contador × multiplicador → `ProducaoApurada`. A primeira leitura é só referência. Contador menor que o anterior → `ContadorReiniciado`, intervalo descartado.
+- **Paradas**: por **transição de status**, não por tempo sem contagem. Rodando → status de parada: `ParadaIniciada` com a classificação da tabela; mudança de status com a máquina ainda parada mantém a **primeira causa** (como no IoT); volta a rodar: `ParadaEncerrada`.
+- **Sem comunicação**: 90 s sem leitura bem-sucedida → `ComunicacaoPerdida`; na volta, `ComunicacaoRestabelecida` e a produção do período gravada à parte, fora do OEE ([ADR 0005](adr/0005-sem-comunicacao-fora-do-oee.md)).
+
+## 16.5 Serviço de coleta (`ColetaPlcService`)
+
+`BackgroundService` em `SmartLine.Plc/Coleta`: um laço por acompanhamento em andamento, uma leitura por segundo, todos os dados da tabela numa requisição só (status e contador sempre do mesmo instante). Falha de leitura: tenta de novo com espera crescente (1 s → 30 s). Consolidação a cada 5 min, virada do dia e retomada depois de reinício reaproveitam o que o Semi Automático já usa; o que hoje assume WISE (`ColetaRetomada`, contadores brutos por `EntradaWise`, `Acompanhamento.EnderecoIpWise`) é generalizado.
+
+## 16.6 Simulador de PLC
+
+Para validar tudo antes do PLC físico, em dois níveis:
+
+1. **Simulador interno** (Área do Desenvolvedor → Simulador de PLC, nos moldes do Simulador de WISE): uma fonte de dados que substitui o `S7DataSource` e obedece à mesma tabela. Máquina produzindo no ritmo da medição, paradas sorteadas por status, quedas de comunicação, virada do contador e comandos manuais (forçar um status, derrubar a comunicação). Base: `SimuladorContinuo` e `SimuladorRoteiro`, que já existem. Exercita classificação, eventos, gravação, OEE e telas — tudo menos o protocolo S7.
+2. **Protocolo S7 de verdade, sem máquina**: o `S7DataSource` só é provado contra algo que fale S7. Opções, a escolher na etapa de bancada: PLCSIM Advanced (aceita conexão externa) com o próprio projeto da máquina, ou uma CPU de bancada.
+
+## 16.7 O que existe e o que falta
+
+**Existe (setembro/2026):** `LeituraPlc`, `IPlcDataSource`, `PlcIndisponivelException`, `EstadoWs`, `WsDataBlockLayout`/`WsDataBlockParser` (bloco fixo de 88 bytes), `S7Options`/`S7DataSource`, `SimuladorRoteiro`, `SimuladorContinuo`, testes em `SmartLine.Tests/Plc`. Com as tabelas, o bloco fixo deixa de ser o caminho de leitura e vira a origem da tabela padrão.
+
+**Etapas (um commit cada):**
+
+1. Este documento + ADR 0012
+2. Modelo puro da tabela + classificador, com testes por tabela
+3. `EstadoMaquinaPlc`, com testes sobre `SimuladorRoteiro`
+4. Entidades, migration, tabela padrão, generalização do registrador e da retomada
+5. Leitura S7 por lista de endereços + `ColetaPlcService`, com `FakeTimeProvider`
+6. Endpoints (tabelas e coleta)
+7. Telas (tabelas, configurar medição, painel ao vivo)
+8. Simulador de PLC na tela
+9. Bancada com PLC real
+
+## 16.8 Em aberto
+
+- Modo e Programa do PLC (Networks 26 e 27): quando levantados, podem virar uma coluna a mais na tabela de status ("vale no programa …").
+- Transportes.
+- Linhas livres de dados como campos extras de coleta.
+- Tradução de código de falha em texto.

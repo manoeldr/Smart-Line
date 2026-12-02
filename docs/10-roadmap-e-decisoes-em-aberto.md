@@ -12,6 +12,8 @@
 
 ## 10.2 Modo Automático — plano
 
+> **Atualizado em 02/12/2026:** o desenho vigente está no [doc 16](16-coleta-plc-automatico.md) (tabelas de PLC configuráveis, [ADR 0012](adr/0012-tabelas-de-plc-configuraveis.md)). O texto abaixo é o plano de setembro; onde divergir, vale o doc 16.
+
 **O que já existe** (`SmartLine.Plc`, `SmartLine.Core/Plc`): mapa do DB Weihenstephan (88 bytes, 22 pontos), parser puro `WsDataBlockParser`, `EstadoWs` como flags, `IPlcDataSource`, `S7DataSource` (S7netplus), `SimuladorRoteiro` (determinístico) e `SimuladorContinuo`, testes em `SmartLine.Tests/Plc`. Ver [ADR 0007](adr/0007-leitura-direta-s7-em-vez-de-ws-protocol.md).
 
 **Decisões tomadas**
