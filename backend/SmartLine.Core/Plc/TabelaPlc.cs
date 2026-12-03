@@ -108,8 +108,8 @@ public sealed record LinhaPlc(
     /// </summary>
     public bool Opcional => !Obrigatorio && Uso == UsoPlc.SoMostrar;
 
-    /// <summary>Endereço como se escreve na tela: "52", ou "20.3" para Bool.</summary>
-    public string Endereco => Bit is { } bit ? $"{Byte}.{bit}" : $"{Byte}";
+    /// <summary>Endereço como na tela e no TIA Portal, o offset byte.bit: "52.0", ou "20.3" num Bool.</summary>
+    public string Endereco => $"{Byte}.{Bit ?? 0}";
 }
 
 /// <summary>
@@ -201,11 +201,11 @@ public sealed class TabelaPlc
             if (l.Tipo == TipoDadoPlc.Bool)
             {
                 if (l.Bit is not (>= 0 and <= 7))
-                    throw new ArgumentException($"\"{l.Texto}\" é Bool: informe byte e bit, como 11.7 (bit de 0 a 7).", nameof(linhas));
+                    throw new ArgumentException($"\"{l.Texto}\" é Bool: informe o offset byte.bit, como 20.3 (bit de 0 a 7).", nameof(linhas));
             }
             else if (l.Bit is not null)
             {
-                throw new ArgumentException($"\"{l.Texto}\" não é Bool: o endereço é só o byte, sem bit.", nameof(linhas));
+                throw new ArgumentException($"\"{l.Texto}\" não é Bool: o offset termina em .0, sem bit.", nameof(linhas));
             }
 
             if (l.EhSituacao && l.Tipo == TipoDadoPlc.Real)

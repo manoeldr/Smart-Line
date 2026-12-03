@@ -33,7 +33,7 @@ public class TabelaPlcTests
         // Os 14 estados do bloco: o mesmo UDInt no byte 8, cada um com o seu valor.
         var estados = tabela.Linhas.Where(l => l.Valor is not null).ToList();
         Assert.Equal(14, estados.Count);
-        Assert.All(estados, l => Assert.Equal((TipoDadoPlc.UDInt, "8"), (l.Tipo, l.Endereco)));
+        Assert.All(estados, l => Assert.Equal((TipoDadoPlc.UDInt, "8.0"), (l.Tipo, l.Endereco)));
         Assert.Equal(14, estados.Select(l => l.Valor).Distinct().Count());
         Assert.Equal(52, tabela.Linha(UsoPlc.Producao)!.Byte);
         Assert.Equal(28, tabela.Linha(UsoPlc.CodigoFalha)!.Byte);
@@ -117,7 +117,7 @@ public class TabelaPlcTests
     public void Linha_EnderecoComoSeEscreveNaTela()
     {
         Assert.Equal("11.7", Operando.Endereco);
-        Assert.Equal("52", Producao.Endereco);
+        Assert.Equal("52.0", Producao.Endereco);
     }
 
     [Theory]

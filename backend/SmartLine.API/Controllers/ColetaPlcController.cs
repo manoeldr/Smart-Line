@@ -194,7 +194,7 @@ public record TestarLeituraPlcRequest(
     bool Simulado = false);
 
 /// <summary>O que veio do PLC para uma linha da tabela.</summary>
-/// <param name="Endereco">Como na tela: "52", ou "11.7" para Bool.</param>
+/// <param name="Endereco">O offset byte.bit, como na tela: "52.0", ou "20.3" num Bool.</param>
 /// <param name="Valor">O que está no endereço. Bool vem 0 ou 1.</param>
 /// <param name="Ligado">Só para sinal de situação: se está ligado nesta leitura. Nulo nas outras linhas.</param>
 public record LinhaLidaPlcDto(string Texto, string Endereco, TipoDadoPlc Tipo, UsoPlc? Uso, double Valor, bool? Ligado);
