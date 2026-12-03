@@ -178,6 +178,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<ColetaIotService>(
 
 // Modo Automático: o coletor do PLC. Um laço de leitura por medição em andamento; sem
 // nenhuma medição automática aberta ele sobe e fica só conferindo o banco.
+// Simulador de PLC (Desenvolvedor): um só, em memória, lido pelas medições marcadas como simuladas
+builder.Services.AddSingleton<SmartLine.Plc.Simulacao.PlcSimulado>();
 builder.Services.AddSingleton<SmartLine.Core.Plc.IFabricaFontePlc, SmartLine.Plc.Coleta.FabricaFontePlc>();
 builder.Services.AddScoped<IRetomadaColetaPlcService, SmartLine.Infrastructure.Coleta.RetomadaColetaPlcService>();
 builder.Services.AddSingleton(new SmartLine.Plc.Coleta.OpcoesColetaPlc());

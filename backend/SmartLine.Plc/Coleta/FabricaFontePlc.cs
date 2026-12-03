@@ -1,5 +1,6 @@
 using SmartLine.Core.Plc;
 using SmartLine.Plc.S7;
+using SmartLine.Plc.Simulacao;
 
 namespace SmartLine.Plc.Coleta;
 
@@ -7,26 +8,17 @@ namespace SmartLine.Plc.Coleta;
 public sealed class FabricaFontePlc : IFabricaFontePlc
 {
     private readonly TimeProvider _tempo;
+    private readonly PlcSimulado _simulador;
 
-    public FabricaFontePlc(TimeProvider tempo)
+    public FabricaFontePlc(TimeProvider tempo, PlcSimulado simulador)
     {
         _tempo = tempo;
+        _simulador = simulador;
     }
 
+    /// <summary>Medição marcada como simulada lê o DB do simulador; as outras, o PLC por S7.</summary>
     public IFontePlc Criar(ConexaoPlc conexao, TabelaPlc tabela) =>
         conexao.Simulado
-            ? new FonteSemSimulador()
+            ? new FonteSimulada(_simulador, conexao, tabela, _tempo)
             : new FonteS7(conexao, tabela, _tempo);
-
-    /// <summary>
-    /// O simulador de PLC entra numa etapa seguinte. Até lá, medição marcada como simulada
-    /// fica "sem comunicação", em vez de derrubar o coletor.
-    /// </summary>
-    private sealed class FonteSemSimulador : IFontePlc
-    {
-        public Task<AmostraPlc> LerAsync(CancellationToken cancellationToken = default) =>
-            Task.FromException<AmostraPlc>(new PlcIndisponivelException("simulador", "O simulador de PLC ainda não está disponível nesta versão."));
-
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-    }
 }
