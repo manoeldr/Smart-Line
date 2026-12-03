@@ -12,7 +12,7 @@ public class ConfiguracaoPlcGravadaTests
         15000,
         [
             new LinhaPlc("Falta de produto", true, TipoDadoPlc.Bool, 11, 3, UsoPlc.ParadaExterna),
-            new LinhaPlc("Operando", true, TipoDadoPlc.Bool, 11, 7, UsoPlc.Rodando),
+            new LinhaPlc("Operando", true, TipoDadoPlc.UDInt, 8, null, UsoPlc.Rodando, 128),
             new LinhaPlc("Total de paletes", true, TipoDadoPlc.UDInt, 52, null, UsoPlc.Producao),
             new LinhaPlc("Velocidade atual", true, TipoDadoPlc.Real, 12, null, UsoPlc.VelocidadeAtual),
             new LinhaPlc("Consumo de água", false, TipoDadoPlc.Real, 60, null, UsoPlc.SoMostrar)
@@ -35,6 +35,8 @@ public class ConfiguracaoPlcGravadaTests
         Assert.Equal("Paletizadora", lida.NomeTabela);
         Assert.Equal(original.Linhas, lida.Linhas);
         Assert.Equal(5, lida.Linhas.Count);
+        Assert.Equal(128, lida.Linhas[1].Valor);
+        Assert.Null(lida.Linhas[0].Valor);
     }
 
     [Fact]

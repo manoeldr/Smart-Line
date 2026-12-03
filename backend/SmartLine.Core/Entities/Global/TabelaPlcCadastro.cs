@@ -48,5 +48,8 @@ public class TabelaPlcLinha
     /// <summary>"Usar como". Nulo = ainda não definido pelo usuário.</summary>
     public UsoPlc? Uso { get; set; }
 
+    /// <summary>Só para sinal de situação lido de um número: o valor que o dado tem nessa situação.</summary>
+    public long? Valor { get; set; }
+
     public TabelaPlcCadastro TabelaPlc { get; set; } = null!;
 }

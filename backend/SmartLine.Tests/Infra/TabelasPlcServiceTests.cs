@@ -18,12 +18,13 @@ public class TabelasPlcServiceTests : IDisposable
     private static readonly LinhaTabelaPlcDto Falha = new("Falha", true, TipoDadoPlc.Bool, 0, 2, UsoPlc.ParadaInterna);
     private static readonly LinhaTabelaPlcDto SemProduto = new("Sem produto", true, TipoDadoPlc.Bool, 0, 1, UsoPlc.ParadaExterna);
     private static readonly LinhaTabelaPlcDto Rodando = new("Rodando", true, TipoDadoPlc.Bool, 0, 0, UsoPlc.Rodando);
+    private static readonly LinhaTabelaPlcDto Limpeza = new("Limpeza", true, TipoDadoPlc.Int, 10, null, UsoPlc.ParadaProgramada, Valor: 7);
     private static readonly LinhaTabelaPlcDto Contador = new("Garrafas", true, TipoDadoPlc.DInt, 2, null, UsoPlc.Producao);
     private static readonly LinhaTabelaPlcDto Agua = new("Consumo de água", false, TipoDadoPlc.Real, 6, null, UsoPlc.SoMostrar);
 
     private static SalvarTabelaPlcRequest Pedido(string nome = "Enchedora X", Guid? id = null,
         IReadOnlyList<LinhaTabelaPlcDto>? linhas = null, int numeroDb = 200) =>
-        new(id, nome, numeroDb, linhas ?? [Falha, SemProduto, Rodando, Contador, Agua]);
+        new(id, nome, numeroDb, linhas ?? [Falha, SemProduto, Limpeza, Rodando, Contador, Agua]);
 
     private async Task<TabelaPlcDto?> Salvar(SalvarTabelaPlcRequest pedido)
     {
@@ -100,7 +101,8 @@ public class TabelasPlcServiceTests : IDisposable
         Assert.Equal("Enchedora X", criada.Nome);
         Assert.True(criada.ProntaParaMedir);
         Assert.Equal(200, criada.NumeroDb);
-        Assert.Equal(new[] { Falha, SemProduto, Rodando, Contador, Agua }, criada.Linhas);
+        Assert.Equal(new[] { Falha, SemProduto, Limpeza, Rodando, Contador, Agua }, criada.Linhas);
+        Assert.Equal(7, criada.Linhas[2].Valor); // sinal lido de um número guarda o valor
     }
 
     [Fact]

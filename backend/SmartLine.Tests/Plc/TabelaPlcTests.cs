@@ -30,7 +30,11 @@ public class TabelaPlcTests
 
         Assert.Equal(15000, tabela.NumeroDb);
         Assert.Equal(18, tabela.Linhas.Count);
-        Assert.Equal(14, tabela.Linhas.Count(l => l.Tipo == TipoDadoPlc.Bool));
+        // Os 14 estados do bloco: o mesmo UDInt no byte 8, cada um com o seu valor.
+        var estados = tabela.Linhas.Where(l => l.Valor is not null).ToList();
+        Assert.Equal(14, estados.Count);
+        Assert.All(estados, l => Assert.Equal((TipoDadoPlc.UDInt, "8"), (l.Tipo, l.Endereco)));
+        Assert.Equal(14, estados.Select(l => l.Valor).Distinct().Count());
         Assert.Equal(52, tabela.Linha(UsoPlc.Producao)!.Byte);
         Assert.Equal(28, tabela.Linha(UsoPlc.CodigoFalha)!.Byte);
         Assert.Equal(TipoDadoPlc.Real, tabela.Linha(UsoPlc.VelocidadeAtual)!.Tipo);
@@ -49,31 +53,48 @@ public class TabelaPlcTests
     }
 
     [Theory]
-    [InlineData("Operando", "11.7", UsoPlc.Rodando)]
-    [InlineData("Partindo", "11.1", UsoPlc.Rodando)]
-    [InlineData("Parando", "10.0", UsoPlc.Rodando)]
-    [InlineData("Falta de produto", "11.3", UsoPlc.ParadaExterna)]
-    [InlineData("Acúmulo na saída", "11.4", UsoPlc.ParadaExterna)]
-    [InlineData("Falha externa", "10.3", UsoPlc.ParadaExterna)]
-    [InlineData("Falha do equipamento", "10.2", UsoPlc.ParadaInterna)]
-    [InlineData("Emergência", "10.4", UsoPlc.ParadaInterna)]
-    [InlineData("Abortando", "10.1", UsoPlc.ParadaInterna)]
-    public void TabelaPadrao_TemCadaSinalNoEnderecoECOmOUso(string texto, string endereco, UsoPlc uso)
+    [InlineData("Operando", 128, UsoPlc.Rodando)]
+    [InlineData("Partindo", 2, UsoPlc.Rodando)]
+    [InlineData("Parando", 256, UsoPlc.Rodando)]
+    [InlineData("Falta de produto", 8, UsoPlc.ParadaExterna)]
+    [InlineData("Acúmulo na saída", 16, UsoPlc.ParadaExterna)]
+    [InlineData("Falta na linha ramificada", 32, UsoPlc.ParadaExterna)]
+    [InlineData("Acúmulo na linha ramificada", 64, UsoPlc.ParadaExterna)]
+    [InlineData("Falha externa", 2048, UsoPlc.ParadaExterna)]
+    [InlineData("Falha do equipamento", 1024, UsoPlc.ParadaInterna)]
+    [InlineData("Emergência", 4096, UsoPlc.ParadaInterna)]
+    [InlineData("Abortando", 512, UsoPlc.ParadaInterna)]
+    [InlineData("Parada", 1, null)]
+    [InlineData("Preparada", 4, null)]
+    [InlineData("Ociosa", 32768, null)]
+    public void TabelaPadrao_TemCadaEstadoComOValorDaFcEOUso(string texto, long valor, UsoPlc? uso)
     {
         var linha = TabelaPlcPadrao.SanmartinWeihenstephan().Linhas.Single(l => l.Texto == texto);
 
-        Assert.Equal(endereco, linha.Endereco);
+        Assert.Equal(valor, linha.Valor);
         Assert.Equal(uso, linha.Uso);
     }
 
-    /// <summary>Ordem = prioridade: as falhas vêm antes dos sinais de rodando.</summary>
-    [Fact]
-    public void TabelaPadrao_TemAsFalhasAcimaDeOperando()
-    {
-        var textos = TabelaPlcPadrao.SanmartinWeihenstephan().Linhas.Select(l => l.Texto).ToList();
+    // ---------------------------------------------------------------
+    // Sinal ligado
+    // ---------------------------------------------------------------
 
-        Assert.True(textos.IndexOf("Emergência") < textos.IndexOf("Falta de produto"));
-        Assert.True(textos.IndexOf("Falta de produto") < textos.IndexOf("Operando"));
+    [Fact]
+    public void SinalBool_LigaComOBitEm1()
+    {
+        Assert.True(Operando.Ligado(1));
+        Assert.False(Operando.Ligado(0));
+    }
+
+    [Fact]
+    public void SinalLidoDeNumero_LigaQuandoODadoEIgualAoValor()
+    {
+        var operando = new LinhaPlc("Operando", true, TipoDadoPlc.UDInt, 8, null, UsoPlc.Rodando, 128);
+
+        Assert.True(operando.Ligado(128));
+        Assert.False(operando.Ligado(8));
+        Assert.False(operando.Ligado(0));
+        Assert.False(operando.Ligado(129));
     }
 
     // ---------------------------------------------------------------
@@ -234,9 +255,45 @@ public class TabelaPlcTests
     [InlineData(UsoPlc.ParadaInterna)]
     [InlineData(UsoPlc.ParadaExterna)]
     [InlineData(UsoPlc.ParadaProgramada)]
-    public void SinalDeSituacao_PrecisaSerBool(UsoPlc uso)
+    public void SinalDeSituacaoLidoDeNumero_PrecisaDoValor(UsoPlc uso)
     {
-        Assert.Contains("Bool", Erro(Operando, new LinhaPlc("Estado", true, TipoDadoPlc.UDInt, 8, null, uso)));
+        Assert.Contains("informe o valor", Erro(Operando, new LinhaPlc("Estado", true, TipoDadoPlc.UDInt, 8, null, uso)));
+        _ = Tabela(Operando, new LinhaPlc("Estado", true, TipoDadoPlc.UDInt, 8, null, uso, 3));
+    }
+
+    [Fact]
+    public void SinalDeSituacao_NaoPodeSerReal()
+    {
+        Assert.Contains("Real", Erro(Operando, new LinhaPlc("Estado", true, TipoDadoPlc.Real, 8, null, UsoPlc.ParadaInterna, 3)));
+    }
+
+    /// <summary>O valor é só do sinal de situação lido de um número.</summary>
+    [Fact]
+    public void Valor_EmLinhaQueNaoUsa_ERecusado()
+    {
+        Assert.Contains("não usa valor", Erro(Operando with { Valor = 1 }));                   // Bool
+        Assert.Contains("não usa valor", Erro(Operando, Producao with { Valor = 1 }));         // contador
+        Assert.Contains("não usa valor", Erro(Operando, Energia with { Valor = 1 }));          // campo extra
+    }
+
+    /// <summary>Linha ainda sem "usar como" pode guardar o valor: o usuário escolhe o uso depois.</summary>
+    [Fact]
+    public void Valor_EmLinhaAindaSemUso_EAceito()
+    {
+        var tabela = Tabela(Operando, new LinhaPlc("Ociosa", true, TipoDadoPlc.UDInt, 8, null, null, 32768));
+
+        Assert.Equal(32768, tabela.Linhas[1].Valor);
+    }
+
+    [Fact]
+    public void DoisSinaisNoMesmoEnderecoComOMesmoValor_SaoRecusados()
+    {
+        var a = new LinhaPlc("Falha A", true, TipoDadoPlc.UDInt, 8, null, UsoPlc.ParadaInterna, 3);
+        var b = new LinhaPlc("Falha B", true, TipoDadoPlc.UDInt, 8, null, UsoPlc.ParadaExterna, 3);
+
+        Assert.Contains("mesmo sinal", Erro(Operando, a, b));
+        Assert.Contains("mesmo sinal", Erro(Operando, Falha, Falha with { Texto = "Outra falha" }));
+        _ = Tabela(Operando, a, b with { Valor = 4 });
     }
 
     [Theory]
@@ -281,9 +338,11 @@ public class TabelaPlcTests
     [Fact]
     public void SinaisECamposExtras_PodemRepetirOUso()
     {
-        var tabela = Tabela(Falha, Falha with { Texto = "Emergência", Bit = 4 }, Operando, Operando with { Texto = "Partindo", Bit = 1 }, Agua, Soda, Energia);
+        // Inclusive misturando sinal Bool com sinal lido de um número.
+        var parando = new LinhaPlc("Parando", true, TipoDadoPlc.Int, 30, null, UsoPlc.Rodando, 2);
+        var tabela = Tabela(Falha, Falha with { Texto = "Emergência", Bit = 4 }, Operando, Operando with { Texto = "Partindo", Bit = 1 }, parando, Agua, Soda, Energia);
 
-        Assert.Equal(7, tabela.Linhas.Count);
+        Assert.Equal(8, tabela.Linhas.Count);
     }
 
     /// <summary>Linha sem "usar como" pode ser guardada (o usuário termina depois); só não inicia medição.</summary>

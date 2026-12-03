@@ -34,16 +34,12 @@ public class DecodificadorPlcTests
     // ---------------------------------------------------------------
 
     [Fact]
-    public void TabelaPadrao_LeOTrechoDoByte10Ao56()
+    public void TabelaPadrao_LeOTrechoDoByte8Ao56()
     {
-        Assert.Equal((10, 46), DecodificadorPlc.Faixa(TabelaPlcPadrao.SanmartinWeihenstephan()));
+        Assert.Equal((8, 48), DecodificadorPlc.Faixa(TabelaPlcPadrao.SanmartinWeihenstephan()));
     }
 
-    /// <summary>
-    /// O bloco é montado como o PLC faz — o estado é um UDInt no byte 8 — e a tabela lê os
-    /// mesmos bytes como sinais Bool. É a prova de que os endereços de bit da tabela padrão
-    /// batem com os valores do bloco (128 = operando → 11.7).
-    /// </summary>
+    /// <summary>O bloco é montado como o PLC faz: o estado é um UDInt no byte 8 (128 = operando).</summary>
     [Fact]
     public void TabelaPadrao_DecodificaCadaDadoDoEnderecoCerto()
     {
@@ -68,7 +64,7 @@ public class DecodificadorPlcTests
         Assert.Equal(tabela.Linhas.Count, amostra.Valores.Count);
     }
 
-    /// <summary>Cada valor que a FC do PLC move para o estado acende o sinal certo da tabela padrão.</summary>
+    /// <summary>Cada valor que a FC do PLC move para o estado liga o sinal certo da tabela padrão, e só ele.</summary>
     [Theory]
     [InlineData(1u, "Parada")]
     [InlineData(2u, "Partindo")]
@@ -92,10 +88,10 @@ public class DecodificadorPlcTests
 
         var amostra = DecodificadorPlc.Decodificar(tabela, db, 0, Agora);
 
-        // Só o sinal esperado liga. (Não dá para olhar a Situacao: Parada, Preparada e Ociosa
-        // ainda não têm "usar como" na tabela padrão.)
+        // Não dá para olhar a Situacao: Parada, Preparada e Ociosa ainda não têm "usar como"
+        // na tabela padrão. Olha-se linha a linha, entre as que têm valor (os estados).
         var ligados = tabela.Linhas
-            .Where((l, i) => l.Tipo == TipoDadoPlc.Bool && amostra.Valores[i] != 0)
+            .Where((l, i) => l.Valor is not null && l.Ligado(amostra.Valores[i]))
             .Select(l => l.Texto);
         Assert.Equal(new[] { texto }, ligados);
     }
@@ -126,6 +122,42 @@ public class DecodificadorPlcTests
         var amostra = DecodificadorPlc.Decodificar(Sinais, [0b0000_0000], 0, Agora);
 
         Assert.Null(amostra.Situacao);
+    }
+
+    // Situação num número só, como no bloco Weihenstephan: liga a linha cujo valor é o que está no DB.
+    private static readonly TabelaPlc PorNumero = new("Por número", 100,
+    [
+        new LinhaPlc("Rodando", true, TipoDadoPlc.Int, 0, null, UsoPlc.Rodando, 1),
+        new LinhaPlc("Parada", true, TipoDadoPlc.Int, 0, null, UsoPlc.ParadaProgramada, 2),
+        new LinhaPlc("Falha", true, TipoDadoPlc.Int, 0, null, UsoPlc.ParadaInterna, 3),
+        new LinhaPlc("Porta aberta", true, TipoDadoPlc.Bool, 2, 0, UsoPlc.ParadaInterna)
+    ]);
+
+    [Theory]
+    [InlineData(1, "Rodando")]
+    [InlineData(2, "Parada")]
+    [InlineData(3, "Falha")]
+    public void SituacaoPorNumero_LigaALinhaComOValorLido(int numero, string texto)
+    {
+        var amostra = DecodificadorPlc.Decodificar(PorNumero, [0, (byte)numero, 0], 0, Agora);
+
+        Assert.Equal(texto, amostra.Situacao!.Texto);
+    }
+
+    [Theory]
+    [InlineData(0)]   // PLC recém-ligado
+    [InlineData(9)]   // número que a tabela não tem
+    public void SituacaoPorNumero_ValorQueATabelaNaoTem_VemNula(int numero)
+    {
+        Assert.Null(DecodificadorPlc.Decodificar(PorNumero, [0, (byte)numero, 0], 0, Agora).Situacao);
+    }
+
+    /// <summary>Sinal Bool e sinal por número convivem; ligados juntos, vale o mais acima.</summary>
+    [Fact]
+    public void SituacaoPorNumero_ConviveComSinalBool()
+    {
+        Assert.Equal("Porta aberta", DecodificadorPlc.Decodificar(PorNumero, [0, 9, 1], 0, Agora).Situacao!.Texto);
+        Assert.Equal("Rodando", DecodificadorPlc.Decodificar(PorNumero, [0, 1, 1], 0, Agora).Situacao!.Texto);
     }
 
     /// <summary>Um Bool que é só campo extra não é situação, mesmo ligado.</summary>

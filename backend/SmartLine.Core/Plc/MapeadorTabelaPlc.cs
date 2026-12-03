@@ -12,7 +12,7 @@ public static class MapeadorTabelaPlc
         cadastro.NumeroDb,
         cadastro.Linhas
             .OrderBy(l => l.Ordem)
-            .Select(l => new LinhaPlc(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso)));
+            .Select(l => new LinhaPlc(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso, l.Valor)));
 
     /// <summary>Linhas para gravar, com a ordem da tabela.</summary>
     public static List<TabelaPlcLinha> Linhas(TabelaPlc tabela, Guid tabelaPlcId) =>
@@ -27,7 +27,8 @@ public static class MapeadorTabelaPlc
                 Tipo = l.Tipo,
                 Endereco = l.Byte,
                 Bit = l.Bit,
-                Uso = l.Uso
+                Uso = l.Uso,
+                Valor = l.Valor
             })
             .ToList();
 }

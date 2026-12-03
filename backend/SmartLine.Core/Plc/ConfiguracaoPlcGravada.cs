@@ -26,7 +26,8 @@ public sealed record LinhaPlcGravada(
     int Byte,
     int? Bit,
     UsoPlc Uso,
-    Guid? MotivoParadaId);
+    Guid? MotivoParadaId,
+    long? Valor = null);
 
 /// <summary>
 /// O que uma medição automática guarda em <c>Acompanhamento.ConfiguracaoPlc</c> (JSON): a
@@ -78,7 +79,8 @@ public sealed record ConfiguracaoPlcGravada(
                     l.Byte,
                     l.Bit,
                     l.Uso!.Value,
-                    motivosPorLinha.TryGetValue(l.Texto, out var motivo) ? motivo : null))
+                    motivosPorLinha.TryGetValue(l.Texto, out var motivo) ? motivo : null,
+                    l.Valor))
                 .ToList());
     }
 
@@ -113,7 +115,7 @@ public sealed record ConfiguracaoPlcGravada(
     public TabelaPlc Tabela() => new(
         NomeTabela,
         Conexao.NumeroDb,
-        Linhas.Select(l => new LinhaPlc(l.Texto, l.Obrigatorio, l.Tipo, l.Byte, l.Bit, l.Uso)));
+        Linhas.Select(l => new LinhaPlc(l.Texto, l.Obrigatorio, l.Tipo, l.Byte, l.Bit, l.Uso, l.Valor)));
 
     /// <summary>O que o <see cref="EstadoMaquinaPlc"/> precisa para interpretar as leituras.</summary>
     public ConfiguracaoColetaPlc ParaColeta(TimeSpan tempoDeteccaoParada, TimeSpan tempoSemComunicacao) => new(

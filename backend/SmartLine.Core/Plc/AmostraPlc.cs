@@ -27,7 +27,8 @@ public sealed record AmostraPlc
     public double? VelocidadeNominal { get; init; }
 
     /// <summary>
-    /// O valor lido de cada linha da tabela, na ordem dela (Bool: 0 ou 1). É daqui que saem os
+    /// O valor lido de cada linha da tabela, na ordem dela (Bool: 0 ou 1; sinal lido de um
+    /// número: o número que está no endereço, igual ou não ao valor da linha). É daqui que saem os
     /// campos extras e o que o "testar leitura" mostra. Vazio em leituras montadas à mão nos testes.
     /// </summary>
     public IReadOnlyList<double> Valores { get; init; } = [];

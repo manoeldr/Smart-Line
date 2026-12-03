@@ -41,7 +41,8 @@ public interface ITabelasPlcService
 /// <param name="Endereco">Byte dentro do DB.</param>
 /// <param name="Bit">Só para Bool: de 0 a 7.</param>
 /// <param name="Uso">"Usar como". Nulo = ainda não definido.</param>
-public record LinhaTabelaPlcDto(string Texto, bool Obrigatorio, TipoDadoPlc Tipo, int Endereco, int? Bit, UsoPlc? Uso);
+/// <param name="Valor">Só para sinal de situação lido de um número: o valor que o dado tem nessa situação.</param>
+public record LinhaTabelaPlcDto(string Texto, bool Obrigatorio, TipoDadoPlc Tipo, int Endereco, int? Bit, UsoPlc? Uso, long? Valor = null);
 
 /// <param name="Linhas">Na ordem da tabela (a que o usuário arrastou).</param>
 /// <param name="ProntaParaMedir">Falso enquanto houver linha sem "usar como".</param>

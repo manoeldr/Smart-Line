@@ -48,7 +48,7 @@ public static class DecodificadorPlc
         LinhaPlc? situacao = null;
         for (var i = 0; i < valores.Length && situacao is null; i++)
         {
-            if (tabela.Linhas[i].EhSituacao && valores[i] != 0)
+            if (tabela.Linhas[i].EhSituacao && tabela.Linhas[i].Ligado(valores[i]))
                 situacao = tabela.Linhas[i];
         }
 

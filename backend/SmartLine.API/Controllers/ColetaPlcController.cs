@@ -88,7 +88,7 @@ public class ColetaPlcController : ControllerBase
             tabela = new TabelaPlc(
                 cadastro.Nome,
                 request.NumeroDb ?? cadastro.NumeroDb,
-                cadastro.Linhas.Select(l => new LinhaPlc(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso)));
+                cadastro.Linhas.Select(l => new LinhaPlc(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso, l.Valor)));
 
             var cpu = string.IsNullOrWhiteSpace(request.Cpu) ? LimitesColetaPlc.Cpus[0] : request.Cpu.Trim();
             fonte = _fabrica.Criar(new ConexaoPlc(ip, tabela.NumeroDb, request.Rack, request.Slot, cpu, request.Porta, request.Simulado), tabela);
@@ -104,7 +104,8 @@ public class ColetaPlcController : ControllerBase
             {
                 var amostra = await fonte.LerAsync(cancellationToken);
                 var linhas = tabela.Linhas
-                    .Select((l, i) => new LinhaLidaPlcDto(l.Texto, l.Endereco, l.Tipo, l.Uso, amostra.Valores[i]))
+                    .Select((l, i) => new LinhaLidaPlcDto(
+                        l.Texto, l.Endereco, l.Tipo, l.Uso, amostra.Valores[i], l.EhSituacao ? l.Ligado(amostra.Valores[i]) : null))
                     .ToList();
                 return Ok(new TesteLeituraPlcDto(
                     Sucesso: true,
@@ -194,8 +195,9 @@ public record TestarLeituraPlcRequest(
 
 /// <summary>O que veio do PLC para uma linha da tabela.</summary>
 /// <param name="Endereco">Como na tela: "52", ou "11.7" para Bool.</param>
-/// <param name="Valor">Bool vem 0 ou 1.</param>
-public record LinhaLidaPlcDto(string Texto, string Endereco, TipoDadoPlc Tipo, UsoPlc? Uso, double Valor);
+/// <param name="Valor">O que está no endereço. Bool vem 0 ou 1.</param>
+/// <param name="Ligado">Só para sinal de situação: se está ligado nesta leitura. Nulo nas outras linhas.</param>
+public record LinhaLidaPlcDto(string Texto, string Endereco, TipoDadoPlc Tipo, UsoPlc? Uso, double Valor, bool? Ligado);
 
 /// <param name="Sucesso">Falso = o PLC não respondeu; o motivo vem em <paramref name="Erro"/>.</param>
 /// <param name="TextoSituacao">Texto do sinal de situação ligado (o mais acima na tabela, se houver mais de um).</param>

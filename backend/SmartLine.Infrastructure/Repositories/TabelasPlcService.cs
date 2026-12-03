@@ -134,7 +134,7 @@ public class TabelasPlcService : ITabelasPlcService
             return new TabelaPlc(
                 req.Nome ?? "",
                 req.NumeroDb,
-                (req.Linhas ?? []).Select(l => new LinhaPlc(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso)));
+                (req.Linhas ?? []).Select(l => new LinhaPlc(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso, l.Valor)));
         }
         catch (ArgumentException ex)
         {
@@ -177,7 +177,7 @@ public class TabelasPlcService : ITabelasPlcService
         cadastro.NumeroDb,
         cadastro.Linhas
             .OrderBy(l => l.Ordem)
-            .Select(l => new LinhaTabelaPlcDto(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso))
+            .Select(l => new LinhaTabelaPlcDto(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso, l.Valor))
             .ToList(),
         ProntaParaMedir: cadastro.Linhas.All(l => l.Uso is not null));
 }

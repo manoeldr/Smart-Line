@@ -20,6 +20,10 @@ public enum TipoDadoPlc
 public enum UsoPlc
 {
     /// <summary>Sinal de situação: a máquina está produzindo.</summary>
+    /// <remarks>
+    /// Um sinal de situação pode ser um Bool (ligado = bit em 1) ou um número que o PLC muda
+    /// conforme a situação (ligado = igual ao <see cref="LinhaPlc.Valor"/> da linha).
+    /// </remarks>
     Rodando,
 
     /// <summary>Sinal de situação: parada da própria máquina.</summary>
@@ -58,8 +62,26 @@ public enum UsoPlc
 /// <param name="Byte">Endereço: o byte dentro do DB.</param>
 /// <param name="Bit">Só para <see cref="TipoDadoPlc.Bool"/>: bit de 0 a 7 dentro do byte.</param>
 /// <param name="Uso">Nulo = ainda não definido. A tabela pode ser guardada assim, mas não inicia medição.</param>
-public sealed record LinhaPlc(string Texto, bool Obrigatorio, TipoDadoPlc Tipo, int Byte, int? Bit = null, UsoPlc? Uso = null)
+/// <param name="Valor">
+/// Só para sinal de situação lido de um número (não Bool): o sinal está ligado quando o dado
+/// no endereço é igual a este valor. Ex.: o estado do bloco Weihenstephan é um UDInt em que
+/// 128 = operando e 8 = falta de produto.
+/// </param>
+public sealed record LinhaPlc(
+    string Texto,
+    bool Obrigatorio,
+    TipoDadoPlc Tipo,
+    int Byte,
+    int? Bit = null,
+    UsoPlc? Uso = null,
+    long? Valor = null)
 {
+    /// <summary>
+    /// Para um sinal de situação: está ligado com este valor lido? Bool liga com o bit em 1;
+    /// número liga quando é igual ao <see cref="Valor"/>.
+    /// </summary>
+    public bool Ligado(double lido) => Tipo == TipoDadoPlc.Bool ? lido != 0 : Valor is { } valor && lido == valor;
+
     /// <summary>Bytes ocupados no DB.</summary>
     public int Tamanho => Tipo switch
     {
@@ -86,7 +108,7 @@ public sealed record LinhaPlc(string Texto, bool Obrigatorio, TipoDadoPlc Tipo, 
     /// </summary>
     public bool Opcional => !Obrigatorio && Uso == UsoPlc.SoMostrar;
 
-    /// <summary>Endereço como se escreve na tela: "52", ou "11.7" para Bool.</summary>
+    /// <summary>Endereço como se escreve na tela: "52", ou "20.3" para Bool.</summary>
     public string Endereco => Bit is { } bit ? $"{Byte}.{bit}" : $"{Byte}";
 }
 
@@ -186,8 +208,12 @@ public sealed class TabelaPlc
                 throw new ArgumentException($"\"{l.Texto}\" não é Bool: o endereço é só o byte, sem bit.", nameof(linhas));
             }
 
-            if (l.EhSituacao && l.Tipo != TipoDadoPlc.Bool)
-                throw new ArgumentException($"\"{l.Texto}\" é um sinal de situação (rodando ou parada): o tipo precisa ser Bool.", nameof(linhas));
+            if (l.EhSituacao && l.Tipo == TipoDadoPlc.Real)
+                throw new ArgumentException($"\"{l.Texto}\" é um sinal de situação (rodando ou parada): o tipo precisa ser Bool ou inteiro, não Real.", nameof(linhas));
+            if (l.EhSituacao && l.Tipo != TipoDadoPlc.Bool && l.Valor is null)
+                throw new ArgumentException($"\"{l.Texto}\" é um sinal de situação lido de um número: informe o valor que ele tem nessa situação.", nameof(linhas));
+            if (l.Valor is not null && (l.Tipo is TipoDadoPlc.Bool or TipoDadoPlc.Real || l.Uso is not null && !l.EhSituacao))
+                throw new ArgumentException($"\"{l.Texto}\" não usa valor: ele é só para sinal de situação (rodando ou parada) lido de um número inteiro.", nameof(linhas));
             if (l.Uso is UsoPlc.Producao or UsoPlc.Refugo && l.Tipo is TipoDadoPlc.Bool or TipoDadoPlc.Real)
                 throw new ArgumentException($"\"{l.Texto}\" é um contador: o tipo precisa ser inteiro (Int, DInt, Word ou UDInt).", nameof(linhas));
             if (l.Uso == UsoPlc.CodigoFalha && l.Tipo == TipoDadoPlc.Real)
@@ -199,6 +225,17 @@ public sealed class TabelaPlc
         var textoRepetido = linhas.GroupBy(l => l.Texto, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
         if (textoRepetido is not null)
             throw new ArgumentException($"O texto \"{textoRepetido.Key}\" aparece em mais de uma linha.", nameof(linhas));
+
+        // Dois sinais no mesmo endereço e com o mesmo valor ligariam sempre juntos: o de baixo nunca valeria.
+        var sinalRepetido = linhas
+            .Where(l => l.EhSituacao)
+            .GroupBy(l => (l.Byte, l.Bit, l.Valor))
+            .FirstOrDefault(g => g.Count() > 1);
+        if (sinalRepetido is not null)
+        {
+            var (a, b) = (sinalRepetido.First(), sinalRepetido.Skip(1).First());
+            throw new ArgumentException($"\"{a.Texto}\" e \"{b.Texto}\" são o mesmo sinal: mesmo endereço e mesmo valor.", nameof(linhas));
+        }
 
         foreach (var uso in UsosUnicos)
         {
