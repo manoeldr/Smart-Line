@@ -1,4 +1,5 @@
 using SmartLine.Core.Coleta;
+using SmartLine.Core.Plc;
 
 namespace SmartLine.Core.Interfaces;
 
@@ -17,7 +18,17 @@ public interface IGravadorColetaPlc
     /// contadores. Juntos de propósito: guardar o contador sem a produção perderia garrafas num
     /// reinício; guardar a produção sem o contador contaria as mesmas garrafas duas vezes.
     /// </summary>
-    Task ConsolidarAsync(Guid acompanhamentoId, DateTime instanteUtc, ProducaoPendente pendente, PosicaoColetaPlc posicao, CancellationToken cancellationToken = default);
+    /// <param name="extras">
+    /// Campos extras lidos do PLC (água, soda, energia…): cada um vira uma leitura extra da
+    /// sessão do dia, neste instante, como os apontamentos de campo extra do Manual.
+    /// </param>
+    Task ConsolidarAsync(
+        Guid acompanhamentoId,
+        DateTime instanteUtc,
+        ProducaoPendente pendente,
+        PosicaoColetaPlc posicao,
+        IReadOnlyList<LeituraExtraPlc>? extras = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Virada do dia (fecha a sessão na meia-noite e abre a do novo dia), com a posição dos contadores.</summary>
     Task VirarDiaAsync(Guid acompanhamentoId, DateTime viradaUtc, ProducaoPendente pendente, PosicaoColetaPlc posicao, CancellationToken cancellationToken = default);

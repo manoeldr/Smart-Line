@@ -426,6 +426,48 @@ public class EstadoMaquinaPlcTests
         Assert.Equal(100, estado.ContadorProducaoBruto);
     }
 
+    // ---------------------------------------------------------------
+    // Campos extras
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void CamposExtras_SaemDaUltimaLeitura_SoDasLinhasComCampoDaMaquina()
+    {
+        var agua = Guid.NewGuid();
+        var energia = Guid.NewGuid();
+        var tabela = new TabelaPlc("Teste", 15000,
+        [
+            new LinhaPlc("Operando", true, TipoDadoPlc.Bool, 11, 7, UsoPlc.Rodando),
+            new LinhaPlc("Produção", true, TipoDadoPlc.UDInt, 52, null, UsoPlc.Producao),
+            new LinhaPlc("Consumo de água", true, TipoDadoPlc.Real, 60, null, UsoPlc.SoMostrar),
+            new LinhaPlc("Energia", true, TipoDadoPlc.Real, 64, null, UsoPlc.SoMostrar),
+            new LinhaPlc("Sem campo", true, TipoDadoPlc.Real, 68, null, UsoPlc.SoMostrar),
+            new LinhaPlc("Estragado", true, TipoDadoPlc.Real, 72, null, UsoPlc.SoMostrar)
+        ]);
+        var estado = new EstadoMaquinaPlc(new ConfiguracaoColetaPlc(
+            tabela, 1, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(90),
+            camposPorLinha: new Dictionary<string, Guid> { ["consumo de água"] = agua, ["Energia"] = energia, ["Estragado"] = Guid.NewGuid() }));
+
+        Assert.Empty(estado.CamposExtras()); // antes da primeira leitura
+
+        estado.Processar(new AmostraPlc { TimestampUtc = T(0), Situacao = tabela.Linhas[0], ContadorProducao = 100, Valores = [1, 100, 12.5, 7, 3, double.NaN] });
+        estado.Processar(new AmostraPlc { TimestampUtc = T(1), Situacao = tabela.Linhas[0], ContadorProducao = 100, Valores = [1, 100, 13.25, 8, 3, double.PositiveInfinity] });
+
+        Assert.Equal(
+            new[] { new LeituraExtraPlc(agua, 13.25m), new LeituraExtraPlc(energia, 8m) },
+            estado.CamposExtras());
+    }
+
+    /// <summary>Leitura montada à mão nos testes (sem os valores por linha) não tem campos extras.</summary>
+    [Fact]
+    public void CamposExtras_SemOsValoresPorLinha_VemVazio()
+    {
+        var estado = Estado();
+        estado.Processar(Leitura(0, Operando));
+
+        Assert.Empty(estado.CamposExtras());
+    }
+
     [Fact]
     public void LeituraForaDeUtc_Rejeita()
     {

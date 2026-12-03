@@ -54,7 +54,8 @@ public class AcompanhamentoPlcService : IAcompanhamentoPlcService
         var tabela = MapeadorTabelaPlc.ParaModelo(cadastro!).ParaMedicao(request.CamposOpcionais);
         var motivos = await GarantirMotivosAsync(ml!.MaquinaId, tabela, cancellationToken);
         var conexao = new ConexaoPlc(ip!, request.NumeroDb ?? tabela.NumeroDb, request.Rack, request.Slot, cpu, request.Porta, request.Simulado);
-        var gravada = ConfiguracaoPlcGravada.De(tabela, conexao, request.Multiplicador, motivos);
+        var campos = await GarantirCamposAsync(ml.MaquinaId, tabela, cancellationToken);
+        var gravada = ConfiguracaoPlcGravada.De(tabela, conexao, request.Multiplicador, motivos, campos);
 
         var agora = _tempo.GetUtcNow().UtcDateTime;
         var acompanhamento = new Acompanhamento
@@ -94,6 +95,11 @@ public class AcompanhamentoPlcService : IAcompanhamentoPlcService
             Hora = agora
         });
         _context.Sessoes.Add(sessao);
+
+        // Os campos extras da medição ficam marcados na sessão, como no Manual: é por eles que
+        // o detalhe da sessão sabe quais campos mostrar.
+        foreach (var campoId in campos.Values.Distinct())
+            _context.SessoesCampo.Add(new SessaoCampo { Id = Guid.NewGuid(), SessaoId = sessao.Id, CampoMaquinaId = campoId });
 
         try
         {
@@ -217,6 +223,39 @@ public class AcompanhamentoPlcService : IAcompanhamentoPlcService
             }
 
             porLinha[linha.Texto] = motivo.Id;
+        }
+
+        return porLinha;
+    }
+
+    /// <summary>
+    /// Campo de coleta da máquina para cada linha "só mostrar" da tabela, pelo texto. São os
+    /// mesmos campos extras do Manual (Configurações → Máquina): reaproveita o de mesmo nome
+    /// (sem diferenciar maiúsculas) e cria o que faltar, no fim da lista.
+    /// </summary>
+    private async Task<Dictionary<string, Guid>> GarantirCamposAsync(Guid maquinaId, TabelaPlc tabela, CancellationToken cancellationToken)
+    {
+        var porLinha = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        var extras = tabela.Linhas.Where(l => l.Uso == UsoPlc.SoMostrar).ToList();
+        if (extras.Count == 0)
+            return porLinha;
+
+        var existentes = await _context.CamposMaquina
+            .Where(c => c.MaquinaId == maquinaId)
+            .ToListAsync(cancellationToken);
+        var ordem = existentes.Count == 0 ? 0 : existentes.Max(c => c.Ordem);
+
+        foreach (var linha in extras)
+        {
+            var campo = existentes.FirstOrDefault(c => string.Equals(c.Nome.Trim(), linha.Texto, StringComparison.CurrentCultureIgnoreCase));
+            if (campo is null)
+            {
+                campo = new CampoMaquina { Id = Guid.NewGuid(), MaquinaId = maquinaId, Nome = linha.Texto, Ordem = ++ordem, Ativo = true };
+                _context.CamposMaquina.Add(campo);
+                existentes.Add(campo);
+            }
+
+            porLinha[linha.Texto] = campo.Id;
         }
 
         return porLinha;

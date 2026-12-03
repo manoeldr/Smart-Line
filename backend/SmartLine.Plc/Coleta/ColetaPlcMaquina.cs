@@ -189,7 +189,10 @@ public sealed class ColetaPlcMaquina : IAsyncDisposable
             return; // PLC calado: sem produção e sem posição nova
 
         var pendente = _pendente;
-        await _comGravador(g => g.ConsolidarAsync(AcompanhamentoId, agora, pendente, Posicao(), cancellationToken)).ConfigureAwait(false);
+        // Campos extras: o valor da leitura mais recente, só se houve leitura desde a última gravação
+        // (PLC calado não repete o valor antigo como se fosse novo).
+        var extras = _leituraDesdeConsolidacao ? Estado.CamposExtras() : [];
+        await _comGravador(g => g.ConsolidarAsync(AcompanhamentoId, agora, pendente, Posicao(), extras, cancellationToken)).ConfigureAwait(false);
 
         // Só depois de gravar: se a gravação falhar, o pendente continua aqui para a próxima vez.
         _pendente = ProducaoPendente.Nenhuma;

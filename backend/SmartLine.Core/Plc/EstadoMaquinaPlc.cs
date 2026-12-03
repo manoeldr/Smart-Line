@@ -110,6 +110,31 @@ public sealed class EstadoMaquinaPlc
         _contadorRefugo = contadorRefugoRestaurado;
     }
 
+    /// <summary>
+    /// Os campos extras (linhas "só mostrar") como vieram na última leitura, para gravar junto
+    /// com a produção. Vazio antes da primeira leitura. Valor que não é número, ou absurdo de
+    /// grande (Real estragado no PLC), fica de fora.
+    /// </summary>
+    public IReadOnlyList<LeituraExtraPlc> CamposExtras()
+    {
+        var linhas = _config.Tabela.Linhas;
+        if (UltimaAmostra is not { } amostra || amostra.Valores.Count != linhas.Count)
+            return [];
+
+        var extras = new List<LeituraExtraPlc>();
+        for (var i = 0; i < linhas.Count; i++)
+        {
+            var valor = amostra.Valores[i];
+            // O limite é folgado para qualquer medidor e evita estourar a conversão para decimal.
+            if (linhas[i].Uso != UsoPlc.SoMostrar || !double.IsFinite(valor) || Math.Abs(valor) > 1e18)
+                continue;
+            if (_config.CamposPorLinha.TryGetValue(linhas[i].Texto, out var campo))
+                extras.Add(new LeituraExtraPlc(campo, (decimal)valor));
+        }
+
+        return extras;
+    }
+
     /// <summary>Processa uma leitura do PLC.</summary>
     /// <returns>Eventos em ordem cronológica; vazio se nada mudou.</returns>
     /// <exception cref="ArgumentException">Timestamp não está em UTC.</exception>

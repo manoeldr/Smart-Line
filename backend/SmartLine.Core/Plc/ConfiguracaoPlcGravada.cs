@@ -17,7 +17,7 @@ public sealed record ConexaoPlc(
 
 /// <summary>
 /// Uma linha da tabela como ficou na medição. As de parada levam o motivo de parada da máquina
-/// que receberam ao iniciar.
+/// que receberam ao iniciar; as "só mostrar", o campo de coleta da máquina onde o valor é gravado.
 /// </summary>
 public sealed record LinhaPlcGravada(
     string Texto,
@@ -27,7 +27,8 @@ public sealed record LinhaPlcGravada(
     int? Bit,
     UsoPlc Uso,
     Guid? MotivoParadaId,
-    long? Valor = null);
+    long? Valor = null,
+    Guid? CampoMaquinaId = null);
 
 /// <summary>
 /// O que uma medição automática guarda em <c>Acompanhamento.ConfiguracaoPlc</c> (JSON): a
@@ -51,12 +52,14 @@ public sealed record ConfiguracaoPlcGravada(
     /// <summary>Monta a cópia a partir da tabela da medição e dos motivos criados na máquina.</summary>
     /// <param name="tabela">Já sem as linhas que a medição não coleta (ver <see cref="TabelaPlc.ParaMedicao"/>).</param>
     /// <param name="motivosPorLinha">Motivo de parada pelo texto da linha.</param>
+    /// <param name="camposPorLinha">Campo de coleta da máquina pelo texto da linha "só mostrar".</param>
     /// <exception cref="ArgumentException">A tabela ainda tem linha sem "usar como".</exception>
     public static ConfiguracaoPlcGravada De(
         TabelaPlc tabela,
         ConexaoPlc conexao,
         int multiplicador,
-        IReadOnlyDictionary<string, Guid> motivosPorLinha)
+        IReadOnlyDictionary<string, Guid> motivosPorLinha,
+        IReadOnlyDictionary<string, Guid>? camposPorLinha = null)
     {
         var semUso = tabela.LinhasSemUso;
         if (semUso.Count > 0)
@@ -80,7 +83,8 @@ public sealed record ConfiguracaoPlcGravada(
                     l.Bit,
                     l.Uso!.Value,
                     motivosPorLinha.TryGetValue(l.Texto, out var motivo) ? motivo : null,
-                    l.Valor))
+                    l.Valor,
+                    camposPorLinha is not null && camposPorLinha.TryGetValue(l.Texto, out var campo) ? campo : null))
                 .ToList());
     }
 
@@ -123,5 +127,6 @@ public sealed record ConfiguracaoPlcGravada(
         Multiplicador,
         tempoDeteccaoParada,
         tempoSemComunicacao,
-        Linhas.Where(l => l.MotivoParadaId is not null).ToDictionary(l => l.Texto, l => l.MotivoParadaId!.Value));
+        Linhas.Where(l => l.MotivoParadaId is not null).ToDictionary(l => l.Texto, l => l.MotivoParadaId!.Value),
+        Linhas.Where(l => l.CampoMaquinaId is not null).ToDictionary(l => l.Texto, l => l.CampoMaquinaId!.Value));
 }

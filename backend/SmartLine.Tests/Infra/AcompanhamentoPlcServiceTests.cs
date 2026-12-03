@@ -6,6 +6,7 @@ using SmartLine.Core.Entities.Tenant;
 using SmartLine.Core.Enums;
 using SmartLine.Core.Interfaces;
 using SmartLine.Core.Plc;
+using SmartLine.Infrastructure.Coleta;
 using SmartLine.Infrastructure.Data;
 using SmartLine.Infrastructure.Repositories;
 
@@ -402,6 +403,81 @@ public class AcompanhamentoPlcServiceTests : IDisposable
         await using var db = _banco.NovoContexto();
         var c = await Servico(db).CarregarAsync(r.Iniciado!.AcompanhamentoId);
         Assert.Equal(new[] { "Energia" }, c.Configuracao.Tabela.Linhas.Where(l => l.Uso == UsoPlc.SoMostrar).Select(l => l.Texto));
+    }
+
+    // ---------------------------------------------------------------
+    // Campos extras gravados
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public async Task CamposExtras_ViramCamposDeColetaDaMaquina_MarcadosNaSessao()
+    {
+        Guid existente;
+        await using (var db = _banco.NovoContexto())
+        {
+            // "Energia" já existe na máquina (cadastrado para o Manual), com outra caixa.
+            var campo = new CampoMaquina { Id = Guid.NewGuid(), MaquinaId = _maquinaCatalogo, Nome = "ENERGIA", Unidade = "kWh", Ordem = 3 };
+            db.Add(campo);
+            await db.SaveChangesAsync();
+            existente = campo.Id;
+        }
+
+        var r = await Iniciar(Pedido() with { TabelaPlcId = await TabelaComExtras(), CamposOpcionais = ["Soda"] });
+
+        await using var verificacao = _banco.NovoContexto();
+        var campos = await verificacao.CamposMaquina.Where(c => c.MaquinaId == _maquinaCatalogo).OrderBy(c => c.Ordem).ToListAsync();
+        Assert.Equal(new[] { "ENERGIA", "Soda" }, campos.Select(c => c.Nome)); // reaproveitou um, criou o outro no fim; a água não foi escolhida
+        Assert.Equal(new[] { 3, 4 }, campos.Select(c => c.Ordem));
+
+        var marcados = await verificacao.SessoesCampo.Where(sc => sc.SessaoId == r.Iniciado!.SessaoId).Select(sc => sc.CampoMaquinaId).ToListAsync();
+        Assert.Equal(campos.Select(c => c.Id).Order(), marcados.Order());
+
+        var c = await Servico(verificacao).CarregarAsync(r.Iniciado!.AcompanhamentoId);
+        Assert.Equal(existente, c.Configuracao.CamposPorLinha["Energia"]);
+        Assert.Equal(2, c.Configuracao.CamposPorLinha.Count);
+    }
+
+    [Fact]
+    public async Task Consolidar_GravaUmaLeituraExtraPorCampo_NaSessaoDoDia()
+    {
+        var r = await Iniciar(Pedido() with { TabelaPlcId = await TabelaComExtras(), CamposOpcionais = ["Soda"] });
+        Guid soda, energia;
+        await using (var db = _banco.NovoContexto())
+        {
+            var campos = (await Servico(db).CarregarAsync(r.Iniciado!.AcompanhamentoId)).Configuracao.CamposPorLinha;
+            (soda, energia) = (campos["Soda"], campos["Energia"]);
+        }
+
+        var instante = T0.UtcDateTime.AddMinutes(5);
+        await using (var db = _banco.NovoContexto())
+        {
+            await new GravadorColetaPlc(db, new RegistradorColeta(db)).ConsolidarAsync(
+                r.Iniciado!.AcompanhamentoId, instante, ProducaoPendente.Nenhuma, new PosicaoColetaPlc(instante, 100, null),
+                [new LeituraExtraPlc(soda, 12.5m), new LeituraExtraPlc(energia, 340m)]);
+        }
+
+        await using var verificacao = _banco.NovoContexto();
+        // Ordenado na memória: o SQLite não ordena coluna decimal.
+        var leituras = (await verificacao.LeiturasExtra.ToListAsync()).OrderBy(l => l.Valor).ToList();
+        Assert.Equal(new[] { (soda, 12.5m), (energia, 340m) }, leituras.Select(l => (l.CampoMaquinaId, l.Valor)));
+        Assert.All(leituras, l => Assert.Equal((r.Iniciado!.SessaoId, instante), (l.SessaoId, l.Hora)));
+        Assert.Equal(2, await verificacao.SessoesCampo.CountAsync()); // já estavam marcados: não duplica
+    }
+
+    [Fact]
+    public async Task Consolidar_SemCamposExtras_NaoGravaLeituraExtra()
+    {
+        var r = await Iniciar();
+
+        await using (var db = _banco.NovoContexto())
+        {
+            await new GravadorColetaPlc(db, new RegistradorColeta(db)).ConsolidarAsync(
+                r.Iniciado!.AcompanhamentoId, T0.UtcDateTime.AddMinutes(5), ProducaoPendente.Nenhuma, new PosicaoColetaPlc(T0.UtcDateTime, 100, null));
+        }
+
+        await using var verificacao = _banco.NovoContexto();
+        Assert.Empty(verificacao.LeiturasExtra);
+        Assert.Empty(verificacao.CamposMaquina);
     }
 
     [Fact]

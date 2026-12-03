@@ -27,6 +27,12 @@ public sealed class ConfiguracaoColetaPlc
     /// </summary>
     public IReadOnlyDictionary<string, Guid> MotivosPorLinha { get; }
 
+    /// <summary>
+    /// Campo de coleta da máquina para cada linha "só mostrar" da tabela, pelo texto da linha
+    /// (sem diferenciar maiúsculas). É onde o valor lido é gravado.
+    /// </summary>
+    public IReadOnlyDictionary<string, Guid> CamposPorLinha { get; }
+
     /// <exception cref="ArgumentException">
     /// Tabela com linha sem "usar como", multiplicador menor que 1 ou tempo inválido.
     /// </exception>
@@ -35,7 +41,8 @@ public sealed class ConfiguracaoColetaPlc
         int multiplicador,
         TimeSpan tempoDeteccaoParada,
         TimeSpan tempoSemComunicacao,
-        IReadOnlyDictionary<string, Guid>? motivosPorLinha = null)
+        IReadOnlyDictionary<string, Guid>? motivosPorLinha = null,
+        IReadOnlyDictionary<string, Guid>? camposPorLinha = null)
     {
         var semUso = tabela.LinhasSemUso;
         if (semUso.Count > 0)
@@ -59,5 +66,7 @@ public sealed class ConfiguracaoColetaPlc
         TempoSemComunicacao = tempoSemComunicacao;
         MotivosPorLinha = new Dictionary<string, Guid>(
             motivosPorLinha ?? new Dictionary<string, Guid>(), StringComparer.OrdinalIgnoreCase);
+        CamposPorLinha = new Dictionary<string, Guid>(
+            camposPorLinha ?? new Dictionary<string, Guid>(), StringComparer.OrdinalIgnoreCase);
     }
 }

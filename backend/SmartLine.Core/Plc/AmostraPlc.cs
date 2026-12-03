@@ -1,5 +1,8 @@
 namespace SmartLine.Core.Plc;
 
+/// <summary>O valor lido de um campo extra, já com o campo de coleta da máquina em que é gravado.</summary>
+public readonly record struct LeituraExtraPlc(Guid CampoMaquinaId, decimal Valor);
+
 /// <summary>
 /// Uma leitura do PLC já convertida pela tabela de PLC da medição (ADR 0012): os valores de
 /// cada linha e, a partir deles, o que o coletor usa. Contrato entre quem lê (S7 ou simulador)

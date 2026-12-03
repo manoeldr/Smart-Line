@@ -82,6 +82,19 @@ public class ConfiguracaoPlcGravadaTests
         Assert.Contains("Preparada", erro.Message);
     }
 
+    [Fact]
+    public void CampoDaMaquina_DaLinhaSoMostrar_VaiEVoltaPeloJson()
+    {
+        var campo = Guid.NewGuid();
+        var gravada = ConfiguracaoPlcGravada.De(
+            Tabela, Conexao, 1, new Dictionary<string, Guid>(), new Dictionary<string, Guid> { ["Consumo de água"] = campo });
+
+        var coleta = ConfiguracaoPlcGravada.DeJson(gravada.ParaJson()).ParaColeta(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(90));
+
+        Assert.Equal(campo, coleta.CamposPorLinha["CONSUMO DE ÁGUA"]);
+        Assert.Single(coleta.CamposPorLinha);
+    }
+
     /// <summary>O DB ajustado ao iniciar é o que vale na medição, não o do cadastro.</summary>
     [Fact]
     public void DbDaConexao_EODaTabelaDaMedicao()
