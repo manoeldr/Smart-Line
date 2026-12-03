@@ -21,7 +21,7 @@ Continua valendo do ADR 0007: leitura direta por S7 PUT/GET, uma requisição po
 - Máquina nova de outro fabricante = tabela nova, sem mexer no código.
 - O que cada linha significa é escolha do usuário ("usar como"); o sistema não precisa conhecer os estados de cada fabricante.
 - Campos extras (água, soda, CO2, energia) entram na mesma tabela, como linhas "só mostrar".
-- Situação informada como número (1, 2, 3…) em vez de bits não é coberta; se aparecer, a linha ganha um campo "valor".
+- O sinal de situação pode ser um Bool ou um número inteiro comparado com o "valor" da linha (acrescentado em 03/12/2026: é como o próprio bloco Weihenstephan informa o estado, e cobre o PLC que usa 1, 2, 3…).
 - `WsDataBlockParser` e `EstadoWs` deixam de ser o caminho de leitura; `LeituraPlc` encolhe para os dados da tabela; o `S7DataSource` passa a ler uma lista de endereços.
 - Tabela errada produz dados errados sem erro aparente: por isso o "Testar leitura" antes de iniciar e o valor de status desconhecido visível no painel.
 - Os simuladores obedecem à mesma tabela.

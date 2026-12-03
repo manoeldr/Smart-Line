@@ -24,7 +24,7 @@ flowchart LR
 
 ## 16.2 Tabelas de PLC
 
-> **Modelo revisto em 02–03/12/2026.** A primeira versão (etapas 2 a 6) tinha duas listas — seis "dados" fixos e os valores do status. Ao ver a tela, o Manoel pediu **uma tabela só, de linhas livres**, como as entradas do WISE. O que está abaixo é o modelo vigente; o código é refeito nas etapas R1 a R6 (16.7).
+> **Modelo revisto em 02–03/12/2026.** A primeira versão (etapas 2 a 6) tinha duas listas — seis "dados" fixos e os valores do status. Ao ver a tela, o Manoel pediu **uma tabela só, de linhas livres**, como as entradas do WISE. O que está abaixo é o modelo vigente, implementado nas etapas R1 a R6 (16.7).
 
 Cadastro em Configurações → **Tabelas de PLC**. Não há número fixo de tabelas: cria-se do zero ou **copiando** uma existente. Valem para o sistema inteiro (como o catálogo de máquinas). Excluir é sempre permitido, com o modal de confirmação do sistema: a medição em andamento guarda a própria cópia. A tabela padrão é criada na subida só quando não existe nenhuma; depois é do usuário e não volta sozinha. Editam: Administrador e Desenvolvedor; o Auditor só escolhe uma ao iniciar a medição.
 
@@ -37,12 +37,13 @@ Cadastro em Configurações → **Tabelas de PLC**. Não há número fixo de tab
 | Texto | o nome daquele dado, livre (até 28 caracteres: nas paradas vira o motivo) |
 | Obrigatório | marcado = sempre coletado. Desmarcado = ao iniciar a medição escolhe-se se coleta. Serve sobretudo para os campos extras (água, soda, CO2…) |
 | Tipo de dado | Bool, Int, DInt, Word, UDInt, Real |
-| Endereço | onde está dentro do DB: o byte (`52`) ou, para Bool, byte e bit (`11.7`) |
+| Endereço | o offset dentro do DB, `byte.bit`, igual à coluna Offset do TIA Portal: `52.0`, ou `20.3` num Bool (só o Bool usa bit diferente de 0) |
+| Valor | só para sinal de situação lido de um número inteiro: o valor que a variável tem nessa situação |
 | Usar como | o que o sistema faz com a linha (abaixo). Em branco = "a definir": a tabela pode ser salva, mas não inicia medição |
 
 **Usar como:**
 
-- **Rodando**, **Parada interna**, **Parada externa**, **Parada programada** — sinais de situação da máquina. São linhas Bool, sempre coletadas. Com mais de um sinal ligado ao mesmo tempo vale o que está **mais acima** na tabela. Sem nenhum ligado (PLC recém-ligado), a situação anterior é mantida. O texto da linha de parada vira o **motivo de parada**: ao iniciar, o sistema cria na máquina os que faltam.
+- **Rodando**, **Parada interna**, **Parada externa**, **Parada programada** — sinais de situação da máquina, sempre coletados. O sinal pode ser um **Bool** (ligado = bit em 1) ou um **número inteiro** que o PLC muda conforme a situação (ligado = igual ao Valor da linha); as duas formas convivem na mesma tabela. Com mais de um sinal ligado ao mesmo tempo vale o que está **mais acima** na tabela. Sem nenhum ligado (PLC recém-ligado), a situação anterior é mantida. O texto da linha de parada vira o **motivo de parada**: ao iniciar, o sistema cria na máquina os que faltam.
 - **Produção**, **Refugo** — contadores acumulados (tipo inteiro), no máximo uma linha de cada. Sem refugo, a Qualidade segue a regra do Semi Automático sem S3.
 - **Velocidade atual**, **Velocidade nominal** — no máximo uma de cada. Nominal: a do PLC quando vier maior que zero; senão a informada ao iniciar.
 - **Código de falha** — detalhe da parada; não classifica.
@@ -52,32 +53,30 @@ Toda tabela precisa de pelo menos uma linha **Rodando**.
 
 ### Tabela padrão: "Sanmartin – Weihenstephan" (DB 15000)
 
-No bloco das máquinas da Sanmartin a situação é um UDInt no byte 8, um bit por estado. Como o PLC Siemens guarda o número em big-endian (bytes 8 a 11, o menos significativo é o 11), cada bit vira uma linha Bool:
+No bloco das máquinas da Sanmartin a situação é um número só — `WS_Cur_State_00300`, UDInt no offset 8.0 — que a FC muda conforme o estado. Cada estado é uma linha com o mesmo endereço e o seu valor, igual ao que se vê no TIA Portal:
 
-| Texto | Tipo | Endereço | Usar como |
-|---|---|---|---|
-| Emergência | Bool | 10.4 | Parada interna |
-| Falha do equipamento | Bool | 10.2 | Parada interna |
-| Abortando | Bool | 10.1 | Parada interna |
-| Falha externa | Bool | 10.3 | Parada externa |
-| Falta de produto | Bool | 11.3 | Parada externa |
-| Acúmulo na saída | Bool | 11.4 | Parada externa |
-| Falta na linha ramificada | Bool | 11.5 | Parada externa |
-| Acúmulo na linha ramificada | Bool | 11.6 | Parada externa |
-| Parada | Bool | 11.0 | a definir |
-| Preparada | Bool | 11.2 | a definir |
-| Ociosa | Bool | 10.7 | a definir |
-| Partindo | Bool | 11.1 | Rodando |
-| Parando | Bool | 10.0 | Rodando |
-| Operando | Bool | 11.7 | Rodando |
-| Total de paletes | UDInt | 52 | Produção |
-| Velocidade atual | Real | 12 | Velocidade atual |
-| Velocidade de projeto | Real | 20 | Velocidade nominal |
-| Código da falha | UDInt | 28 | Código de falha |
+| Texto | Tipo | Endereço | Valor | Usar como |
+|---|---|---|---|---|
+| Emergência | UDInt | 8.0 | 4096 | Parada interna |
+| Falha do equipamento | UDInt | 8.0 | 1024 | Parada interna |
+| Abortando | UDInt | 8.0 | 512 | Parada interna |
+| Falha externa | UDInt | 8.0 | 2048 | Parada externa |
+| Falta de produto | UDInt | 8.0 | 8 | Parada externa |
+| Acúmulo na saída | UDInt | 8.0 | 16 | Parada externa |
+| Falta na linha ramificada | UDInt | 8.0 | 32 | Parada externa |
+| Acúmulo na linha ramificada | UDInt | 8.0 | 64 | Parada externa |
+| Parada | UDInt | 8.0 | 1 | a definir |
+| Preparada | UDInt | 8.0 | 4 | a definir |
+| Ociosa | UDInt | 8.0 | 32768 | a definir |
+| Partindo | UDInt | 8.0 | 2 | Rodando |
+| Parando | UDInt | 8.0 | 256 | Rodando |
+| Operando | UDInt | 8.0 | 128 | Rodando |
+| Total de paletes | UDInt | 52.0 | | Produção |
+| Velocidade atual | Real | 12.0 | | Velocidade atual |
+| Velocidade de projeto | Real | 20.0 | | Velocidade nominal |
+| Código da falha | UDInt | 28.0 | | Código de falha |
 
-Os endereços de bit foram calculados a partir dos valores da FC (128, 8, 1024…): **conferir no PLCSIM Advanced** antes de confiar.
-
-**Limitação conhecida:** PLC que informa a situação como um número (1, 2, 3…) em vez de bits não é coberto por este modelo; se aparecer, a linha ganha um campo "valor".
+Parada, Preparada e Ociosa ficam "a definir": dependem de como a fábrica quer tratar máquina parada sem falha.
 
 ## 16.3 Iniciar a medição
 
@@ -136,17 +135,16 @@ Para validar tudo antes do PLC físico, em dois níveis:
 **Revisão do modelo da tabela (03/12/2026)** — refaz só o que depende da forma da tabela; o coletor, a retomada, a virada do dia, a leitura S7 e os filtros do IoT ficam como estão:
 
 - R1. Este documento e o ADR 0012 com a tabela única
-- R2. Modelo puro: `TabelaPlc` de linhas livres com "usar como" e DB, classificação pela ordem, `DecodificadorPlc`/`AmostraPlc` por linha, tabela padrão, testes
-- R3. `EstadoMaquinaPlc` e `ConfiguracaoPlcGravada` no formato novo (regras de Z, primeira causa, produção e sem comunicação inalteradas)
-- R4. Banco: uma tabela de linhas no lugar de `TabelasPlcDados` + `TabelasPlcStatus`, DB no cabeçalho, migration nova; serviços
-- R5. Rotas (formato do JSON) e conferência por chamada
-- R6. Tela: editor de uma tabela só, com os balões "?"
-- R7. Campos extras ("Só mostrar") gravados como leituras extras
+- ~~R1. Este documento e o ADR 0012 com a tabela única~~ (feito)
+- ~~R2 a R5. Modelo puro, interpretação, banco e rotas~~ (feito em 03/12, num passo só porque a tabela é usada por todas as camadas: `LinhaPlc`/`UsoPlc`/`TabelaPlc(nome, numeroDb, linhas)` com `ParaMedicao`, `AmostraPlc.Situacao`/`Valores`, `ConfiguracaoPlcGravada` com `LinhaPlcGravada` e motivos pelo texto da linha, entidade `TabelaPlcLinha`, migration `TabelasPlcLinhas` — que apaga as tabelas do modelo antigo —, `numeroDb` e `camposOpcionais` no pedido de iniciar, "testar leitura" devolvendo o valor de cada linha. O `ClassificadorStatusPlc` saiu. Regras de Z, primeira causa, produção e sem comunicação inalteradas; nenhum arquivo do IoT tocado)
+- ~~Coluna Valor~~ (feito em 03/12: sinal de situação lido de um número inteiro; a tabela padrão passou a usar o UDInt do byte 8 com os valores da FC, no lugar de endereços de bit calculados)
+- ~~R6. Tela~~ (feito em 03/12: `AbaTabelasPlc`, `TabelaPlcModal` de uma lista só, `BalaoAjuda` — "?" que abre no hover com uma frase curta por campo; endereço digitado como offset `byte.bit`)
+- R7. Campos extras ("Só mostrar") gravados como leituras extras, **a cada 5 min** (decisão de 03/12)
 
 9. Bancada com PLC real
 
 ## 16.8 Em aberto
 
-- Modo e Programa do PLC (Networks 26 e 27): quando levantados, podem virar uma coluna a mais na tabela de status ("vale no programa …").
+- Modo e Programa do PLC (Networks 26 e 27): quando levantados, podem virar uma coluna a mais na linha da tabela ("vale no programa …").
 - Transportes.
 - Tradução de código de falha em texto.
