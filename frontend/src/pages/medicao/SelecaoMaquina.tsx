@@ -5,6 +5,7 @@
 // não faz sentido pedir esses dados de uma máquina sem contador de produção.
 // Na forma "Semi Auto" o conteúdo do modal é o ConfigurarSemiAuto (WISE, canais, sensores):
 // a coleta é iniciada ali mesmo e a tela volta para a seleção, pronta para iniciar outra.
+// Na forma "Automático" é o ConfigurarAutomatico (tabela de PLC, IP, DB, teste de leitura), do mesmo jeito.
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { linhaService } from '../../services/linhaService'
@@ -12,6 +13,7 @@ import { configuracaoService, type CampoMaquinaDto } from '../../services/config
 import type { Linha, MaquinaLinha } from '../../types'
 import Switch from '../../components/Switch'
 import ConfigurarSemiAuto from './ConfigurarSemiAuto'
+import ConfigurarAutomatico from './ConfigurarAutomatico'
 import { useParametroUrl } from '../../hooks/useParametroUrl'
 import { btnPrimary, btnSecondarySm, btnToggle } from '../../styles/buttons'
 import { inputMdFull, label } from '../../styles/inputs'
@@ -200,7 +202,7 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
     ? !!velocidadeNominal && Number(velocidadeNominal) > 0
     : true) && !!previsaoTermino
 
-  // Seletor "Forma de medição" — compartilhado entre o conteúdo Manual e o Semi Automático.
+  // Seletor "Forma de medição" — compartilhado entre o conteúdo Manual, o IoT e o Automático.
   const seletorForma = (
     <div>
       <label className="text-xs text-texto-2 mb-2 block">Forma de medição</label>
@@ -209,16 +211,12 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
           <button
             key={t}
             onClick={() => setTipoColeta(t)}
-            disabled={t === 'Automatico'}
             className={btnToggle(tipoColeta === t, 'blue')}
           >
             {t === 'Manual' ? 'Manual' : t === 'SemiAutomatico' ? 'IoT' : 'Automático'}
           </button>
         ))}
       </div>
-      {tipoColeta === 'Automatico' && (
-        <p className="text-[10px] text-amber-600 dark:text-amber-400 mt-1">Em desenvolvimento</p>
-      )}
     </div>
   )
 
@@ -284,6 +282,14 @@ export default function SelecaoMaquina({ onIniciar, onMudou, loading: loadingExt
 
             {tipoColeta === 'SemiAutomatico' ? (
               <ConfigurarSemiAuto
+                key={maquinaSelecionada.id}
+                maquina={maquinaSelecionada}
+                seletorForma={seletorForma}
+                onCancelar={() => setModalOpen(false)}
+                onIniciada={handleColetaIniciada}
+              />
+            ) : tipoColeta === 'Automatico' ? (
+              <ConfigurarAutomatico
                 key={maquinaSelecionada.id}
                 maquina={maquinaSelecionada}
                 seletorForma={seletorForma}
