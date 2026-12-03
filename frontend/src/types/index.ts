@@ -49,6 +49,8 @@ export interface MaquinaLinha {
   ultimaSessaoFim: string | null
   // Coleta automática (Semi Automático): preenchidos pela API do Overview quando se aplica
   acompanhamentoId?: string | null
+  // Forma da sessão em andamento; com acompanhamentoId, diz se a coleta é do WISE ou do PLC
+  tipoColetaSessao?: TipoColeta | null
   motivoParadaAtual?: string | null
   paradasSemMotivo?: number
   // IP do WISE 1 da coleta IoT em andamento (nulo sem coleta); todos os WISE em `enderecosIpWise`

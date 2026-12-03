@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { linhaService } from '../../services/linhaService'
 import { sessaoService } from '../../services/sessaoService'
 import { coletaIotService } from '../../services/coletaIotService'
+import { coletaPlcService } from '../../services/coletaPlcService'
 import { configuracaoService, type CampoMaquinaDto } from '../../services/configuracaoService'
 import { mensagemErro } from '../../services/api'
 import type { MaquinaLinha } from '../../types'
@@ -16,7 +17,7 @@ import ConfirmModal from '../../components/ConfirmModal'
 import { cardBase, cardHeader } from '../../styles/cards'
 import { table, tableHeadRow, tableHeadCell, tableBodyRow, tableBodyCell, tableBodyCellMuted } from '../../styles/tables'
 import { btnDangerSm } from '../../styles/buttons'
-import { badgeIot } from '../../styles/badges'
+import { badgeIot, badgePlc } from '../../styles/badges'
 import { dataHora } from '../../utils/tempo'
 import { computadorLocal } from '../../utils/desktop'
 import Carregando from '../../components/Carregando'
@@ -51,7 +52,7 @@ export default function MedicoesEmAndamento({ versao, onFinalizada }: Props) {
 
   const [finalizando, setFinalizando] = useState<FinalizandoState | null>(null)
   const [salvando, setSalvando] = useState(false)
-  const [finalizandoColeta, setFinalizandoColeta] = useState<{ acompanhamentoId: string; maquinaNome: string } | null>(null)
+  const [finalizandoColeta, setFinalizandoColeta] = useState<{ acompanhamentoId: string; maquinaNome: string; plc: boolean } | null>(null)
 
   useEffect(() => {
     if (!clienteId || !linhaId) return
@@ -83,7 +84,7 @@ export default function MedicoesEmAndamento({ versao, onFinalizada }: Props) {
   async function pedirFinalizar(item: EmAndamento) {
     const m = item.maquina
     if (m.acompanhamentoId) {
-      setFinalizandoColeta({ acompanhamentoId: m.acompanhamentoId, maquinaNome: m.maquinaNome })
+      setFinalizandoColeta({ acompanhamentoId: m.acompanhamentoId, maquinaNome: m.maquinaNome, plc: m.tipoColetaSessao === 'Automatico' })
       return
     }
     if (!m.sessaoAtivaId) return
@@ -113,7 +114,9 @@ export default function MedicoesEmAndamento({ versao, onFinalizada }: Props) {
     setFinalizandoColeta(null)
     setErro(null)
     try {
-      await coletaIotService.finalizar(alvo.acompanhamentoId)
+      // Cada coletor grava o que tem em memória antes de fechar: a medição pelo PLC finaliza pela rota dela
+      if (alvo.plc) await coletaPlcService.finalizar(alvo.acompanhamentoId)
+      else await coletaIotService.finalizar(alvo.acompanhamentoId)
       setRecarregar(r => r + 1)
       onFinalizada?.()
     } catch (e: unknown) {
@@ -149,9 +152,13 @@ export default function MedicoesEmAndamento({ versao, onFinalizada }: Props) {
               <tr key={item.maquina.id} className={tableBodyRow}>
                 <td className={tableBodyCell}>
                   {item.maquina.maquinaNome}
-                  {item.maquina.acompanhamentoId && <span className={`ml-1.5 ${badgeIot}`}>IoT</span>}
+                  {item.maquina.acompanhamentoId && (item.maquina.tipoColetaSessao === 'Automatico'
+                    ? <span className={`ml-1.5 ${badgePlc}`}>PLC</span>
+                    : <span className={`ml-1.5 ${badgeIot}`}>IoT</span>)}
                 </td>
-                <td className={tableBodyCellMuted}>{item.maquina.acompanhamentoId ? 'IoT' : 'Manual'}</td>
+                <td className={tableBodyCellMuted}>
+                  {!item.maquina.acompanhamentoId ? 'Manual' : item.maquina.tipoColetaSessao === 'Automatico' ? 'Automático' : 'IoT'}
+                </td>
                 <td className={tableBodyCellMuted}>{item.usuarioNome ?? '—'}</td>
                 <td className={tableBodyCellMuted}>
                   {item.computador ?? '—'}
@@ -177,7 +184,7 @@ export default function MedicoesEmAndamento({ versao, onFinalizada }: Props) {
         open={finalizandoColeta !== null}
         titulo="Finalizar coleta"
         mensagem={finalizandoColeta
-          ? `Finalizar a coleta IoT da ${finalizandoColeta.maquinaNome}? A produção ainda não gravada é gravada antes, e a máquina fica sem coleta até alguém iniciar de novo.`
+          ? `Finalizar a coleta ${finalizandoColeta.plc ? 'automática' : 'IoT'} da ${finalizandoColeta.maquinaNome}? A produção ainda não gravada é gravada antes, e a máquina fica sem coleta até alguém iniciar de novo.`
           : ''}
         onConfirmar={confirmarFinalizarColeta}
         onCancelar={() => setFinalizandoColeta(null)}

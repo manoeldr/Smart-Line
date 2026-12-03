@@ -4,12 +4,16 @@
 // Só dá para iniciar depois de um "Testar leitura" que deu certo com o que está na tela: é a
 // prova de que o sistema está enxergando o PLC. Mudar tabela, IP, DB ou a conexão pede novo teste.
 // Abre com a configuração da última medição automática desta máquina.
+// O Desenvolvedor pode ligar "Usar o simulador de PLC": no lugar do IP, escolhe um dos PLCs
+// simulados (Desenvolvedor → Simulador de PLC) e a medição lê o DB montado nele.
 import { useEffect, useState, type ReactNode } from 'react'
 import type { MaquinaLinha } from '../../types'
+import { useAuth } from '../../contexts/AuthContext'
 import { tabelasPlcService, type TabelaPlcDto } from '../../services/tabelasPlcService'
 import {
   coletaPlcService, CPUS_PLC, Z_PADRAO_PLC, Z_MAXIMO_PLC, type TesteLeituraPlcDto,
 } from '../../services/coletaPlcService'
+import { simuladorPlcService } from '../../services/simuladorPlcService'
 import { mensagemErro } from '../../services/api'
 import BalaoAjuda from '../../components/BalaoAjuda'
 import Switch from '../../components/Switch'
@@ -32,6 +36,12 @@ const IP = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/
 const rotuloComAjuda = `${label} flex items-center gap-1.5`
 
 export default function ConfigurarAutomatico({ maquina, seletorForma, onCancelar, onIniciada }: Props) {
+  const { usuario } = useAuth()
+  const podeSimular = usuario?.nivel === 'Desenvolvedor'
+  const [simulado, setSimulado] = useState(false)
+  // Com o simulador: o nome do PLC simulado (faz as vezes do IP) e os que existem agora
+  const [plcSimulado, setPlcSimulado] = useState('')
+  const [plcsSimulados, setPlcsSimulados] = useState<string[]>([])
   const [velocidadeNominal, setVelocidadeNominal] = useState(String(maquina.velocidadeNominal ?? ''))
   const [sobreVelocidade, setSobreVelocidade] = useState(String(maquina.sobreVelocidade ?? 0))
   const [producaoInicial, setProducaoInicial] = useState('')
@@ -77,6 +87,8 @@ export default function ConfigurarAutomatico({ maquina, seletorForma, onCancelar
         if (ultima && daUltima) {
           setTabelaId(daUltima.id)
           setIp(ultima.conexao.simulado ? '' : ultima.conexao.ip)
+          if (ultima.conexao.simulado) setPlcSimulado(ultima.conexao.ip)
+          setSimulado(ultima.conexao.simulado && podeSimular)
           setNumeroDb(String(ultima.conexao.numeroDb))
           setMultiplicador(String(ultima.multiplicador))
           setZ(String(ultima.tempoDeteccaoParadaSegundos))
@@ -96,7 +108,22 @@ export default function ConfigurarAutomatico({ maquina, seletorForma, onCancelar
     }
     carregar()
     return () => { ativo = false }
-  }, [maquina.id])
+  }, [maquina.id, podeSimular])
+
+  // PLCs que o simulador tem agora (só o Desenvolvedor consulta); se o escolhido sumiu, fica o primeiro
+  useEffect(() => {
+    if (!podeSimular || !simulado) return
+    let ativo = true
+    simuladorPlcService.estado()
+      .then(e => {
+        if (!ativo) return
+        const nomes = e.plcs.map(p => p.nome)
+        setPlcsSimulados(nomes)
+        setPlcSimulado(atual => nomes.includes(atual) ? atual : nomes[0] ?? '')
+      })
+      .catch(() => { if (ativo) setPlcsSimulados([]) })
+    return () => { ativo = false }
+  }, [podeSimular, simulado])
 
   const tabela = tabelas?.find(t => t.id === tabelaId) ?? null
   const camposOpcionais = tabela?.linhas.filter(l => l.uso === 'SoMostrar' && !l.obrigatorio) ?? []
@@ -115,7 +142,9 @@ export default function ConfigurarAutomatico({ maquina, seletorForma, onCancelar
     setOpcionais(lista => ligado ? [...lista, texto] : lista.filter(t => t !== texto))
   }
 
-  const ipValido = IP.test(ip.trim())
+  const ipValido = simulado ? plcSimulado !== '' : IP.test(ip.trim())
+  // O que vai no campo de IP do pedido: o IP do PLC ou o nome do PLC simulado
+  const endereco = simulado ? plcSimulado : ip.trim()
   const dbValido = (natural(numeroDb) ?? 0) >= 1
   const multiplicadorValido = (natural(multiplicador) ?? 0) >= 1
   const zNumero = natural(z)
@@ -129,7 +158,7 @@ export default function ConfigurarAutomatico({ maquina, seletorForma, onCancelar
   const podeTestar = !!tabela && ipValido && dbValido && conexaoValida && !testando && !iniciando
 
   // Tudo o que decide com qual PLC e qual tabela se fala: mudou, o teste anterior não vale mais
-  const assinatura = [tabelaId, ip.trim(), numeroDb.trim(), rack.trim(), slot.trim(), cpu, porta.trim()].join('|')
+  const assinatura = [tabelaId, simulado ? `simulador:${plcSimulado}` : ip.trim(), numeroDb.trim(), rack.trim(), slot.trim(), cpu, porta.trim()].join('|')
   const testeAtual = teste?.assinatura === assinatura ? teste.resultado : null
   const plcVisto = testeAtual?.sucesso === true
 
@@ -139,12 +168,13 @@ export default function ConfigurarAutomatico({ maquina, seletorForma, onCancelar
   function conexao() {
     return {
       tabelaPlcId: tabelaId,
-      ip: ip.trim(),
+      ip: endereco,
       numeroDb: Number(numeroDb.trim()),
       rack: Number(rack.trim()),
       slot: Number(slot.trim()),
       cpu,
       porta: Number(porta.trim()),
+      simulado,
     }
   }
 
@@ -176,7 +206,7 @@ export default function ConfigurarAutomatico({ maquina, seletorForma, onCancelar
         producaoInicial: maquina.medeProducao ? Number(producaoInicial) || 0 : null,
         camposOpcionais: opcionais,
       })
-      onIniciada(`Coleta automática iniciada na ${maquina.maquinaNome} com o PLC ${ip.trim()}.`)
+      onIniciada(`Coleta automática iniciada na ${maquina.maquinaNome} com ${simulado ? `o PLC simulado ${plcSimulado}` : `o PLC ${ip.trim()}`}.`)
     } catch (e) {
       setErro(mensagemErro(e, 'Não foi possível iniciar a coleta.'))
     } finally {
@@ -259,11 +289,27 @@ export default function ConfigurarAutomatico({ maquina, seletorForma, onCancelar
           )}
         </div>
 
+        {/* Só o Desenvolvedor: ler o simulador em vez de um PLC na rede */}
+        {podeSimular && (
+          <label className="flex items-center gap-2 text-xs text-texto">
+            <Switch checked={simulado} onChange={setSimulado} />
+            Usar o simulador de PLC
+            <span className="text-texto-3">(Desenvolvedor → Simulador de PLC)</span>
+          </label>
+        )}
+
         {/* PLC */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className={label}>IP do PLC</label>
-            <input value={ip} onChange={e => setIp(e.target.value)} placeholder="192.168.0.1" className={`${inputMdFull} ${invalido(ipValido, ip)}`} />
+            <label className={label}>{simulado ? 'PLC simulado' : 'IP do PLC'}</label>
+            {simulado
+              ? (
+                <select value={plcSimulado} onChange={e => setPlcSimulado(e.target.value)} className={inputMdFull}>
+                  {plcsSimulados.length === 0 && <option value="">Nenhum PLC simulado: crie em Desenvolvedor</option>}
+                  {plcsSimulados.map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+              )
+              : <input value={ip} onChange={e => setIp(e.target.value)} placeholder="192.168.0.1" className={`${inputMdFull} ${invalido(ipValido, ip)}`} />}
           </div>
           <div>
             <label className={rotuloComAjuda}>

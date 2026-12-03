@@ -14,6 +14,7 @@ import { badgeAtivaVerde } from '../styles/badges'
 import { metricaBox, metricaValor, metricaLabel } from '../styles/cards'
 import { areaGrafico } from '../styles/graficos'
 import PainelColetaIot from '../components/iot/PainelColetaIot'
+import PainelColetaPlc from '../components/plc/PainelColetaPlc'
 import EditarMotivoParadaModal from './EditarMotivoParadaModal'
 import HistoricoParadaModal from './HistoricoParadaModal'
 import { useAuth } from '../contexts/AuthContext'
@@ -329,6 +330,15 @@ export default function MaquinaDetalheModal({ open, maquinaLinhaId, sessaoId = n
         {maquinaLinhaId && (!sessaoId || dados?.status === 'EmAndamento') && (
           <PainelColetaIot
             maquinaLinhaId={maquinaLinhaId}
+            onFinalizada={() => { onColetaFinalizada?.(); fechar() }}
+          />
+        )}
+
+        {/* O mesmo para a coleta automática (PLC). Cada painel some sozinho se a coleta não é a dele. */}
+        {maquinaLinhaId && (!sessaoId || dados?.status === 'EmAndamento') && (
+          <PainelColetaPlc
+            maquinaLinhaId={maquinaLinhaId}
+            maquinaNome={dados?.maquinaNome ?? 'máquina'}
             onFinalizada={() => { onColetaFinalizada?.(); fechar() }}
           />
         )}

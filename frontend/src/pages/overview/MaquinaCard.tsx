@@ -7,7 +7,7 @@
 // Todos os cards têm sempre o mesmo tamanho: as linhas opcionais ("sem motivo", Finalizar)
 // guardam o espaço mesmo quando não aparecem, e a faixa da crítica é desenhada por dentro.
 import type { MaquinaLinha } from '../../types'
-import { badgeCritica, badgeIot, dotColorByStatus } from '../../styles/badges'
+import { badgeCritica, badgeIot, badgePlc, dotColorByStatus } from '../../styles/badges'
 import { cardPadded } from '../../styles/cards'
 
 interface Props {
@@ -52,7 +52,8 @@ function statusColeta(maquina: MaquinaLinha) {
     if (min < 60) return `Sem comunicação há ${min} min`
     return `Sem comunicação há ${Math.floor(min / 60)}h ${min % 60}m`
   }
-  if (maquina.situacaoColeta === 'AguardandoPrimeiraAmostra' || !maquina.situacaoColeta) return 'Aguardando WISE'
+  if (maquina.situacaoColeta === 'AguardandoPrimeiraAmostra' || !maquina.situacaoColeta)
+    return maquina.tipoColetaSessao === 'Automatico' ? 'Aguardando PLC' : 'Aguardando WISE'
   const base = statusLabel[maquina.status] ?? '—'
   if (!maquina.status.startsWith('Parada')) return base
   return `${base} · ${maquina.motivoParadaAtual ?? 'sem motivo'}`
@@ -94,7 +95,9 @@ export default function MaquinaCard({ maquina, filtroAtivo, onParadasSemMotivo, 
         <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${dotClass}`} />
         <div className="flex items-center gap-1">
           {maquina.critica && <span className={badgeCritica}>Crítica</span>}
-          {iot && <span className={badgeIot} title="Coleta IoT (WISE)">IoT</span>}
+          {iot && (maquina.tipoColetaSessao === 'Automatico'
+            ? <span className={badgePlc} title="Coleta automática (PLC)">PLC</span>
+            : <span className={badgeIot} title="Coleta IoT (WISE)">IoT</span>)}
         </div>
       </div>
       {/* Nome */}

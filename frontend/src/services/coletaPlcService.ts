@@ -21,6 +21,8 @@ export interface TestarLeituraPlcRequest {
   slot: number
   cpu: string
   porta: number
+  // Lê o simulador de PLC (Desenvolvedor) em vez de um PLC na rede; o IP é ignorado
+  simulado: boolean
 }
 
 // O que veio do PLC para uma linha da tabela
@@ -76,6 +78,28 @@ export interface UltimaConfiguracaoPlcDto {
   camposOpcionais: string[]
 }
 
+// Retrato ao vivo de uma medição automática (o que o coletor tem em memória)
+export interface SituacaoColetaPlcDto {
+  acompanhamentoId: string
+  maquinaLinhaId: string
+  situacao: 'Rodando' | 'Parada' | 'SemComunicacao' | 'AguardandoPrimeiraAmostra'
+  // Texto do último sinal de situação visto ligado (ex.: "Falta de produto")
+  textoStatus: string | null
+  // Na última leitura nenhum sinal de situação estava ligado
+  semSinalDeSituacao: boolean
+  inicioParadaUtc: string | null
+  ultimaLeituraUtc: string | null
+  // Valores brutos do PLC (antes do multiplicador)
+  contadorProducao: number | null
+  contadorRefugo: number | null
+  codigoFalha: number | null
+  velocidadeAtual: number | null
+  velocidadeNominal: number | null
+  // Leituras seguidas sem resposta; 0 quando a última deu certo
+  falhasSeguidas: number
+  ultimoErro: string | null
+}
+
 export const CPUS_PLC: { valor: string; rotulo: string }[] = [
   { valor: 'S71500', rotulo: 'S7-1500' },
   { valor: 'S71200', rotulo: 'S7-1200' },
@@ -93,6 +117,10 @@ export const coletaPlcService = {
 
   // Lê o PLC uma vez, sem gravar nada. PLC que não responde volta com sucesso = false.
   testarLeitura: (dados: TestarLeituraPlcRequest) => api.post<TesteLeituraPlcDto>('/coleta-plc/testar-leitura', dados),
+
+  // Retrato ao vivo da máquina; indefinido se ela não está em medição automática (204).
+  situacaoDaMaquina: (maquinaLinhaId: string) =>
+    api.get<SituacaoColetaPlcDto | undefined>(`/coleta-plc/maquina/${maquinaLinhaId}`),
 
   iniciar: (dados: IniciarColetaPlcRequest) => api.post<ColetaPlcIniciadaDto>('/coleta-plc/iniciar', dados),
   finalizar: (acompanhamentoId: string) => api.post<void>(`/coleta-plc/${acompanhamentoId}/finalizar`, {}),
