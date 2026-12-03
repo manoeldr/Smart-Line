@@ -81,7 +81,12 @@ public record MaquinaLinhaOverviewDto(
     /// <summary>IPs dos WISE da coleta em andamento, na ordem (vazio sem coleta).</summary>
     IReadOnlyList<string>? EnderecosIpWise = null,
     /// <summary>Descrição da máquina do catálogo (a abreviação, usada como rótulo curto no V-Graph).</summary>
-    string? MaquinaDescricao = null
+    string? MaquinaDescricao = null,
+    /// <summary>
+    /// Forma da sessão em andamento (Manual, SemiAutomatico ou Automatico); nulo sem sessão.
+    /// Com <c>AcompanhamentoId</c> preenchido, diz se a coleta é do WISE ou do PLC.
+    /// </summary>
+    string? TipoColetaSessao = null
 );
 
 /// <summary>Resumo da sessão de um dia, para o card do Overview com o filtro por data.</summary>

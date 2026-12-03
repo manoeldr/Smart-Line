@@ -113,7 +113,7 @@ public class SessaoDetalheService : ISessaoDetalheService
                 semComunicacaoPorHora[hora] = semComunicacaoPorHora.GetValueOrDefault(hora) + quantidade;
         }
 
-        if (sessao.TipoColeta != TipoColeta.SemiAutomatico)
+        if (!ColetaContinua(sessao))
             return pontos;
 
         pontos = PorHora(pontos);
@@ -403,7 +403,7 @@ public class SessaoDetalheService : ISessaoDetalheService
     public static List<(DateTime Hora, double Ritmo)> RitmosPorTrecho(Sessao sessao)
     {
         var leituras = sessao.Producoes.OrderBy(p => p.Hora).ToList();
-        var minimoHoras = sessao.TipoColeta == TipoColeta.SemiAutomatico ? 1d / 60 : 20d / 60;
+        var minimoHoras = ColetaContinua(sessao) ? 1d / 60 : 20d / 60;
         var ritmos = new List<(DateTime, double)>();
         for (var i = 1; i < leituras.Count; i++)
         {
@@ -428,6 +428,13 @@ public class SessaoDetalheService : ISessaoDetalheService
     }
 
     /// <summary>
+    /// Sessão gravada pelo próprio sistema a cada 5 min — Semi Automático (WISE) ou Automático
+    /// (PLC) —, em vez de apontada à mão. As duas gravam a produção do mesmo jeito, então o
+    /// gráfico por hora e o ritmo se calculam igual.
+    /// </summary>
+    private static bool ColetaContinua(Sessao sessao) => sessao.TipoColeta != TipoColeta.Manual;
+
+    /// <summary>
     /// Velocidade agora da máquina, em garrafas/h (a linha "Ritmo real" do V-Graph ao vivo): o ritmo
     /// do último trecho gravado no Semi Automático. A coleta não grava leitura quando não houve
     /// produção, então última gravação com mais de 10 min (duas gravações vazias) quer dizer
@@ -436,7 +443,7 @@ public class SessaoDetalheService : ISessaoDetalheService
     /// </summary>
     public static int? RitmoAgoraPorHora(Sessao sessao, DateTime agora, bool semComunicacao = false)
     {
-        if (sessao.TipoColeta != TipoColeta.SemiAutomatico || sessao.Status != StatusSessao.EmAndamento || semComunicacao) return null;
+        if (!ColetaContinua(sessao) || sessao.Status != StatusSessao.EmAndamento || semComunicacao) return null;
         var ritmos = RitmosPorTrecho(sessao);
         if (ritmos.Count == 0) return null;
         var (hora, ritmo) = ritmos[^1];

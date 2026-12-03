@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartLine.Core.Interfaces;
 using SmartLine.Iot.Coleta;
+using SmartLine.Plc.Coleta;
 
 namespace SmartLine.API.Controllers;
 
@@ -12,11 +13,13 @@ public class DashboardController : ControllerBase
 {
     private readonly IDashboardService _dashboardService;
     private readonly ColetaIotService _coleta;
+    private readonly ColetaPlcService _coletaPlc;
 
-    public DashboardController(IDashboardService dashboardService, ColetaIotService coleta)
+    public DashboardController(IDashboardService dashboardService, ColetaIotService coleta, ColetaPlcService coletaPlc)
     {
         _dashboardService = dashboardService;
         _coleta = coleta;
+        _coletaPlc = coletaPlc;
     }
 
     [HttpGet("linhas/{linhaId}")]
@@ -24,7 +27,7 @@ public class DashboardController : ControllerBase
     {
         var resultado = await _dashboardService.GetDashboardLinhaAsync(linhaId, inicio, fim);
 
-        // Semi Automático: a situação ao vivo é a do motor da coleta (só existe em memória).
+        // Semi Automático e Automático: a situação ao vivo é a do coletor (só existe em memória).
         return Ok(resultado.Select(m => m.AcompanhamentoId is null ? m : m with { SituacaoAoVivo = SituacaoColeta(m) }));
     }
 
@@ -33,12 +36,20 @@ public class DashboardController : ControllerBase
     public async Task<IActionResult> GetLinhaGeral(Guid linhaId, [FromQuery] DateTime inicio, [FromQuery] DateTime fim) =>
         Ok(await _dashboardService.GetLinhaGeralAsync(linhaId, inicio, fim));
 
-    /// <summary>Situação vista pelo motor; antes da primeira mensagem do WISE, aguardando.</summary>
+    /// <summary>
+    /// Situação vista pelo coletor da máquina — o do WISE ou, na medição pelo PLC, o do PLC.
+    /// Antes da primeira mensagem ou leitura, aguardando.
+    /// </summary>
     private string SituacaoColeta(MaquinaDashboardDto maquina)
     {
-        var situacao = Guid.TryParse(maquina.MaquinaLinhaId, out var maquinaLinhaId) ? _coleta.Situacao(maquinaLinhaId) : null;
-        return situacao is not null && situacao.AcompanhamentoId.ToString() == maquina.AcompanhamentoId
-            ? situacao.Situacao.ToString()
-            : nameof(Core.Iot.SituacaoMaquina.AguardandoPrimeiraAmostra);
+        var aguardando = nameof(Core.Iot.SituacaoMaquina.AguardandoPrimeiraAmostra);
+        if (!Guid.TryParse(maquina.MaquinaLinhaId, out var maquinaLinhaId))
+            return aguardando;
+
+        if (_coleta.Situacao(maquinaLinhaId) is { } iot && iot.AcompanhamentoId.ToString() == maquina.AcompanhamentoId)
+            return iot.Situacao.ToString();
+        if (_coletaPlc.SituacaoDaMaquina(maquinaLinhaId) is { } plc && plc.AcompanhamentoId.ToString() == maquina.AcompanhamentoId)
+            return plc.Situacao.ToString();
+        return aguardando;
     }
 }

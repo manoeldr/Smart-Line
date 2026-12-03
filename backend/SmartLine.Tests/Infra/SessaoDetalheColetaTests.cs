@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartLine.Core.Coleta;
+using SmartLine.Core.Enums;
 using SmartLine.Core.Services;
 using SmartLine.Infrastructure.Repositories;
 using static SmartLine.Tests.Infra.CenarioColeta;
@@ -134,5 +135,27 @@ public class SessaoDetalheColetaTests : IDisposable
         Assert.Equal(0, SessaoDetalheService.RitmoAgoraPorHora(sessao, Em(1200 + 11 * 60)));
         // Sem comunicação em aberto não dá para saber: o Overview volta para a média
         Assert.Null(SessaoDetalheService.RitmoAgoraPorHora(sessao, Em(1230), semComunicacao: true));
+    }
+
+    /// <summary>
+    /// A medição pelo PLC grava a produção como a do WISE (a cada 5 min), então o ritmo e o pico
+    /// saem iguais. Só a sessão Manual é diferente: não tem "ritmo agora".
+    /// </summary>
+    [Fact]
+    public async Task RitmoEPico_NoAutomaticoSaoComoNoSemiAutomatico_ENoManualNao()
+    {
+        await _c.Consolidar(Em(300), garrafas: 100);
+        await _c.Consolidar(Em(600), garrafas: 150);
+
+        await using var db = _c.Banco.NovoContexto();
+        var sessao = await db.Sessoes.Include(s => s.Producoes).SingleAsync();
+        var noSemiAutomatico = (SessaoDetalheService.PicoProducaoPorHora(sessao), SessaoDetalheService.RitmoAgoraPorHora(sessao, Em(630)));
+
+        sessao.TipoColeta = TipoColeta.Automatico; // só em memória: a conta olha o tipo da sessão
+        Assert.Equal(noSemiAutomatico, (SessaoDetalheService.PicoProducaoPorHora(sessao), SessaoDetalheService.RitmoAgoraPorHora(sessao, Em(630))));
+        Assert.Equal(1800, noSemiAutomatico.Item1);
+
+        sessao.TipoColeta = TipoColeta.Manual;
+        Assert.Null(SessaoDetalheService.RitmoAgoraPorHora(sessao, Em(630)));
     }
 }

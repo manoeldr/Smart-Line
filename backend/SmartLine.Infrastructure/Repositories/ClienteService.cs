@@ -154,7 +154,8 @@ public class ClienteService : IClienteService
                     TempoRodandoMs: resultadoOee?.TempoRodandoMs ?? 0,
                     TempoParadoMs: resultadoOee is null ? 0 : resultadoOee.TempoInternoMs + resultadoOee.TempoExternoMs,
                     QuantidadeWise: ml.Maquina.QuantidadeWise,
-                    EnderecosIpWise: enderecosIpWise
+                    EnderecosIpWise: enderecosIpWise,
+                    TipoColetaSessao: sessaoAtiva?.TipoColeta.ToString()
                 ));
             }
 

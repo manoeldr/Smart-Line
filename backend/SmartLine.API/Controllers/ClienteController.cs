@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using SmartLine.Core.Interfaces;
 using SmartLine.Iot.Broker;
 using SmartLine.Iot.Coleta;
+using SmartLine.Plc.Coleta;
 
 namespace SmartLine.API.Controllers;
 
@@ -13,12 +14,14 @@ public class ClienteController : ControllerBase
 {
     private readonly IClienteService _clienteService;
     private readonly ColetaIotService _coleta;
+    private readonly ColetaPlcService _coletaPlc;
     private readonly BrokerMqttService _broker;
 
-    public ClienteController(IClienteService clienteService, ColetaIotService coleta, BrokerMqttService broker)
+    public ClienteController(IClienteService clienteService, ColetaIotService coleta, ColetaPlcService coletaPlc, BrokerMqttService broker)
     {
         _clienteService = clienteService;
         _coleta = coleta;
+        _coletaPlc = coletaPlc;
         _broker = broker;
     }
 
@@ -37,21 +40,31 @@ public class ClienteController : ControllerBase
         return Ok(cliente);
     }
 
-    /// <summary>Situação vista pelo motor; antes da primeira mensagem do WISE, aguardando.</summary>
-    private string SituacaoColeta(MaquinaLinhaOverviewDto maquina)
+    /// <summary>
+    /// O que o coletor da máquina tem em memória: o do WISE (Semi Automático) ou, se a medição
+    /// é pelo PLC (Automático), o do PLC. Nulo se nenhum dos dois está coletando este acompanhamento.
+    /// </summary>
+    private (Core.Iot.SituacaoMaquina Situacao, DateTime? UltimaLeituraUtc)? AoVivo(MaquinaLinhaOverviewDto maquina)
     {
-        var situacao = Guid.TryParse(maquina.Id, out var maquinaLinhaId) ? _coleta.Situacao(maquinaLinhaId) : null;
-        return situacao is not null && situacao.AcompanhamentoId.ToString() == maquina.AcompanhamentoId
-            ? situacao.Situacao.ToString()
-            : nameof(Core.Iot.SituacaoMaquina.AguardandoPrimeiraAmostra);
+        if (!Guid.TryParse(maquina.Id, out var maquinaLinhaId))
+            return null;
+
+        if (_coleta.Situacao(maquinaLinhaId) is { } iot && iot.AcompanhamentoId.ToString() == maquina.AcompanhamentoId)
+            return (iot.Situacao, iot.UltimaAmostraUtc);
+        if (_coletaPlc.SituacaoDaMaquina(maquinaLinhaId) is { } plc && plc.AcompanhamentoId.ToString() == maquina.AcompanhamentoId)
+            return (plc.Situacao, plc.UltimaLeituraUtc);
+        return null;
     }
 
-    /// <summary>Sem comunicação: minutos desde a última mensagem do WISE (nulo se está comunicando).</summary>
+    /// <summary>Situação vista pelo coletor; antes da primeira mensagem do WISE ou leitura do PLC, aguardando.</summary>
+    private string SituacaoColeta(MaquinaLinhaOverviewDto maquina) =>
+        (AoVivo(maquina)?.Situacao ?? Core.Iot.SituacaoMaquina.AguardandoPrimeiraAmostra).ToString();
+
+    /// <summary>Sem comunicação: minutos desde a última mensagem do WISE ou leitura do PLC (nulo se está comunicando).</summary>
     private int? SemComunicacaoMinutos(MaquinaLinhaOverviewDto maquina)
     {
-        var situacao = Guid.TryParse(maquina.Id, out var maquinaLinhaId) ? _coleta.Situacao(maquinaLinhaId) : null;
-        if (situacao is null || situacao.AcompanhamentoId.ToString() != maquina.AcompanhamentoId
-            || situacao.Situacao != Core.Iot.SituacaoMaquina.SemComunicacao || situacao.UltimaAmostraUtc is not { } desde)
+        var aoVivo = AoVivo(maquina);
+        if (aoVivo is null || aoVivo.Value.Situacao != Core.Iot.SituacaoMaquina.SemComunicacao || aoVivo.Value.UltimaLeituraUtc is not { } desde)
             return null;
         return (int)Math.Max(0, (DateTime.UtcNow - desde).TotalMinutes);
     }
