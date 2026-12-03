@@ -2,18 +2,6 @@ using SmartLine.Core.Enums;
 
 namespace SmartLine.Core.Plc;
 
-/// <summary>Dados que o sistema sabe ler de um PLC. Gravado como int: novos valores sempre no fim.</summary>
-public enum DadoPlc
-{
-    /// <summary>Situação da máquina (rodando, parada por quê). O único obrigatório.</summary>
-    Status,
-    ContadorProducao,
-    ContadorRefugo,
-    CodigoFalha,
-    VelocidadeAtual,
-    VelocidadeNominal
-}
-
 /// <summary>Tipo de dado no PLC (nomes do TIA Portal). Gravado como int: novos valores sempre no fim.</summary>
 public enum TipoDadoPlc
 {
@@ -25,29 +13,52 @@ public enum TipoDadoPlc
     Real
 }
 
-/// <summary>Como o valor de status é comparado com as linhas da tabela.</summary>
-public enum LeituraStatusPlc
+/// <summary>
+/// O que o sistema faz com uma linha da tabela de PLC ("usar como").
+/// Gravado como int: novos valores sempre no fim.
+/// </summary>
+public enum UsoPlc
 {
-    /// <summary>Cada linha é um bit (1, 2, 4, 8…): vale a primeira linha, na ordem da tabela, cujo bit está ligado.</summary>
-    PorBit,
-
-    /// <summary>Cada linha é um valor inteiro (1, 2, 3…): vale a linha de valor igual.</summary>
-    PorValor
-}
-
-/// <summary>Como um status conta para o OEE.</summary>
-public enum ContaComoPlc
-{
+    /// <summary>Sinal de situação: a máquina está produzindo.</summary>
     Rodando,
+
+    /// <summary>Sinal de situação: parada da própria máquina.</summary>
     ParadaInterna,
+
+    /// <summary>Sinal de situação: parada por causa da linha (falta ou acúmulo).</summary>
     ParadaExterna,
-    ParadaProgramada
+
+    /// <summary>Sinal de situação: parada programada.</summary>
+    ParadaProgramada,
+
+    /// <summary>Contador acumulado de produção.</summary>
+    Producao,
+
+    /// <summary>Contador acumulado de refugo.</summary>
+    Refugo,
+    VelocidadeAtual,
+    VelocidadeNominal,
+
+    /// <summary>Detalhe da parada; não classifica.</summary>
+    CodigoFalha,
+
+    /// <summary>Campo extra de coleta (água, soda, CO2, energia…): só é gravado e mostrado.</summary>
+    SoMostrar
 }
 
-/// <summary>Uma linha da lista de dados: o que ler e onde, dentro do DB informado ao iniciar a medição.</summary>
-/// <param name="Byte">Endereço do dado: byte dentro do DB.</param>
+/// <summary>
+/// Uma linha da tabela de PLC: um dado que o PLC informa, com o texto que o usuário deu,
+/// onde ele está dentro do DB e o que o sistema faz com ele.
+/// </summary>
+/// <param name="Texto">Nome do dado, livre. Nas paradas vira o motivo de parada (até 28 caracteres).</param>
+/// <param name="Obrigatorio">
+/// Sempre coletado. Falso = escolhe-se ao iniciar cada medição; só tem efeito nos campos
+/// extras (ver <see cref="Opcional"/>).
+/// </param>
+/// <param name="Byte">Endereço: o byte dentro do DB.</param>
 /// <param name="Bit">Só para <see cref="TipoDadoPlc.Bool"/>: bit de 0 a 7 dentro do byte.</param>
-public sealed record PontoPlc(DadoPlc Dado, TipoDadoPlc Tipo, int Byte, int? Bit = null)
+/// <param name="Uso">Nulo = ainda não definido. A tabela pode ser guardada assim, mas não inicia medição.</param>
+public sealed record LinhaPlc(string Texto, bool Obrigatorio, TipoDadoPlc Tipo, int Byte, int? Bit = null, UsoPlc? Uso = null)
 {
     /// <summary>Bytes ocupados no DB.</summary>
     public int Tamanho => Tipo switch
@@ -56,137 +67,147 @@ public sealed record PontoPlc(DadoPlc Dado, TipoDadoPlc Tipo, int Byte, int? Bit
         TipoDadoPlc.Int or TipoDadoPlc.Word => 2,
         _ => 4
     };
-}
 
-/// <summary>Uma linha da lista de status: o texto de um sinal do PLC e como ele conta.</summary>
-/// <param name="Valor">Valor (ou bit) que o PLC manda.</param>
-/// <param name="Texto">Texto na tela; vira o motivo de parada (até 28 caracteres).</param>
-/// <param name="ContaComo">
-/// Nulo = ainda não definido pelo usuário. A tabela pode ser guardada assim, mas não serve
-/// para iniciar uma medição (ver <see cref="TabelaPlc.StatusSemClassificacao"/>).
-/// </param>
-public sealed record StatusPlc(long Valor, string Texto, ContaComoPlc? ContaComo)
-{
-    /// <summary>Tipo da parada no OEE. Nulo quando o status é rodando ou ainda não foi definido.</summary>
-    public TipoParada? TipoParada => ContaComo switch
+    /// <summary>Sinal de situação da máquina (rodando ou algum tipo de parada).</summary>
+    public bool EhSituacao => Uso is UsoPlc.Rodando or UsoPlc.ParadaInterna or UsoPlc.ParadaExterna or UsoPlc.ParadaProgramada;
+
+    /// <summary>Tipo da parada no OEE; nulo quando a linha não é um sinal de parada.</summary>
+    public TipoParada? TipoParada => Uso switch
     {
-        ContaComoPlc.ParadaInterna => Enums.TipoParada.Interna,
-        ContaComoPlc.ParadaExterna => Enums.TipoParada.Externa,
-        ContaComoPlc.ParadaProgramada => Enums.TipoParada.Planejada,
+        UsoPlc.ParadaInterna => SmartLine.Core.Enums.TipoParada.Interna,
+        UsoPlc.ParadaExterna => SmartLine.Core.Enums.TipoParada.Externa,
+        UsoPlc.ParadaProgramada => SmartLine.Core.Enums.TipoParada.Planejada,
         _ => null
     };
+
+    /// <summary>
+    /// Pode ficar de fora de uma medição: só os campos extras não obrigatórios. O que entra no
+    /// cálculo (situação, produção, velocidades) é sempre coletado, marcado ou não.
+    /// </summary>
+    public bool Opcional => !Obrigatorio && Uso == UsoPlc.SoMostrar;
+
+    /// <summary>Endereço como se escreve na tela: "52", ou "11.7" para Bool.</summary>
+    public string Endereco => Bit is { } bit ? $"{Byte}.{bit}" : $"{Byte}";
 }
 
 /// <summary>
-/// Tabela de PLC: o que ler (dados) e como interpretar o status de uma família de máquinas.
-/// Cadastrada em Configurações; validada na construção e imutável depois (ADR 0012).
+/// Tabela de PLC: o DB e a lista dos dados que o Modo Automático lê de uma família de máquinas.
+/// Uma lista só, de linhas livres. Cadastrada em Configurações; validada na construção e
+/// imutável depois (ADR 0012).
 /// </summary>
 public sealed class TabelaPlc
 {
-    /// <summary>Tamanho máximo do texto de um status: o mesmo do motivo de parada.</summary>
+    /// <summary>Tamanho máximo do texto de uma linha: o mesmo do motivo de parada.</summary>
     public const int TamanhoMaximoTexto = 28;
 
+    /// <summary>Usos que só podem aparecer em uma linha da tabela.</summary>
+    private static readonly UsoPlc[] UsosUnicos =
+        [UsoPlc.Producao, UsoPlc.Refugo, UsoPlc.VelocidadeAtual, UsoPlc.VelocidadeNominal, UsoPlc.CodigoFalha];
+
     public string Nome { get; }
-    public LeituraStatusPlc LeituraStatus { get; }
 
-    /// <summary>Dados lidos, na ordem informada.</summary>
-    public IReadOnlyList<PontoPlc> Pontos { get; }
+    /// <summary>DB onde os dados estão. Ao iniciar a medição vem preenchido com este número, ajustável.</summary>
+    public int NumeroDb { get; }
 
-    /// <summary>Status, na ordem informada. Na leitura por bit a ordem é a prioridade.</summary>
-    public IReadOnlyList<StatusPlc> Status { get; }
+    /// <summary>
+    /// As linhas, na ordem informada. Entre os sinais de situação a ordem é a prioridade: com
+    /// mais de um ligado, vale o que está mais acima.
+    /// </summary>
+    public IReadOnlyList<LinhaPlc> Linhas { get; }
 
     /// <exception cref="ArgumentException">Tabela inválida; a mensagem diz o que corrigir.</exception>
-    public TabelaPlc(string nome, LeituraStatusPlc leituraStatus, IEnumerable<PontoPlc> pontos, IEnumerable<StatusPlc> status)
+    public TabelaPlc(string nome, int numeroDb, IEnumerable<LinhaPlc> linhas)
     {
         if (string.IsNullOrWhiteSpace(nome))
             throw new ArgumentException("Informe o nome da tabela.", nameof(nome));
+        if (numeroDb < 1)
+            throw new ArgumentException("Informe o número do DB (1 ou mais).", nameof(numeroDb));
 
-        var listaPontos = pontos.ToList();
-        var listaStatus = status.Select(s => s with { Texto = (s.Texto ?? "").Trim() }).ToList();
-
-        ValidarPontos(listaPontos);
-        ValidarStatus(listaStatus, leituraStatus);
+        var lista = linhas.Select(l => l with { Texto = (l.Texto ?? "").Trim() }).ToList();
+        Validar(lista);
 
         Nome = nome.Trim();
-        LeituraStatus = leituraStatus;
-        Pontos = listaPontos;
-        Status = listaStatus;
+        NumeroDb = numeroDb;
+        Linhas = lista;
     }
 
-    /// <summary>Onde está um dado, ou nulo se a tabela não o lê.</summary>
-    public PontoPlc? Ponto(DadoPlc dado) => Pontos.FirstOrDefault(p => p.Dado == dado);
+    /// <summary>A linha com este uso (para os usos que só aparecem uma vez), ou nulo se a tabela não tem.</summary>
+    public LinhaPlc? Linha(UsoPlc uso) => Linhas.FirstOrDefault(l => l.Uso == uso);
 
-    /// <summary>Verdadeiro quando a tabela lê o dado.</summary>
-    public bool Le(DadoPlc dado) => Ponto(dado) is not null;
+    /// <summary>Verdadeiro quando a tabela tem alguma linha com este uso.</summary>
+    public bool Le(UsoPlc uso) => Linha(uso) is not null;
 
-    /// <summary>Status que ainda não têm "conta como". Enquanto houver algum, a tabela não inicia medição.</summary>
-    public IReadOnlyList<StatusPlc> StatusSemClassificacao => Status.Where(s => s.ContaComo is null).ToList();
+    /// <summary>Linhas que ainda não têm "usar como". Enquanto houver alguma, a tabela não inicia medição.</summary>
+    public IReadOnlyList<LinhaPlc> LinhasSemUso => Linhas.Where(l => l.Uso is null).ToList();
 
     /// <summary>Quantos bytes do DB a tabela alcança (maior endereço + tamanho).</summary>
-    public int BytesNecessarios => Pontos.Max(p => p.Byte + p.Tamanho);
+    public int BytesNecessarios => Linhas.Max(l => l.Byte + l.Tamanho);
 
-    private static void ValidarPontos(List<PontoPlc> pontos)
+    /// <summary>
+    /// A tabela como vai ser usada numa medição: sem os campos extras opcionais que não foram
+    /// escolhidos.
+    /// </summary>
+    /// <param name="opcionaisEscolhidas">Textos das linhas opcionais a coletar (sem diferenciar maiúsculas).</param>
+    /// <exception cref="ArgumentException">Texto que não é de nenhuma linha opcional da tabela.</exception>
+    public TabelaPlc ParaMedicao(IEnumerable<string>? opcionaisEscolhidas)
     {
-        if (pontos.All(p => p.Dado != DadoPlc.Status))
-            throw new ArgumentException("A tabela precisa do dado Status.", nameof(pontos));
+        var escolhidas = new HashSet<string>((opcionaisEscolhidas ?? []).Select(t => (t ?? "").Trim()), StringComparer.OrdinalIgnoreCase);
 
-        var repetido = pontos.GroupBy(p => p.Dado).FirstOrDefault(g => g.Count() > 1);
-        if (repetido is not null)
-            throw new ArgumentException($"O dado {repetido.Key} aparece mais de uma vez.", nameof(pontos));
+        var desconhecida = escolhidas.FirstOrDefault(t => !Linhas.Any(l => l.Opcional && Mesmo(l.Texto, t)));
+        if (desconhecida is not null)
+            throw new ArgumentException($"\"{desconhecida}\" não é um campo opcional da tabela \"{Nome}\".", nameof(opcionaisEscolhidas));
 
-        foreach (var p in pontos)
-        {
-            if (p.Byte < 0)
-                throw new ArgumentException($"Endereço de {p.Dado} não pode ser negativo.", nameof(pontos));
-
-            if (p.Tipo == TipoDadoPlc.Bool)
-            {
-                if (p.Bit is not (>= 0 and <= 7))
-                    throw new ArgumentException($"{p.Dado} é Bool: informe o bit, de 0 a 7.", nameof(pontos));
-            }
-            else if (p.Bit is not null)
-            {
-                throw new ArgumentException($"{p.Dado} não é Bool: o endereço não tem bit.", nameof(pontos));
-            }
-
-            var ehVelocidade = p.Dado is DadoPlc.VelocidadeAtual or DadoPlc.VelocidadeNominal;
-            if (ehVelocidade && p.Tipo == TipoDadoPlc.Bool)
-                throw new ArgumentException($"{p.Dado} não pode ser Bool.", nameof(pontos));
-            if (!ehVelocidade && p.Tipo == TipoDadoPlc.Real)
-                throw new ArgumentException($"{p.Dado} precisa ser um tipo inteiro, não Real.", nameof(pontos));
-
-            var ehContador = p.Dado is DadoPlc.ContadorProducao or DadoPlc.ContadorRefugo;
-            if (ehContador && p.Tipo == TipoDadoPlc.Bool)
-                throw new ArgumentException($"{p.Dado} não pode ser Bool.", nameof(pontos));
-        }
+        return new TabelaPlc(Nome, NumeroDb, Linhas.Where(l => !l.Opcional || escolhidas.Contains(l.Texto)));
     }
 
-    private static void ValidarStatus(List<StatusPlc> status, LeituraStatusPlc leitura)
-    {
-        if (status.Count == 0)
-            throw new ArgumentException("A tabela precisa de pelo menos um status.", nameof(status));
+    private static bool Mesmo(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-        foreach (var s in status)
+    private static void Validar(List<LinhaPlc> linhas)
+    {
+        if (linhas.Count == 0)
+            throw new ArgumentException("A tabela precisa de pelo menos uma linha.", nameof(linhas));
+
+        foreach (var l in linhas)
         {
-            if (s.Texto.Length == 0)
-                throw new ArgumentException($"O status de valor {s.Valor} está sem texto.", nameof(status));
-            if (s.Texto.Length > TamanhoMaximoTexto)
-                throw new ArgumentException($"O texto \"{s.Texto}\" passa de {TamanhoMaximoTexto} caracteres.", nameof(status));
-            if (s.Valor < 0)
-                throw new ArgumentException($"O valor de \"{s.Texto}\" não pode ser negativo.", nameof(status));
-            if (leitura == LeituraStatusPlc.PorBit && s.Valor == 0)
-                throw new ArgumentException($"Na leitura por bit, \"{s.Texto}\" não pode ter valor 0.", nameof(status));
+            if (l.Texto.Length == 0)
+                throw new ArgumentException($"A linha do endereço {l.Endereco} está sem texto.", nameof(linhas));
+            if (l.Texto.Length > TamanhoMaximoTexto)
+                throw new ArgumentException($"O texto \"{l.Texto}\" passa de {TamanhoMaximoTexto} caracteres.", nameof(linhas));
+            if (l.Byte < 0)
+                throw new ArgumentException($"O endereço de \"{l.Texto}\" não pode ser negativo.", nameof(linhas));
+
+            if (l.Tipo == TipoDadoPlc.Bool)
+            {
+                if (l.Bit is not (>= 0 and <= 7))
+                    throw new ArgumentException($"\"{l.Texto}\" é Bool: informe byte e bit, como 11.7 (bit de 0 a 7).", nameof(linhas));
+            }
+            else if (l.Bit is not null)
+            {
+                throw new ArgumentException($"\"{l.Texto}\" não é Bool: o endereço é só o byte, sem bit.", nameof(linhas));
+            }
+
+            if (l.EhSituacao && l.Tipo != TipoDadoPlc.Bool)
+                throw new ArgumentException($"\"{l.Texto}\" é um sinal de situação (rodando ou parada): o tipo precisa ser Bool.", nameof(linhas));
+            if (l.Uso is UsoPlc.Producao or UsoPlc.Refugo && l.Tipo is TipoDadoPlc.Bool or TipoDadoPlc.Real)
+                throw new ArgumentException($"\"{l.Texto}\" é um contador: o tipo precisa ser inteiro (Int, DInt, Word ou UDInt).", nameof(linhas));
+            if (l.Uso == UsoPlc.CodigoFalha && l.Tipo == TipoDadoPlc.Real)
+                throw new ArgumentException($"\"{l.Texto}\" é o código de falha: o tipo não pode ser Real.", nameof(linhas));
+            if (l.Uso is UsoPlc.VelocidadeAtual or UsoPlc.VelocidadeNominal && l.Tipo == TipoDadoPlc.Bool)
+                throw new ArgumentException($"\"{l.Texto}\" é uma velocidade: o tipo não pode ser Bool.", nameof(linhas));
         }
 
-        var valorRepetido = status.GroupBy(s => s.Valor).FirstOrDefault(g => g.Count() > 1);
-        if (valorRepetido is not null)
-            throw new ArgumentException($"O valor {valorRepetido.Key} aparece em mais de um status.", nameof(status));
-
-        var textoRepetido = status.GroupBy(s => s.Texto, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+        var textoRepetido = linhas.GroupBy(l => l.Texto, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
         if (textoRepetido is not null)
-            throw new ArgumentException($"O texto \"{textoRepetido.Key}\" aparece em mais de um status.", nameof(status));
+            throw new ArgumentException($"O texto \"{textoRepetido.Key}\" aparece em mais de uma linha.", nameof(linhas));
 
-        if (status.All(s => s.ContaComo != ContaComoPlc.Rodando))
-            throw new ArgumentException("Pelo menos um status precisa contar como Rodando.", nameof(status));
+        foreach (var uso in UsosUnicos)
+        {
+            var comEsteUso = linhas.Where(l => l.Uso == uso).ToList();
+            if (comEsteUso.Count > 1)
+                throw new ArgumentException($"\"{comEsteUso[0].Texto}\" e \"{comEsteUso[1].Texto}\" têm o mesmo \"usar como\": só uma linha pode ter esse uso.", nameof(linhas));
+        }
+
+        if (linhas.All(l => l.Uso != UsoPlc.Rodando))
+            throw new ArgumentException("Pelo menos uma linha precisa ser usada como Rodando.", nameof(linhas));
     }
 }

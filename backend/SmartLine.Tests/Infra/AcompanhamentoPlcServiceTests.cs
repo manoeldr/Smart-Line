@@ -43,19 +43,34 @@ public class AcompanhamentoPlcServiceTests : IDisposable
 
     public void Dispose() => _banco.Dispose();
 
-    private static SalvarTabelaPlcRequest PedidoTabela(string nome, bool comContador = true, Guid? id = null) => new(
-        id,
-        nome,
-        LeituraStatusPlc.PorBit,
-        comContador
-            ? new[] { new DadoTabelaPlcDto(DadoPlc.Status, TipoDadoPlc.UDInt, 8, null), new DadoTabelaPlcDto(DadoPlc.ContadorProducao, TipoDadoPlc.UDInt, 52, null) }
-            : new[] { new DadoTabelaPlcDto(DadoPlc.Status, TipoDadoPlc.UDInt, 8, null) },
-        [
-            new StatusTabelaPlcDto(1024, "Falha do equipamento", ContaComoPlc.ParadaInterna),
-            new StatusTabelaPlcDto(8, "Falta de produto", ContaComoPlc.ParadaExterna),
-            new StatusTabelaPlcDto(1, "Limpeza", ContaComoPlc.ParadaProgramada),
-            new StatusTabelaPlcDto(128, "Operando", ContaComoPlc.Rodando)
-        ]);
+    private static readonly LinhaTabelaPlcDto[] Sinais =
+    [
+        new("Falha do equipamento", true, TipoDadoPlc.Bool, 10, 2, UsoPlc.ParadaInterna),
+        new("Falta de produto", true, TipoDadoPlc.Bool, 11, 3, UsoPlc.ParadaExterna),
+        new("Limpeza", true, TipoDadoPlc.Bool, 11, 0, UsoPlc.ParadaProgramada),
+        new("Operando", true, TipoDadoPlc.Bool, 11, 7, UsoPlc.Rodando)
+    ];
+
+    private static readonly LinhaTabelaPlcDto Contador = new("Total de paletes", true, TipoDadoPlc.UDInt, 52, null, UsoPlc.Producao);
+
+    // Campos extras: dois de escolher ao iniciar e um sempre coletado.
+    private static readonly LinhaTabelaPlcDto[] Extras =
+    [
+        new("Consumo de água", false, TipoDadoPlc.Real, 60, null, UsoPlc.SoMostrar),
+        new("Soda", false, TipoDadoPlc.Real, 64, null, UsoPlc.SoMostrar),
+        new("Energia", true, TipoDadoPlc.Real, 68, null, UsoPlc.SoMostrar)
+    ];
+
+    private static SalvarTabelaPlcRequest PedidoTabela(string nome, bool comContador = true, Guid? id = null, bool comExtras = false)
+    {
+        var linhas = new List<LinhaTabelaPlcDto>(Sinais);
+        if (comContador)
+            linhas.Add(Contador);
+        if (comExtras)
+            linhas.AddRange(Extras);
+
+        return new SalvarTabelaPlcRequest(id, nome, 15000, linhas);
+    }
 
     private IniciarAcompanhamentoPlcRequest Pedido() =>
         new(_maquinaLinha, _tabela, "192.168.10.50", 15000, Multiplicador: 1200, ProducaoInicial: 500, Computador: "PC-LINHA");
@@ -134,7 +149,7 @@ public class AcompanhamentoPlcServiceTests : IDisposable
         await using var verificacao = _banco.NovoContexto();
         Assert.Equal(3, await verificacao.MotivosParada.CountAsync());
         var carregada = await Servico(verificacao).CarregarAsync(r.Iniciado!.AcompanhamentoId);
-        Assert.Equal(existente, carregada.Configuracao.MotivosPorStatus[8]);
+        Assert.Equal(existente, carregada.Configuracao.MotivosPorLinha["Falta de produto"]);
     }
 
     [Fact]
@@ -164,22 +179,25 @@ public class AcompanhamentoPlcServiceTests : IDisposable
     // ---------------------------------------------------------------
 
     [Fact]
-    public async Task TabelaComStatusEmBranco_ERecusada_DizendoQuais()
+    public async Task TabelaComLinhaSemUsarComo_ERecusada_DizendoQuais()
     {
         Guid padrao;
         await using (var db = _banco.NovoContexto())
         {
             var servico = new TabelasPlcService(db);
             padrao = (await servico.SalvarAsync(new SalvarTabelaPlcRequest(
-                null, "Em branco", LeituraStatusPlc.PorBit,
-                [new DadoTabelaPlcDto(DadoPlc.Status, TipoDadoPlc.UDInt, 8, null), new DadoTabelaPlcDto(DadoPlc.ContadorProducao, TipoDadoPlc.UDInt, 52, null)],
-                [new StatusTabelaPlcDto(128, "Operando", ContaComoPlc.Rodando), new StatusTabelaPlcDto(1, "Parada", null)])))!.Id;
+                null, "Em branco", 15000,
+                [
+                    new LinhaTabelaPlcDto("Operando", true, TipoDadoPlc.Bool, 11, 7, UsoPlc.Rodando),
+                    new LinhaTabelaPlcDto("Parada", true, TipoDadoPlc.Bool, 11, 0, null),
+                    Contador
+                ])))!.Id;
         }
 
         var erro = await Recusa(Pedido() with { TabelaPlcId = padrao });
 
         Assert.Contains("Parada", erro);
-        Assert.Contains("conta como", erro);
+        Assert.Contains("usar como", erro);
         await using var verificacao = _banco.NovoContexto();
         Assert.Empty(verificacao.Acompanhamentos);
         Assert.Empty(verificacao.MotivosParada);
@@ -198,7 +216,7 @@ public class AcompanhamentoPlcServiceTests : IDisposable
         await using (var db = _banco.NovoContexto())
             semContador = (await new TabelasPlcService(db).SalvarAsync(PedidoTabela("Só status", comContador: false)))!.Id;
 
-        Assert.Contains("contador de produção", await Recusa(Pedido() with { TabelaPlcId = semContador }));
+        Assert.Contains("Produção", await Recusa(Pedido() with { TabelaPlcId = semContador }));
     }
 
     [Fact]
@@ -255,8 +273,8 @@ public class AcompanhamentoPlcServiceTests : IDisposable
         Assert.Equal(1200, c.Configuracao.Multiplicador);
         Assert.Equal(TimeSpan.FromSeconds(10), c.Configuracao.TempoDeteccaoParada);
         Assert.Equal(TimeSpan.FromSeconds(90), c.Configuracao.TempoSemComunicacao);
-        Assert.Equal(52, c.Configuracao.Tabela.Ponto(DadoPlc.ContadorProducao)!.Byte);
-        Assert.Equal(3, c.Configuracao.MotivosPorStatus.Count);
+        Assert.Equal(52, c.Configuracao.Tabela.Linha(UsoPlc.Producao)!.Byte);
+        Assert.Equal(3, c.Configuracao.MotivosPorLinha.Count);
         Assert.Null(c.ContadorProducao);
     }
 
@@ -275,7 +293,7 @@ public class AcompanhamentoPlcServiceTests : IDisposable
         await using var verificacao = _banco.NovoContexto();
         var c = await Servico(verificacao).CarregarAsync(r.Iniciado!.AcompanhamentoId);
         Assert.Equal("Paletizadora Sanmartin", c.Configuracao.Tabela.Nome);
-        Assert.True(c.Configuracao.Tabela.Le(DadoPlc.ContadorProducao));
+        Assert.True(c.Configuracao.Tabela.Le(UsoPlc.Producao));
     }
 
     [Fact]
@@ -330,5 +348,68 @@ public class AcompanhamentoPlcServiceTests : IDisposable
         Assert.NotNull(u);
         Assert.Equal(("Paletizadora Sanmartin", _tabela, 1200, 25), (u.NomeTabela, u.TabelaPlcId!.Value, u.Multiplicador, u.TempoDeteccaoParadaSegundos));
         Assert.Equal(new ConexaoPlc("192.168.10.50", 15000, 1, 2), u.Conexao);
+        Assert.Empty(u.CamposOpcionais);
+    }
+
+    // ---------------------------------------------------------------
+    // DB da tabela e campos opcionais
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public async Task SemInformarODb_ValeODaTabela_EComAjuste_ValeOInformado()
+    {
+        var r = await Iniciar(Pedido() with { NumeroDb = null });
+        await using (var db = _banco.NovoContexto())
+            Assert.Equal(15000, (await Servico(db).CarregarAsync(r.Iniciado!.AcompanhamentoId)).Conexao.NumeroDb);
+        await Finalizar(r.Iniciado!.AcompanhamentoId);
+
+        var ajustada = await Iniciar(Pedido() with { NumeroDb = 15010 });
+        await using var verificacao = _banco.NovoContexto();
+        var c = await Servico(verificacao).CarregarAsync(ajustada.Iniciado!.AcompanhamentoId);
+        Assert.Equal(15010, c.Conexao.NumeroDb);
+        Assert.Equal(15010, c.Configuracao.Tabela.NumeroDb);
+    }
+
+    private async Task<Guid> TabelaComExtras()
+    {
+        await using var db = _banco.NovoContexto();
+        return (await new TabelasPlcService(db).SalvarAsync(PedidoTabela("Com extras", comExtras: true)))!.Id;
+    }
+
+    [Fact]
+    public async Task CamposOpcionais_SoEntramNaMedicaoOsEscolhidos()
+    {
+        var tabela = await TabelaComExtras();
+
+        var r = await Iniciar(Pedido() with { TabelaPlcId = tabela, CamposOpcionais = ["soda"] });
+
+        await using var db = _banco.NovoContexto();
+        var c = await Servico(db).CarregarAsync(r.Iniciado!.AcompanhamentoId);
+        var extras = c.Configuracao.Tabela.Linhas.Where(l => l.Uso == UsoPlc.SoMostrar).Select(l => l.Texto);
+        Assert.Equal(new[] { "Soda", "Energia" }, extras); // o obrigatório vai sempre
+
+        await Finalizar(r.Iniciado!.AcompanhamentoId);
+        await using var verificacao = _banco.NovoContexto();
+        var u = await Servico(verificacao).UltimaConfiguracaoAsync(_maquinaLinha);
+        Assert.Equal(new[] { "Soda" }, u!.CamposOpcionais);
+    }
+
+    [Fact]
+    public async Task CamposOpcionais_SemEscolher_NenhumOpcionalEColetado()
+    {
+        var r = await Iniciar(Pedido() with { TabelaPlcId = await TabelaComExtras() });
+
+        await using var db = _banco.NovoContexto();
+        var c = await Servico(db).CarregarAsync(r.Iniciado!.AcompanhamentoId);
+        Assert.Equal(new[] { "Energia" }, c.Configuracao.Tabela.Linhas.Where(l => l.Uso == UsoPlc.SoMostrar).Select(l => l.Texto));
+    }
+
+    [Fact]
+    public async Task CampoOpcionalQueATabelaNaoTem_ERecusado()
+    {
+        var erro = await Recusa(Pedido() with { TabelaPlcId = await TabelaComExtras(), CamposOpcionais = ["CO2"] });
+
+        Assert.Contains("CO2", erro);
+        Assert.DoesNotContain("Parameter", erro);
     }
 }

@@ -17,31 +17,21 @@ public class TabelaPlcCadastroConfiguration : IEntityTypeConfiguration<TabelaPlc
         b.Property(t => t.Nome).HasMaxLength(LimitesTabelaPlc.TamanhoMaximoNome).IsRequired();
         b.HasIndex(t => t.Nome).IsUnique();
 
-        b.HasMany(t => t.Dados).WithOne(d => d.TabelaPlc)
-            .HasForeignKey(d => d.TabelaPlcId)
-            .OnDelete(DeleteBehavior.Cascade);
-
-        b.HasMany(t => t.Status).WithOne(s => s.TabelaPlc)
-            .HasForeignKey(s => s.TabelaPlcId)
+        b.HasMany(t => t.Linhas).WithOne(l => l.TabelaPlc)
+            .HasForeignKey(l => l.TabelaPlcId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
-public class TabelaPlcDadoConfiguration : IEntityTypeConfiguration<TabelaPlcDado>
+public class TabelaPlcLinhaConfiguration : IEntityTypeConfiguration<TabelaPlcLinha>
 {
-    public void Configure(EntityTypeBuilder<TabelaPlcDado> b)
+    public void Configure(EntityTypeBuilder<TabelaPlcLinha> b)
     {
-        b.ToTable("TabelasPlcDados");
-        b.HasIndex(d => new { d.TabelaPlcId, d.Dado }).IsUnique();
-    }
-}
+        b.ToTable("TabelasPlcLinhas");
+        b.Property(l => l.Texto).HasMaxLength(TabelaPlc.TamanhoMaximoTexto).IsRequired();
 
-public class TabelaPlcStatusConfiguration : IEntityTypeConfiguration<TabelaPlcStatus>
-{
-    public void Configure(EntityTypeBuilder<TabelaPlcStatus> b)
-    {
-        b.ToTable("TabelasPlcStatus");
-        b.Property(s => s.Texto).HasMaxLength(TabelaPlc.TamanhoMaximoTexto).IsRequired();
-        b.HasIndex(s => new { s.TabelaPlcId, s.Valor }).IsUnique();
+        // Sem índice único no texto: a regra "texto não repete" é do modelo puro, que não
+        // diferencia maiúsculas; o banco diferenciaria.
+        b.HasIndex(l => new { l.TabelaPlcId, l.Ordem });
     }
 }

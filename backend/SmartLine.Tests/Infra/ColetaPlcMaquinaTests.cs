@@ -47,14 +47,11 @@ public class ColetaPlcMaquinaTests : IDisposable
         db.SaveChanges();
 
         _tabela = new TabelasPlcService(db).SalvarAsync(new SalvarTabelaPlcRequest(
-            null, "Paletizadora", LeituraStatusPlc.PorBit,
+            null, "Paletizadora", 15000,
             [
-                new DadoTabelaPlcDto(DadoPlc.Status, TipoDadoPlc.UDInt, 8, null),
-                new DadoTabelaPlcDto(DadoPlc.ContadorProducao, TipoDadoPlc.UDInt, 52, null)
-            ],
-            [
-                new StatusTabelaPlcDto(Falta, "Falta de produto", ContaComoPlc.ParadaExterna),
-                new StatusTabelaPlcDto(Operando, "Operando", ContaComoPlc.Rodando)
+                new LinhaTabelaPlcDto("Falta de produto", true, TipoDadoPlc.Bool, 11, 3, UsoPlc.ParadaExterna),
+                new LinhaTabelaPlcDto("Operando", true, TipoDadoPlc.Bool, 11, 7, UsoPlc.Rodando),
+                new LinhaTabelaPlcDto("Total de paletes", true, TipoDadoPlc.UDInt, 52, null, UsoPlc.Producao)
             ])).GetAwaiter().GetResult()!.Id;
     }
 
@@ -86,10 +83,15 @@ public class ColetaPlcMaquinaTests : IDisposable
     }
 
     /// <summary>Passam-se os segundos e o PLC responde.</summary>
+    /// <summary>O sinal de situação que estaria ligado no PLC; os números são só o apelido de cada um nos testes.</summary>
+    private static LinhaPlc Sinal(long status) => status == Operando
+        ? new LinhaPlc("Operando", true, TipoDadoPlc.Bool, 11, 7, UsoPlc.Rodando)
+        : new LinhaPlc("Falta de produto", true, TipoDadoPlc.Bool, 11, 3, UsoPlc.ParadaExterna);
+
     private async Task Leitura(ColetaPlcMaquina coleta, int depoisDeSegundos, long status, long contador)
     {
         _tempo.Advance(TimeSpan.FromSeconds(depoisDeSegundos));
-        _plc.Responde(new AmostraPlc { TimestampUtc = _tempo.GetUtcNow().UtcDateTime, Status = status, ContadorProducao = contador });
+        _plc.Responde(new AmostraPlc { TimestampUtc = _tempo.GetUtcNow().UtcDateTime, Situacao = Sinal(status), ContadorProducao = contador });
         Assert.True(await coleta.CicloAsync());
     }
 

@@ -37,31 +37,28 @@ public interface ITabelasPlcService
     Task<bool> GarantirPadraoAsync(CancellationToken cancellationToken = default);
 }
 
+/// <param name="Obrigatorio">Falso = campo extra que se escolhe coletar ou não ao iniciar cada medição.</param>
 /// <param name="Endereco">Byte dentro do DB.</param>
 /// <param name="Bit">Só para Bool: de 0 a 7.</param>
-public record DadoTabelaPlcDto(DadoPlc Dado, TipoDadoPlc Tipo, int Endereco, int? Bit);
+/// <param name="Uso">"Usar como". Nulo = ainda não definido.</param>
+public record LinhaTabelaPlcDto(string Texto, bool Obrigatorio, TipoDadoPlc Tipo, int Endereco, int? Bit, UsoPlc? Uso);
 
-/// <param name="ContaComo">Nulo = ainda não definido.</param>
-public record StatusTabelaPlcDto(long Valor, string Texto, ContaComoPlc? ContaComo);
-
-/// <param name="Status">Na ordem da tabela (a que o usuário arrastou).</param>
-/// <param name="ProntaParaMedir">Falso enquanto houver status sem "conta como".</param>
+/// <param name="Linhas">Na ordem da tabela (a que o usuário arrastou).</param>
+/// <param name="ProntaParaMedir">Falso enquanto houver linha sem "usar como".</param>
 public record TabelaPlcDto(
     Guid Id,
     string Nome,
-    LeituraStatusPlc LeituraStatus,
-    IReadOnlyList<DadoTabelaPlcDto> Dados,
-    IReadOnlyList<StatusTabelaPlcDto> Status,
+    int NumeroDb,
+    IReadOnlyList<LinhaTabelaPlcDto> Linhas,
     bool ProntaParaMedir
 );
 
-/// <param name="Status">Na ordem em que devem ficar.</param>
+/// <param name="Linhas">Na ordem em que devem ficar.</param>
 public record SalvarTabelaPlcRequest(
     Guid? Id,
     string Nome,
-    LeituraStatusPlc LeituraStatus,
-    IReadOnlyList<DadoTabelaPlcDto> Dados,
-    IReadOnlyList<StatusTabelaPlcDto> Status
+    int NumeroDb,
+    IReadOnlyList<LinhaTabelaPlcDto> Linhas
 );
 
 public static class LimitesTabelaPlc

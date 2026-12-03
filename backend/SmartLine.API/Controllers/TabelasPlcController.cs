@@ -6,8 +6,8 @@ using SmartLine.Core.Interfaces;
 namespace SmartLine.API.Controllers;
 
 /// <summary>
-/// Cadastro das tabelas de PLC (Configurações → Tabelas de PLC, ADR 0012): o que ler de um PLC
-/// e como interpretar o status, para o Modo Automático.
+/// Cadastro das tabelas de PLC (Configurações → Tabelas de PLC, ADR 0012): o DB e a lista dos
+/// dados que o Modo Automático lê de uma família de máquinas.
 ///
 /// <b>Ler</b> é de quem opera medição (Administrador, Desenvolvedor e Auditor): o Auditor
 /// precisa escolher uma tabela ao iniciar. <b>Criar, editar, copiar e excluir</b> é só de
@@ -25,7 +25,7 @@ public class TabelasPlcController : ControllerBase
         _tabelas = tabelas;
     }
 
-    /// <summary>Todas as tabelas, por nome, já com os dados e os status (na ordem em que o usuário deixou).</summary>
+    /// <summary>Todas as tabelas, por nome, já com as linhas (na ordem em que o usuário deixou).</summary>
     [HttpGet]
     public async Task<IActionResult> Listar(CancellationToken cancellationToken) =>
         Ok(await _tabelas.ListarAsync(cancellationToken));
@@ -41,7 +41,7 @@ public class TabelasPlcController : ControllerBase
         SalvarAsync(request with { Id = null }, cancellationToken);
 
     /// <summary>
-    /// Substitui o conteúdo da tabela (nome, dados e status, na ordem enviada). Não afeta
+    /// Substitui o conteúdo da tabela (nome, DB e linhas, na ordem enviada). Não afeta
     /// medição em andamento: cada uma guarda a própria cópia.
     /// </summary>
     [HttpPut("{id:guid}")]

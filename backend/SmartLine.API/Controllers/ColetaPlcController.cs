@@ -60,7 +60,7 @@ public class ColetaPlcController : ControllerBase
         await _acompanhamentos.UltimaConfiguracaoAsync(maquinaLinhaId, cancellationToken) is { } ultima ? Ok(ultima) : NoContent();
 
     /// <summary>
-    /// Lê o PLC uma vez com a tabela escolhida e devolve o que veio, com o texto do status.
+    /// Lê o PLC uma vez com a tabela escolhida e devolve o valor de cada linha e a situação.
     /// Serve para conferir IP, DB e tabela antes de iniciar. Não grava nada.
     ///
     /// PLC que não responde não é erro da chamada: volta 200 com <c>sucesso = false</c> e o
@@ -77,21 +77,21 @@ public class ColetaPlcController : ControllerBase
         var ip = request.Simulado ? "simulador" : EnderecoRede.Normalizar(request.Ip);
         if (ip is null)
             return BadRequest(new { mensagem = "Informe o IP do PLC no formato 192.168.10.50." });
-        if (request.NumeroDb < 1)
+        if (request.NumeroDb is < 1)
             return BadRequest(new { mensagem = "Informe o número do DB (1 ou mais)." });
 
         TabelaPlc tabela;
         IFontePlc fonte;
         try
         {
+            // O teste lê a tabela inteira, inclusive os campos opcionais e as linhas ainda sem "usar como".
             tabela = new TabelaPlc(
                 cadastro.Nome,
-                cadastro.LeituraStatus,
-                cadastro.Dados.Select(d => new PontoPlc(d.Dado, d.Tipo, d.Endereco, d.Bit)),
-                cadastro.Status.Select(s => new StatusPlc(s.Valor, s.Texto, s.ContaComo)));
+                request.NumeroDb ?? cadastro.NumeroDb,
+                cadastro.Linhas.Select(l => new LinhaPlc(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso)));
 
             var cpu = string.IsNullOrWhiteSpace(request.Cpu) ? LimitesColetaPlc.Cpus[0] : request.Cpu.Trim();
-            fonte = _fabrica.Criar(new ConexaoPlc(ip, request.NumeroDb, request.Rack, request.Slot, cpu, request.Porta, request.Simulado), tabela);
+            fonte = _fabrica.Criar(new ConexaoPlc(ip, tabela.NumeroDb, request.Rack, request.Slot, cpu, request.Porta, request.Simulado), tabela);
         }
         catch (ArgumentException ex)
         {
@@ -103,24 +103,21 @@ public class ColetaPlcController : ControllerBase
             try
             {
                 var amostra = await fonte.LerAsync(cancellationToken);
-                var status = ClassificadorStatusPlc.Classificar(tabela, amostra.Status);
+                var linhas = tabela.Linhas
+                    .Select((l, i) => new LinhaLidaPlcDto(l.Texto, l.Endereco, l.Tipo, l.Uso, amostra.Valores[i]))
+                    .ToList();
                 return Ok(new TesteLeituraPlcDto(
                     Sucesso: true,
                     Erro: null,
-                    amostra.Status,
-                    status?.Texto,
-                    status?.ContaComo,
-                    StatusForaDaTabela: status is null,
-                    amostra.ContadorProducao,
-                    amostra.ContadorRefugo,
-                    amostra.CodigoFalha,
-                    amostra.VelocidadeAtual,
-                    amostra.VelocidadeNominal));
+                    amostra.Situacao?.Texto,
+                    amostra.Situacao?.Uso,
+                    SemSinalDeSituacao: amostra.Situacao is null,
+                    linhas));
             }
             catch (PlcIndisponivelException ex)
             {
                 _log.LogInformation("Teste de leitura do PLC {Origem} sem resposta: {Erro}", ex.Origem, ex.Message);
-                return Ok(new TesteLeituraPlcDto(false, ex.Message, null, null, null, false, null, null, null, null, null));
+                return Ok(new TesteLeituraPlcDto(false, ex.Message, null, null, false, []));
             }
         }
     }
@@ -182,30 +179,33 @@ public class ColetaPlcController : ControllerBase
         ?? throw new InvalidOperationException("Usuário não autenticado"));
 }
 
+/// <param name="NumeroDb">Nulo = o DB da tabela.</param>
 /// <param name="Cpu">Nulo = S71500.</param>
 /// <param name="Simulado">Usa o simulador de PLC em vez de um PLC na rede.</param>
 public record TestarLeituraPlcRequest(
     Guid TabelaPlcId,
     string? Ip,
-    int NumeroDb,
+    int? NumeroDb = null,
     int Rack = 0,
     int Slot = 1,
     string? Cpu = null,
     int Porta = 102,
     bool Simulado = false);
 
+/// <summary>O que veio do PLC para uma linha da tabela.</summary>
+/// <param name="Endereco">Como na tela: "52", ou "11.7" para Bool.</param>
+/// <param name="Valor">Bool vem 0 ou 1.</param>
+public record LinhaLidaPlcDto(string Texto, string Endereco, TipoDadoPlc Tipo, UsoPlc? Uso, double Valor);
+
 /// <param name="Sucesso">Falso = o PLC não respondeu; o motivo vem em <paramref name="Erro"/>.</param>
-/// <param name="TextoStatus">Texto da tabela para o valor lido; nulo se o valor não está na tabela.</param>
-/// <param name="ContaComo">Nulo se o valor não está na tabela ou a linha ainda está sem classificação.</param>
+/// <param name="TextoSituacao">Texto do sinal de situação ligado (o mais acima na tabela, se houver mais de um).</param>
+/// <param name="UsoSituacao">Como esse sinal conta: rodando ou o tipo de parada.</param>
+/// <param name="SemSinalDeSituacao">Nenhum sinal de situação ligado nesta leitura.</param>
+/// <param name="Linhas">O valor lido de cada linha, na ordem da tabela.</param>
 public record TesteLeituraPlcDto(
     bool Sucesso,
     string? Erro,
-    long? ValorStatus,
-    string? TextoStatus,
-    ContaComoPlc? ContaComo,
-    bool StatusForaDaTabela,
-    long? ContadorProducao,
-    long? ContadorRefugo,
-    long? CodigoFalha,
-    double? VelocidadeAtual,
-    double? VelocidadeNominal);
+    string? TextoSituacao,
+    UsoPlc? UsoSituacao,
+    bool SemSinalDeSituacao,
+    IReadOnlyList<LinhaLidaPlcDto> Linhas);

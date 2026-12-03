@@ -15,22 +15,15 @@ public class TabelasPlcServiceTests : IDisposable
 
     public void Dispose() => _banco.Dispose();
 
+    private static readonly LinhaTabelaPlcDto Falha = new("Falha", true, TipoDadoPlc.Bool, 0, 2, UsoPlc.ParadaInterna);
+    private static readonly LinhaTabelaPlcDto SemProduto = new("Sem produto", true, TipoDadoPlc.Bool, 0, 1, UsoPlc.ParadaExterna);
+    private static readonly LinhaTabelaPlcDto Rodando = new("Rodando", true, TipoDadoPlc.Bool, 0, 0, UsoPlc.Rodando);
+    private static readonly LinhaTabelaPlcDto Contador = new("Garrafas", true, TipoDadoPlc.DInt, 2, null, UsoPlc.Producao);
+    private static readonly LinhaTabelaPlcDto Agua = new("Consumo de água", false, TipoDadoPlc.Real, 6, null, UsoPlc.SoMostrar);
+
     private static SalvarTabelaPlcRequest Pedido(string nome = "Enchedora X", Guid? id = null,
-        IReadOnlyList<StatusTabelaPlcDto>? status = null) =>
-        new(
-            id,
-            nome,
-            LeituraStatusPlc.PorValor,
-            [
-                new DadoTabelaPlcDto(DadoPlc.Status, TipoDadoPlc.Int, 0, null),
-                new DadoTabelaPlcDto(DadoPlc.ContadorProducao, TipoDadoPlc.DInt, 2, null)
-            ],
-            status ??
-            [
-                new StatusTabelaPlcDto(3, "Falha", ContaComoPlc.ParadaInterna),
-                new StatusTabelaPlcDto(2, "Sem produto", ContaComoPlc.ParadaExterna),
-                new StatusTabelaPlcDto(1, "Rodando", ContaComoPlc.Rodando)
-            ]);
+        IReadOnlyList<LinhaTabelaPlcDto>? linhas = null, int numeroDb = 200) =>
+        new(id, nome, numeroDb, linhas ?? [Falha, SemProduto, Rodando, Contador, Agua]);
 
     private async Task<TabelaPlcDto?> Salvar(SalvarTabelaPlcRequest pedido)
     {
@@ -56,13 +49,12 @@ public class TabelasPlcServiceTests : IDisposable
 
         var tabela = Assert.Single(await Listar());
         Assert.Equal(TabelaPlcPadrao.NomeSanmartin, tabela.Nome);
-        Assert.Equal(LeituraStatusPlc.PorBit, tabela.LeituraStatus);
-        Assert.Equal(5, tabela.Dados.Count);
-        Assert.Equal(14, tabela.Status.Count);
-        Assert.Equal("Emergência", tabela.Status[0].Texto);
-        Assert.Equal("Operando", tabela.Status[^1].Texto);
+        Assert.Equal(15000, tabela.NumeroDb);
+        Assert.Equal(18, tabela.Linhas.Count);
+        Assert.Equal("Emergência", tabela.Linhas[0].Texto);
+        Assert.Equal("Código da falha", tabela.Linhas[^1].Texto);
 
-        // Parada, Preparada e Ociosa esperam o usuário dizer como contam.
+        // Parada, Preparada e Ociosa esperam o usuário dizer como usar.
         Assert.False(tabela.ProntaParaMedir);
     }
 
@@ -100,18 +92,15 @@ public class TabelasPlcServiceTests : IDisposable
     // ---------------------------------------------------------------
 
     [Fact]
-    public async Task Cria_GuardandoDadosEStatusNaOrdemInformada()
+    public async Task Cria_GuardandoODbEAsLinhasNaOrdemInformada()
     {
         var criada = await Salvar(Pedido("  Enchedora X  "));
 
         Assert.NotNull(criada);
         Assert.Equal("Enchedora X", criada.Nome);
         Assert.True(criada.ProntaParaMedir);
-        Assert.Equal(new[] { "Falha", "Sem produto", "Rodando" }, criada.Status.Select(s => s.Texto));
-
-        var dado = criada.Dados.Single(d => d.Dado == DadoPlc.ContadorProducao);
-        Assert.Equal(TipoDadoPlc.DInt, dado.Tipo);
-        Assert.Equal(2, dado.Endereco);
+        Assert.Equal(200, criada.NumeroDb);
+        Assert.Equal(new[] { Falha, SemProduto, Rodando, Contador, Agua }, criada.Linhas);
     }
 
     [Fact]
@@ -119,23 +108,18 @@ public class TabelasPlcServiceTests : IDisposable
     {
         var criada = await Salvar(Pedido());
 
-        // Mesmo conteúdo com a ordem invertida (o usuário arrastou) e um status a mais.
-        var editada = await Salvar(Pedido("Enchedora Y", criada!.Id,
-        [
-            new StatusTabelaPlcDto(1, "Rodando", ContaComoPlc.Rodando),
-            new StatusTabelaPlcDto(2, "Sem produto", ContaComoPlc.ParadaExterna),
-            new StatusTabelaPlcDto(3, "Falha", ContaComoPlc.ParadaInterna),
-            new StatusTabelaPlcDto(4, "Limpeza", ContaComoPlc.ParadaProgramada)
-        ]));
+        // Outra ordem (o usuário arrastou), uma linha a mais, uma a menos e outro DB.
+        var limpeza = new LinhaTabelaPlcDto("Limpeza", true, TipoDadoPlc.Bool, 0, 3, UsoPlc.ParadaProgramada);
+        var editada = await Salvar(Pedido("Enchedora Y", criada!.Id, [Rodando, SemProduto, Falha, limpeza], numeroDb: 201));
 
         Assert.Equal(criada.Id, editada!.Id);
         Assert.Equal("Enchedora Y", editada.Nome);
-        Assert.Equal(new[] { "Rodando", "Sem produto", "Falha", "Limpeza" }, editada.Status.Select(s => s.Texto));
+        Assert.Equal(201, editada.NumeroDb);
+        Assert.Equal(new[] { Rodando, SemProduto, Falha, limpeza }, editada.Linhas);
 
         await using var db = _banco.NovoContexto();
         Assert.Equal(1, await db.TabelasPlc.CountAsync());
-        Assert.Equal(4, await db.TabelasPlcStatus.CountAsync());
-        Assert.Equal(2, await db.TabelasPlcDados.CountAsync());
+        Assert.Equal(4, await db.TabelasPlcLinhas.CountAsync());
     }
 
     [Fact]
@@ -147,12 +131,21 @@ public class TabelasPlcServiceTests : IDisposable
     [Fact]
     public async Task TabelaInvalida_ERecusada_ComAMensagemParaATela()
     {
-        var semRodando = Pedido(status: [new StatusTabelaPlcDto(3, "Falha", ContaComoPlc.ParadaInterna)]);
+        var semRodando = Pedido(linhas: [Falha]);
 
         var erro = await Assert.ThrowsAsync<TabelaPlcInvalidaException>(() => Salvar(semRodando));
 
-        Assert.Equal("Pelo menos um status precisa contar como Rodando.", erro.Message);
+        Assert.Equal("Pelo menos uma linha precisa ser usada como Rodando.", erro.Message);
         Assert.Empty(await Listar());
+    }
+
+    [Fact]
+    public async Task LinhaAindaSemUsarComo_PodeSerGuardada_MasATabelaNaoFicaPronta()
+    {
+        var criada = await Salvar(Pedido(linhas: [Rodando, Falha with { Uso = null }]));
+
+        Assert.False(criada!.ProntaParaMedir);
+        Assert.Null(criada.Linhas[1].Uso);
     }
 
     [Fact]
@@ -203,14 +196,13 @@ public class TabelasPlcServiceTests : IDisposable
         Assert.Equal("Enchedora X (cópia)", copia!.Nome);
         Assert.Equal("Enchedora X (cópia 2)", segunda!.Nome);
         Assert.NotEqual(origem.Id, copia.Id);
-        Assert.Equal(origem.LeituraStatus, copia.LeituraStatus);
-        Assert.Equal(origem.Dados, copia.Dados);
-        Assert.Equal(origem.Status, copia.Status);
+        Assert.Equal(origem.NumeroDb, copia.NumeroDb);
+        Assert.Equal(origem.Linhas, copia.Linhas);
         Assert.Equal(3, (await Listar()).Count);
     }
 
     [Fact]
-    public async Task CopiaDaPadrao_LevaOsStatusAindaSemClassificacao()
+    public async Task CopiaDaPadrao_LevaAsLinhasAindaSemUsarComo()
     {
         await using (var db = _banco.NovoContexto())
             await new TabelasPlcService(db).GarantirPadraoAsync();
@@ -220,7 +212,7 @@ public class TabelasPlcServiceTests : IDisposable
         var copia = await new TabelasPlcService(db2).CopiarAsync(padrao.Id);
 
         Assert.False(copia!.ProntaParaMedir);
-        Assert.Equal(3, copia.Status.Count(s => s.ContaComo is null));
+        Assert.Equal(3, copia.Linhas.Count(l => l.Uso is null));
     }
 
     [Fact]
@@ -245,8 +237,7 @@ public class TabelasPlcServiceTests : IDisposable
 
         await using var verificacao = _banco.NovoContexto();
         Assert.Equal(0, await verificacao.TabelasPlc.CountAsync());
-        Assert.Equal(0, await verificacao.TabelasPlcDados.CountAsync());
-        Assert.Equal(0, await verificacao.TabelasPlcStatus.CountAsync());
+        Assert.Equal(0, await verificacao.TabelasPlcLinhas.CountAsync());
     }
 
     [Fact]

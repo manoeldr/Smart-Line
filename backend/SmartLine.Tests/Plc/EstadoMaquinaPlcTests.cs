@@ -22,20 +22,28 @@ public class EstadoMaquinaPlcTests
 
     private static DateTime T(int segundos) => Inicio.AddSeconds(segundos);
 
+    // Um sinal (Bool) por situação. Os números acima são só o apelido de cada sinal nos testes.
     private static readonly TabelaPlc Tabela = new(
         "Teste",
-        LeituraStatusPlc.PorBit,
+        15000,
         [
-            new PontoPlc(DadoPlc.Status, TipoDadoPlc.UDInt, 8),
-            new PontoPlc(DadoPlc.ContadorProducao, TipoDadoPlc.UDInt, 52),
-            new PontoPlc(DadoPlc.ContadorRefugo, TipoDadoPlc.UDInt, 56)
-        ],
-        [
-            new StatusPlc(Falha, "Falha do equipamento", ContaComoPlc.ParadaInterna),
-            new StatusPlc(Falta, "Falta de produto", ContaComoPlc.ParadaExterna),
-            new StatusPlc(Programada, "Parada", ContaComoPlc.ParadaProgramada),
-            new StatusPlc(Operando, "Operando", ContaComoPlc.Rodando)
+            new LinhaPlc("Falha do equipamento", true, TipoDadoPlc.Bool, 10, 2, UsoPlc.ParadaInterna),
+            new LinhaPlc("Falta de produto", true, TipoDadoPlc.Bool, 11, 3, UsoPlc.ParadaExterna),
+            new LinhaPlc("Parada", true, TipoDadoPlc.Bool, 11, 0, UsoPlc.ParadaProgramada),
+            new LinhaPlc("Operando", true, TipoDadoPlc.Bool, 11, 7, UsoPlc.Rodando),
+            new LinhaPlc("Produção", true, TipoDadoPlc.UDInt, 52, null, UsoPlc.Producao),
+            new LinhaPlc("Refugo", true, TipoDadoPlc.UDInt, 56, null, UsoPlc.Refugo)
         ]);
+
+    /// <summary>O sinal de situação ligado; nulo quando o valor não é de nenhum (nenhum sinal ligado).</summary>
+    private static LinhaPlc? Sinal(long status) => status switch
+    {
+        Falha => Tabela.Linhas[0],
+        Falta => Tabela.Linhas[1],
+        Programada => Tabela.Linhas[2],
+        Operando => Tabela.Linhas[3],
+        _ => null
+    };
 
     private static EstadoMaquinaPlc Estado(int z = 10, int multiplicador = 1, long? contadorRestaurado = null,
         DateTime? semComunicacaoDesde = null, DateTime? inicioColeta = null) =>
@@ -45,14 +53,14 @@ public class EstadoMaquinaPlcTests
                 multiplicador,
                 TimeSpan.FromSeconds(z),
                 TimeSpan.FromSeconds(90),
-                new Dictionary<long, Guid> { [Falta] = MotivoFalta, [Falha] = MotivoFalha }),
+                new Dictionary<string, Guid> { ["Falta de produto"] = MotivoFalta, ["Falha do equipamento"] = MotivoFalha }),
             contadorRestaurado,
             null,
             semComunicacaoDesde,
             inicioColeta);
 
     private static AmostraPlc Leitura(int segundos, long status, long contador = 100, long? refugo = null) =>
-        new() { TimestampUtc = T(segundos), Status = status, ContadorProducao = contador, ContadorRefugo = refugo };
+        new() { TimestampUtc = T(segundos), Situacao = Sinal(status), ContadorProducao = contador, ContadorRefugo = refugo };
 
     // ---------------------------------------------------------------
     // Produção
@@ -98,7 +106,7 @@ public class EstadoMaquinaPlcTests
         Assert.Equal(2, producao.Rejeito);
     }
 
-    /// <summary>Máquina lenta: várias leituras sem contar. Quem diz se parou é o status.</summary>
+    /// <summary>Máquina lenta: várias leituras sem contar. Quem diz se parou é o sinal de situação.</summary>
     [Fact]
     public void ContadorParado_ComStatusOperando_NaoEParada()
     {
@@ -223,7 +231,7 @@ public class EstadoMaquinaPlcTests
         Assert.Empty(estado.Processar(Leitura(5, Falha)));
 
         Assert.Equal(MotivoFalta, estado.ClassificacaoAtual!.MotivoParadaId);
-        Assert.Equal("Falha do equipamento", estado.StatusAtual!.Texto);
+        Assert.Equal("Falha do equipamento", estado.SinalAtual!.Texto);
     }
 
     [Fact]
@@ -256,7 +264,7 @@ public class EstadoMaquinaPlcTests
     [Theory]
     [InlineData(0)]      // PLC recém-ligado
     [InlineData(8192)]   // bit que a tabela não conhece
-    public void StatusForaDaTabela_MantemASituacao_EAvisa(long valor)
+    public void NenhumSinalLigado_MantemASituacao_EAvisa(long valor)
     {
         var estado = Estado(z: 0);
         estado.Processar(Leitura(0, Operando));
@@ -265,11 +273,11 @@ public class EstadoMaquinaPlcTests
         Assert.Empty(estado.Processar(Leitura(60, valor)));
 
         Assert.Equal(SituacaoMaquina.Rodando, estado.Situacao);
-        Assert.True(estado.StatusForaDaTabela);
-        Assert.Equal("Operando", estado.StatusAtual!.Texto);
+        Assert.True(estado.SemSinalDeSituacao);
+        Assert.Equal("Operando", estado.SinalAtual!.Texto);
 
         estado.Processar(Leitura(61, Operando));
-        Assert.False(estado.StatusForaDaTabela);
+        Assert.False(estado.SemSinalDeSituacao);
     }
 
     [Fact]
@@ -421,13 +429,13 @@ public class EstadoMaquinaPlcTests
     [Fact]
     public void LeituraForaDeUtc_Rejeita()
     {
-        var amostra = new AmostraPlc { TimestampUtc = new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Local), Status = Operando };
+        var amostra = new AmostraPlc { TimestampUtc = new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Local), Situacao = Sinal(Operando) };
 
         Assert.Throws<ArgumentException>(() => Estado().Processar(amostra));
     }
 
     [Fact]
-    public void Configuracao_ComStatusSemContaComo_Rejeita_DizendoQuais()
+    public void Configuracao_ComLinhaSemUsarComo_Rejeita_DizendoQuais()
     {
         var erro = Assert.Throws<ArgumentException>(() => new ConfiguracaoColetaPlc(
             TabelaPlcPadrao.SanmartinWeihenstephan(), 1, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(90)));

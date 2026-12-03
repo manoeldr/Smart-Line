@@ -36,8 +36,7 @@ public class AcompanhamentoPlcService : IAcompanhamentoPlcService
             .FirstOrDefaultAsync(x => x.Id == request.MaquinaLinhaId, cancellationToken);
         var cadastro = await _context.TabelasPlc
             .AsNoTracking()
-            .Include(t => t.Dados)
-            .Include(t => t.Status)
+            .Include(t => t.Linhas)
             .FirstOrDefaultAsync(t => t.Id == request.TabelaPlcId, cancellationToken);
 
         var ip = request.Simulado ? "simulador" : EnderecoRede.Normalizar(request.Ip);
@@ -47,9 +46,11 @@ public class AcompanhamentoPlcService : IAcompanhamentoPlcService
         if (erro is not null)
             return new ResultadoIniciarAcompanhamento(null, erro);
 
-        var tabela = MapeadorTabelaPlc.ParaModelo(cadastro!);
+        // Só o que esta medição coleta: sem os campos extras não escolhidos. O DB é o da
+        // tabela, salvo ajuste no pedido.
+        var tabela = MapeadorTabelaPlc.ParaModelo(cadastro!).ParaMedicao(request.CamposOpcionais);
         var motivos = await GarantirMotivosAsync(ml!.MaquinaId, tabela, cancellationToken);
-        var conexao = new ConexaoPlc(ip!, request.NumeroDb, request.Rack, request.Slot, cpu, request.Porta, request.Simulado);
+        var conexao = new ConexaoPlc(ip!, request.NumeroDb ?? tabela.NumeroDb, request.Rack, request.Slot, cpu, request.Porta, request.Simulado);
         var gravada = ConfiguracaoPlcGravada.De(tabela, conexao, request.Multiplicador, motivos);
 
         var agora = _tempo.GetUtcNow().UtcDateTime;
@@ -134,16 +135,25 @@ public class AcompanhamentoPlcService : IAcompanhamentoPlcService
             return $"A tabela \"{cadastro.Nome}\" está inconsistente: {ex.Message}";
         }
 
-        var semClassificacao = tabela.StatusSemClassificacao;
-        if (semClassificacao.Count > 0)
+        var semUso = tabela.LinhasSemUso;
+        if (semUso.Count > 0)
         {
-            return $"A tabela \"{tabela.Nome}\" ainda tem status sem \"conta como\": " +
-                   $"{string.Join(", ", semClassificacao.Select(s => s.Texto))}. " +
+            return $"A tabela \"{tabela.Nome}\" ainda tem linhas sem \"usar como\": " +
+                   $"{string.Join(", ", semUso.Select(l => l.Texto))}. " +
                    "Defina em Configurações → Tabelas de PLC antes de iniciar.";
         }
 
-        if (ml.MedeProducao && !tabela.Le(DadoPlc.ContadorProducao))
-            return $"Esta máquina mede produção, mas a tabela \"{tabela.Nome}\" não tem o contador de produção.";
+        if (ml.MedeProducao && !tabela.Le(UsoPlc.Producao))
+            return $"Esta máquina mede produção, mas a tabela \"{tabela.Nome}\" não tem uma linha usada como Produção.";
+
+        try
+        {
+            tabela.ParaMedicao(request.CamposOpcionais);
+        }
+        catch (ArgumentException ex)
+        {
+            return ex.ParamName is null ? ex.Message : ex.Message.Replace($" (Parameter '{ex.ParamName}')", "");
+        }
 
         if (!request.Simulado)
         {
@@ -153,7 +163,7 @@ public class AcompanhamentoPlcService : IAcompanhamentoPlcService
                 return $"IP do PLC inválido: \"{request.Ip.Trim()}\". Use o formato 192.168.10.50.";
         }
 
-        if (request.NumeroDb < 1)
+        if (request.NumeroDb is < 1)
             return "Informe o número do DB (1 ou mais).";
         if (request.Multiplicador < 1)
             return "O multiplicador precisa ser 1 ou mais.";
@@ -174,39 +184,39 @@ public class AcompanhamentoPlcService : IAcompanhamentoPlcService
     }
 
     /// <summary>
-    /// Motivo de parada para cada status de parada da tabela. Parada sem motivo contaria como
-    /// Interna, então todo status precisa do seu. Reaproveita o motivo de mesmo nome e tipo
+    /// Motivo de parada para cada linha de parada da tabela, pelo texto. Parada sem motivo
+    /// contaria como Interna, então toda linha de parada precisa do seu. Reaproveita o motivo de mesmo nome e tipo
     /// (sem diferenciar maiúsculas); cria o que faltar. Interno e externo são da máquina do
     /// catálogo; o programado é da instalação inteira (sem máquina), como no resto do sistema.
     /// </summary>
-    private async Task<Dictionary<long, Guid>> GarantirMotivosAsync(Guid maquinaId, TabelaPlc tabela, CancellationToken cancellationToken)
+    private async Task<Dictionary<string, Guid>> GarantirMotivosAsync(Guid maquinaId, TabelaPlc tabela, CancellationToken cancellationToken)
     {
         var existentes = await _context.MotivosParada
             .Where(m => m.MaquinaId == maquinaId || (m.MaquinaId == null && m.Tipo == TipoParada.Planejada))
             .ToListAsync(cancellationToken);
 
-        var porStatus = new Dictionary<long, Guid>();
-        foreach (var status in tabela.Status)
+        var porLinha = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        foreach (var linha in tabela.Linhas)
         {
-            if (status.TipoParada is not { } tipo)
-                continue; // rodando não tem motivo
+            if (linha.TipoParada is not { } tipo)
+                continue; // só as linhas de parada têm motivo
 
             Guid? dono = tipo == TipoParada.Planejada ? null : maquinaId;
             var motivo = existentes.FirstOrDefault(m =>
                 m.MaquinaId == dono && m.Tipo == tipo
-                && string.Equals(m.Nome.Trim(), status.Texto, StringComparison.CurrentCultureIgnoreCase));
+                && string.Equals(m.Nome.Trim(), linha.Texto, StringComparison.CurrentCultureIgnoreCase));
 
             if (motivo is null)
             {
-                motivo = new MotivoParada { Id = Guid.NewGuid(), MaquinaId = dono, Nome = status.Texto, Tipo = tipo, Ativo = true };
+                motivo = new MotivoParada { Id = Guid.NewGuid(), MaquinaId = dono, Nome = linha.Texto, Tipo = tipo, Ativo = true };
                 _context.MotivosParada.Add(motivo);
                 existentes.Add(motivo);
             }
 
-            porStatus[status.Valor] = motivo.Id;
+            porLinha[linha.Texto] = motivo.Id;
         }
 
-        return porStatus;
+        return porLinha;
     }
 
     // ── Para o coletor ──────────────────────────────────────────────
@@ -274,7 +284,14 @@ public class AcompanhamentoPlcService : IAcompanhamentoPlcService
             .Select(t => (Guid?)t.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Na cópia só ficam as linhas coletadas: as não obrigatórias que estão lá foram escolhidas.
+        var opcionais = gravada.Linhas
+            .Where(l => !l.Obrigatorio && l.Uso == UsoPlc.SoMostrar)
+            .Select(l => l.Texto)
+            .ToList();
+
         return new UltimaConfiguracaoPlcDto(
-            ultimo.IniciadoEm, gravada.NomeTabela, tabelaId, gravada.Conexao, gravada.Multiplicador, ultimo.TempoDeteccaoParadaSegundos);
+            ultimo.IniciadoEm, gravada.NomeTabela, tabelaId, gravada.Conexao, gravada.Multiplicador,
+            ultimo.TempoDeteccaoParadaSegundos, opcionais);
     }
 }

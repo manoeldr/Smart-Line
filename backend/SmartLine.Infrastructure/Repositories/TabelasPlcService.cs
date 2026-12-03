@@ -20,8 +20,7 @@ public class TabelasPlcService : ITabelasPlcService
     {
         var tabelas = await _context.TabelasPlc
             .AsNoTracking()
-            .Include(t => t.Dados)
-            .Include(t => t.Status)
+            .Include(t => t.Linhas)
             .ToListAsync(cancellationToken);
 
         return tabelas
@@ -50,16 +49,13 @@ public class TabelasPlcService : ITabelasPlcService
 
             id = existente;
 
-            // Substitui o conteúdo: as linhas antigas saem antes de as novas entrarem, senão
-            // os índices únicos (dado e valor por tabela) acusariam repetição no meio da troca.
+            // Substitui o conteúdo: saem todas as linhas antigas e entram as novas, na mesma transação.
             await using var transacao = await _context.Database.BeginTransactionAsync(cancellationToken);
-            await _context.TabelasPlcDados.Where(d => d.TabelaPlcId == id).ExecuteDeleteAsync(cancellationToken);
-            await _context.TabelasPlcStatus.Where(s => s.TabelaPlcId == id).ExecuteDeleteAsync(cancellationToken);
+            await _context.TabelasPlcLinhas.Where(l => l.TabelaPlcId == id).ExecuteDeleteAsync(cancellationToken);
 
             cadastro.Nome = modelo.Nome;
-            cadastro.LeituraStatus = modelo.LeituraStatus;
-            _context.TabelasPlcDados.AddRange(MapeadorTabelaPlc.Dados(modelo, id));
-            _context.TabelasPlcStatus.AddRange(MapeadorTabelaPlc.Status(modelo, id));
+            cadastro.NumeroDb = modelo.NumeroDb;
+            _context.TabelasPlcLinhas.AddRange(MapeadorTabelaPlc.Linhas(modelo, id));
             await _context.SaveChangesAsync(cancellationToken);
             await transacao.CommitAsync(cancellationToken);
         }
@@ -80,7 +76,7 @@ public class TabelasPlcService : ITabelasPlcService
 
         var nomes = await _context.TabelasPlc.Select(t => t.Nome).ToListAsync(cancellationToken);
         var modelo = MapeadorTabelaPlc.ParaModelo(origem);
-        var copia = new TabelaPlc(NomeDaCopia(origem.Nome, nomes), modelo.LeituraStatus, modelo.Pontos, modelo.Status);
+        var copia = new TabelaPlc(NomeDaCopia(origem.Nome, nomes), modelo.NumeroDb, modelo.Linhas);
 
         var novoId = await CriarAsync(copia, cancellationToken);
         _context.ChangeTracker.Clear();
@@ -114,9 +110,8 @@ public class TabelasPlcService : ITabelasPlcService
         {
             Id = id,
             Nome = modelo.Nome,
-            LeituraStatus = modelo.LeituraStatus,
-            Dados = MapeadorTabelaPlc.Dados(modelo, id),
-            Status = MapeadorTabelaPlc.Status(modelo, id)
+            NumeroDb = modelo.NumeroDb,
+            Linhas = MapeadorTabelaPlc.Linhas(modelo, id)
         });
         await _context.SaveChangesAsync(cancellationToken);
         return id;
@@ -125,8 +120,7 @@ public class TabelasPlcService : ITabelasPlcService
     private Task<TabelaPlcCadastro?> CarregarAsync(Guid id, CancellationToken cancellationToken) =>
         _context.TabelasPlc
             .AsNoTracking()
-            .Include(t => t.Dados)
-            .Include(t => t.Status)
+            .Include(t => t.Linhas)
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
 
     /// <summary>As regras da tabela são as do modelo puro: o que ele recusa vira mensagem para a tela.</summary>
@@ -139,9 +133,8 @@ public class TabelasPlcService : ITabelasPlcService
         {
             return new TabelaPlc(
                 req.Nome ?? "",
-                req.LeituraStatus,
-                (req.Dados ?? []).Select(d => new PontoPlc(d.Dado, d.Tipo, d.Endereco, d.Bit)),
-                (req.Status ?? []).Select(s => new StatusPlc(s.Valor, s.Texto, s.ContaComo)));
+                req.NumeroDb,
+                (req.Linhas ?? []).Select(l => new LinhaPlc(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso)));
         }
         catch (ArgumentException ex)
         {
@@ -181,14 +174,10 @@ public class TabelasPlcService : ITabelasPlcService
     private static TabelaPlcDto ParaDto(TabelaPlcCadastro cadastro) => new(
         cadastro.Id,
         cadastro.Nome,
-        cadastro.LeituraStatus,
-        cadastro.Dados
-            .OrderBy(d => d.Dado)
-            .Select(d => new DadoTabelaPlcDto(d.Dado, d.Tipo, d.Endereco, d.Bit))
+        cadastro.NumeroDb,
+        cadastro.Linhas
+            .OrderBy(l => l.Ordem)
+            .Select(l => new LinhaTabelaPlcDto(l.Texto, l.Obrigatorio, l.Tipo, l.Endereco, l.Bit, l.Uso))
             .ToList(),
-        cadastro.Status
-            .OrderBy(s => s.Ordem)
-            .Select(s => new StatusTabelaPlcDto(s.Valor, s.Texto, s.ContaComo))
-            .ToList(),
-        ProntaParaMedir: cadastro.Status.All(s => s.ContaComo is not null));
+        ProntaParaMedir: cadastro.Linhas.All(l => l.Uso is not null));
 }

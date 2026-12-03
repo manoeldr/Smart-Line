@@ -7,9 +7,8 @@ namespace SmartLine.Plc.Coleta;
 /// Imutável: o laço da medição troca o retrato inteiro a cada ciclo, e quem lê de outra thread
 /// nunca vê um estado pela metade.
 /// </summary>
-/// <param name="TextoStatus">Texto da tabela para o último status reconhecido; nulo antes da primeira leitura.</param>
-/// <param name="ValorStatus">Valor bruto do status na última leitura.</param>
-/// <param name="StatusForaDaTabela">O valor lido não está na tabela: complete a tabela de PLC.</param>
+/// <param name="TextoStatus">Texto do último sinal de situação visto ligado; nulo antes do primeiro.</param>
+/// <param name="SemSinalDeSituacao">Na última leitura nenhum sinal de situação estava ligado: confira a tabela de PLC.</param>
 /// <param name="FalhasSeguidas">Leituras seguidas sem resposta do PLC; 0 quando a última deu certo.</param>
 /// <param name="UltimoErro">Por que a última leitura falhou; nulo quando deu certo.</param>
 public sealed record SituacaoColetaPlc(
@@ -17,8 +16,7 @@ public sealed record SituacaoColetaPlc(
     Guid MaquinaLinhaId,
     SituacaoMaquina Situacao,
     string? TextoStatus,
-    long? ValorStatus,
-    bool StatusForaDaTabela,
+    bool SemSinalDeSituacao,
     DateTime? InicioParadaUtc,
     DateTime? UltimaLeituraUtc,
     long? ContadorProducao,
@@ -37,9 +35,8 @@ public sealed record SituacaoColetaPlc(
             coleta.AcompanhamentoId,
             coleta.MaquinaLinhaId,
             estado.Situacao,
-            estado.StatusAtual?.Texto,
-            amostra?.Status,
-            estado.StatusForaDaTabela,
+            estado.SinalAtual?.Texto,
+            estado.SemSinalDeSituacao,
             estado.InicioParadaUtc,
             amostra?.TimestampUtc,
             estado.ContadorProducaoBruto,

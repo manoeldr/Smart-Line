@@ -2,7 +2,7 @@ namespace SmartLine.Core.Plc;
 
 /// <summary>
 /// Como uma máquina está sendo acompanhada pelo PLC: tabela, multiplicador, tempos e os
-/// motivos de parada de cada status. Validada na construção; depois é imutável.
+/// motivos de parada de cada sinal de parada. Validada na construção; depois é imutável.
 /// </summary>
 public sealed class ConfiguracaoColetaPlc
 {
@@ -21,25 +21,28 @@ public sealed class ConfiguracaoColetaPlc
     /// <summary>Tempo sem nenhuma leitura para considerar a comunicação perdida.</summary>
     public TimeSpan TempoSemComunicacao { get; }
 
-    /// <summary>Motivo de parada da máquina para cada valor de status da tabela.</summary>
-    public IReadOnlyDictionary<long, Guid> MotivosPorStatus { get; }
+    /// <summary>
+    /// Motivo de parada da máquina para cada linha de parada da tabela, pelo texto da linha
+    /// (sem diferenciar maiúsculas).
+    /// </summary>
+    public IReadOnlyDictionary<string, Guid> MotivosPorLinha { get; }
 
     /// <exception cref="ArgumentException">
-    /// Tabela com status sem "conta como", multiplicador menor que 1 ou tempo inválido.
+    /// Tabela com linha sem "usar como", multiplicador menor que 1 ou tempo inválido.
     /// </exception>
     public ConfiguracaoColetaPlc(
         TabelaPlc tabela,
         int multiplicador,
         TimeSpan tempoDeteccaoParada,
         TimeSpan tempoSemComunicacao,
-        IReadOnlyDictionary<long, Guid>? motivosPorStatus = null)
+        IReadOnlyDictionary<string, Guid>? motivosPorLinha = null)
     {
-        var semClassificacao = tabela.StatusSemClassificacao;
-        if (semClassificacao.Count > 0)
+        var semUso = tabela.LinhasSemUso;
+        if (semUso.Count > 0)
         {
-            var textos = string.Join(", ", semClassificacao.Select(s => s.Texto));
+            var textos = string.Join(", ", semUso.Select(l => l.Texto));
             throw new ArgumentException(
-                $"A tabela \"{tabela.Nome}\" tem status sem \"conta como\": {textos}. Defina antes de iniciar a medição.",
+                $"A tabela \"{tabela.Nome}\" tem linhas sem \"usar como\": {textos}. Defina antes de iniciar a medição.",
                 nameof(tabela));
         }
 
@@ -54,6 +57,7 @@ public sealed class ConfiguracaoColetaPlc
         Multiplicador = multiplicador;
         TempoDeteccaoParada = tempoDeteccaoParada;
         TempoSemComunicacao = tempoSemComunicacao;
-        MotivosPorStatus = motivosPorStatus ?? new Dictionary<long, Guid>();
+        MotivosPorLinha = new Dictionary<string, Guid>(
+            motivosPorLinha ?? new Dictionary<string, Guid>(), StringComparer.OrdinalIgnoreCase);
     }
 }

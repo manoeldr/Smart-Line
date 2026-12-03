@@ -9,21 +9,19 @@ public class ConfiguracaoPlcGravadaTests
 
     private static readonly TabelaPlc Tabela = new(
         "Paletizadora",
-        LeituraStatusPlc.PorBit,
+        15000,
         [
-            new PontoPlc(DadoPlc.Status, TipoDadoPlc.UDInt, 8),
-            new PontoPlc(DadoPlc.ContadorProducao, TipoDadoPlc.UDInt, 52),
-            new PontoPlc(DadoPlc.VelocidadeAtual, TipoDadoPlc.Real, 12)
-        ],
-        [
-            new StatusPlc(8, "Falta de produto", ContaComoPlc.ParadaExterna),
-            new StatusPlc(128, "Operando", ContaComoPlc.Rodando)
+            new LinhaPlc("Falta de produto", true, TipoDadoPlc.Bool, 11, 3, UsoPlc.ParadaExterna),
+            new LinhaPlc("Operando", true, TipoDadoPlc.Bool, 11, 7, UsoPlc.Rodando),
+            new LinhaPlc("Total de paletes", true, TipoDadoPlc.UDInt, 52, null, UsoPlc.Producao),
+            new LinhaPlc("Velocidade atual", true, TipoDadoPlc.Real, 12, null, UsoPlc.VelocidadeAtual),
+            new LinhaPlc("Consumo de água", false, TipoDadoPlc.Real, 60, null, UsoPlc.SoMostrar)
         ]);
 
     private static readonly ConexaoPlc Conexao = new("192.168.10.50", 15000);
 
     private static ConfiguracaoPlcGravada Gravada() =>
-        ConfiguracaoPlcGravada.De(Tabela, Conexao, 1200, new Dictionary<long, Guid> { [8] = MotivoFalta });
+        ConfiguracaoPlcGravada.De(Tabela, Conexao, 1200, new Dictionary<string, Guid> { ["Falta de produto"] = MotivoFalta });
 
     [Fact]
     public void IdaEVoltaPeloJson_NaoPerdeNada()
@@ -35,9 +33,8 @@ public class ConfiguracaoPlcGravadaTests
         Assert.Equal(original.Conexao, lida.Conexao);
         Assert.Equal(1200, lida.Multiplicador);
         Assert.Equal("Paletizadora", lida.NomeTabela);
-        Assert.Equal(LeituraStatusPlc.PorBit, lida.LeituraStatus);
-        Assert.Equal(original.Pontos, lida.Pontos);
-        Assert.Equal(original.Status, lida.Status);
+        Assert.Equal(original.Linhas, lida.Linhas);
+        Assert.Equal(5, lida.Linhas.Count);
     }
 
     [Fact]
@@ -45,8 +42,8 @@ public class ConfiguracaoPlcGravadaTests
     {
         var json = Gravada().ParaJson();
 
-        Assert.Contains("\"PorBit\"", json);
         Assert.Contains("\"UDInt\"", json);
+        Assert.Contains("\"SoMostrar\"", json);
         Assert.Contains("\"ParadaExterna\"", json);
         Assert.Contains("\"numeroDb\":15000", json);
     }
@@ -67,19 +64,29 @@ public class ConfiguracaoPlcGravadaTests
         Assert.Equal(1200, coleta.Multiplicador);
         Assert.Equal(TimeSpan.FromSeconds(10), coleta.TempoDeteccaoParada);
         Assert.Equal(TimeSpan.FromSeconds(90), coleta.TempoSemComunicacao);
-        Assert.Equal(MotivoFalta, coleta.MotivosPorStatus[8]);
-        Assert.False(coleta.MotivosPorStatus.ContainsKey(128)); // rodando não tem motivo
-        Assert.Equal(52, coleta.Tabela.Ponto(DadoPlc.ContadorProducao)!.Byte);
-        Assert.Equal("Falta de produto", ClassificadorStatusPlc.Classificar(coleta.Tabela, 8)!.Texto);
+        Assert.Equal(MotivoFalta, coleta.MotivosPorLinha["falta de produto"]); // sem diferenciar maiúsculas
+        Assert.False(coleta.MotivosPorLinha.ContainsKey("Operando")); // rodando não tem motivo
+        Assert.Equal(52, coleta.Tabela.Linha(UsoPlc.Producao)!.Byte);
+        Assert.Equal(15000, coleta.Tabela.NumeroDb);
+        Assert.Equal(Tabela.Linhas, coleta.Tabela.Linhas);
     }
 
     [Fact]
-    public void TabelaComStatusSemContaComo_NaoPodeSerGravada()
+    public void TabelaComLinhaSemUsarComo_NaoPodeSerGravada()
     {
         var erro = Assert.Throws<ArgumentException>(() => ConfiguracaoPlcGravada.De(
-            TabelaPlcPadrao.SanmartinWeihenstephan(), Conexao, 1, new Dictionary<long, Guid>()));
+            TabelaPlcPadrao.SanmartinWeihenstephan(), Conexao, 1, new Dictionary<string, Guid>()));
 
         Assert.Contains("Preparada", erro.Message);
+    }
+
+    /// <summary>O DB ajustado ao iniciar é o que vale na medição, não o do cadastro.</summary>
+    [Fact]
+    public void DbDaConexao_EODaTabelaDaMedicao()
+    {
+        var gravada = ConfiguracaoPlcGravada.De(Tabela, Conexao with { NumeroDb = 15010 }, 1, new Dictionary<string, Guid>());
+
+        Assert.Equal(15010, gravada.Tabela().NumeroDb);
     }
 
     [Theory]
@@ -88,7 +95,10 @@ public class ConfiguracaoPlcGravadaTests
     [InlineData("   ")]
     [InlineData("isto não é json")]
     [InlineData("null")]
-    public void JsonAusenteOuEstragado_DaErroClaro(string? json)
+    [InlineData("{}")]
+    // Formato de 02/12/2026 (duas listas), que ficou em medições de teste já finalizadas.
+    [InlineData("{\"conexao\":{\"ip\":\"10.0.0.1\",\"numeroDb\":15000},\"multiplicador\":1,\"nomeTabela\":\"x\",\"leituraStatus\":\"PorBit\",\"pontos\":[],\"status\":[]}")]
+    public void JsonAusenteEstragadoOuDoFormatoAntigo_DaErroClaro(string? json)
     {
         Assert.Throws<InvalidOperationException>(() => ConfiguracaoPlcGravada.DeJson(json));
     }

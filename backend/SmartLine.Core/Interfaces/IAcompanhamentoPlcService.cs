@@ -41,7 +41,7 @@ public interface IAcompanhamentoPlcService
 
 /// <param name="TabelaPlcId">Tabela de PLC escolhida (Configurações → Tabelas de PLC).</param>
 /// <param name="Ip">IP do PLC. Dispensado com <paramref name="Simulado"/>.</param>
-/// <param name="NumeroDb">Endereço geral: o DB onde estão os dados da tabela.</param>
+/// <param name="NumeroDb">O DB onde estão os dados. Nulo = o da tabela.</param>
 /// <param name="Multiplicador">Garrafas por unidade contada no PLC (ex.: garrafas por palete).</param>
 /// <param name="TempoDeteccaoParadaSegundos">
 /// Z: quanto tempo o status precisa ficar fora de "rodando" para virar parada. 0 registra toda parada.
@@ -51,11 +51,14 @@ public interface IAcompanhamentoPlcService
 /// <param name="Computador">Computador em que a medição está sendo iniciada; nulo pelo navegador.</param>
 /// <param name="Cpu">Nulo = S71500.</param>
 /// <param name="Simulado">Usa o simulador de PLC em vez de um PLC na rede.</param>
+/// <param name="CamposOpcionais">
+/// Textos das linhas não obrigatórias (campos extras) que esta medição vai coletar. Nulo = nenhuma.
+/// </param>
 public record IniciarAcompanhamentoPlcRequest(
     Guid MaquinaLinhaId,
     Guid TabelaPlcId,
     string? Ip,
-    int NumeroDb,
+    int? NumeroDb = null,
     int Multiplicador = 1,
     int TempoDeteccaoParadaSegundos = LimitesColetaPlc.TempoDeteccaoParadaPadrao,
     decimal? VelocidadeNominal = null,
@@ -66,7 +69,8 @@ public record IniciarAcompanhamentoPlcRequest(
     int Slot = 1,
     string? Cpu = null,
     int Porta = 102,
-    bool Simulado = false);
+    bool Simulado = false,
+    IReadOnlyList<string>? CamposOpcionais = null);
 
 /// <param name="ContadorProducao">Último valor bruto guardado; nulo se ainda não houve leitura.</param>
 public sealed record ColetaPlcCarregada(
@@ -79,13 +83,15 @@ public sealed record ColetaPlcCarregada(
     long? ContadorRefugo);
 
 /// <param name="TabelaPlcId">A tabela de mesmo nome, se ainda existir no cadastro; senão nulo.</param>
+/// <param name="CamposOpcionais">Campos extras não obrigatórios que aquela medição coletou.</param>
 public record UltimaConfiguracaoPlcDto(
     DateTime IniciadoEm,
     string NomeTabela,
     Guid? TabelaPlcId,
     ConexaoPlc Conexao,
     int Multiplicador,
-    int TempoDeteccaoParadaSegundos);
+    int TempoDeteccaoParadaSegundos,
+    IReadOnlyList<string> CamposOpcionais);
 
 public static class LimitesColetaPlc
 {

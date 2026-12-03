@@ -13,19 +13,20 @@ namespace SmartLine.Core.Plc;
 /// parâmetros e quem usa garante uma chamada por vez por máquina.
 /// </para>
 /// <para>
-/// <b>Quem manda é o status, não o contador.</b> Status "rodando" com o contador parado não é
+/// <b>Quem manda é o sinal de situação, não o contador.</b> "Rodando" com o contador parado não é
 /// parada (máquina lenta fica várias leituras sem contar). Produção que chega com a máquina
 /// parada é contada, mas não encerra a parada.
 /// </para>
 /// <para>
-/// <b>Parada</b> = o status fica fora de "rodando" por
+/// <b>Parada</b> = a máquina fica com um sinal de parada ligado, fora de "rodando", por
 /// <see cref="ConfiguracaoColetaPlc.TempoDeteccaoParada"/> (Z). O início é o instante em que o
-/// status mudou, não o da confirmação. Vale a <b>primeira causa</b>: se o status mudar com a
+/// sinal mudou, não o da confirmação. Vale a <b>primeira causa</b>: se o sinal mudar com a
 /// máquina ainda parada, o motivo não troca. O fim é a leitura que mostrou "rodando" de novo.
 /// </para>
 /// <para>
-/// <b>Status fora da tabela</b> (inclusive 0 no PLC recém-ligado) não é parada nem produção:
-/// a situação anterior é mantida e <see cref="StatusForaDaTabela"/> avisa o painel.
+/// <b>Nenhum sinal de situação ligado</b> (PLC recém-ligado, ou um estado que a tabela não
+/// tem) não é parada nem produção: a situação anterior é mantida e
+/// <see cref="SemSinalDeSituacao"/> avisa o painel.
 /// </para>
 /// <para>
 /// <b>Sem comunicação</b> fecha a parada em curso no instante da última leitura e não conta
@@ -41,8 +42,8 @@ public sealed class EstadoMaquinaPlc
     private long? _contadorRefugo;
     private DateTime _ultimaAmostraUtc;
 
-    // Status de parada visto com a máquina ainda dada como rodando: vira parada se durar Z.
-    private StatusPlc? _candidato;
+    // Sinal de parada visto com a máquina ainda dada como rodando: vira parada se durar Z.
+    private LinhaPlc? _candidato;
     private DateTime _candidatoDesdeUtc;
     private DateTime _inicioParadaUtc;
 
@@ -57,11 +58,11 @@ public sealed class EstadoMaquinaPlc
     /// <summary>Última leitura recebida; nulo antes da primeira.</summary>
     public AmostraPlc? UltimaAmostra { get; private set; }
 
-    /// <summary>Linha da tabela do último status reconhecido; nulo antes do primeiro.</summary>
-    public StatusPlc? StatusAtual { get; private set; }
+    /// <summary>Último sinal de situação visto ligado (linha da tabela); nulo antes do primeiro.</summary>
+    public LinhaPlc? SinalAtual { get; private set; }
 
-    /// <summary>O último valor de status lido não está na tabela: complete a tabela.</summary>
-    public bool StatusForaDaTabela { get; private set; }
+    /// <summary>Na última leitura nenhum sinal de situação estava ligado: confira a tabela.</summary>
+    public bool SemSinalDeSituacao { get; private set; }
 
     /// <summary>Último valor bruto do contador de produção (guardado para retomar após reinício).</summary>
     public long? ContadorProducaoBruto => _contadorProducao;
@@ -151,14 +152,14 @@ public sealed class EstadoMaquinaPlc
             _candidato = null;
         }
 
-        var status = ClassificadorStatusPlc.Classificar(_config.Tabela, amostra.Status);
-        StatusForaDaTabela = status is null;
+        var sinal = amostra.Situacao;
+        SemSinalDeSituacao = sinal is null;
 
-        if (status is not null)
+        if (sinal is not null)
         {
-            StatusAtual = status;
+            SinalAtual = sinal;
 
-            if (status.ContaComo == ContaComoPlc.Rodando)
+            if (sinal.Uso == UsoPlc.Rodando)
             {
                 _candidato = null;
                 if (Situacao == SituacaoMaquina.Parada)
@@ -170,8 +171,8 @@ public sealed class EstadoMaquinaPlc
             }
             else if (Situacao == SituacaoMaquina.Rodando && _candidato is null)
             {
-                // Primeira causa: se o status mudar antes de voltar a rodar, o motivo não troca.
-                _candidato = status;
+                // Primeira causa: se o sinal mudar antes de voltar a rodar, o motivo não troca.
+                _candidato = sinal;
                 _candidatoDesdeUtc = t;
             }
         }
@@ -274,7 +275,7 @@ public sealed class EstadoMaquinaPlc
         if (_ultimaAmostraUtc - _candidatoDesdeUtc < _config.TempoDeteccaoParada)
             return;
 
-        var motivo = _config.MotivosPorStatus.TryGetValue(_candidato.Valor, out var id) ? id : (Guid?)null;
+        var motivo = _config.MotivosPorLinha.TryGetValue(_candidato.Texto, out var id) ? id : (Guid?)null;
         var classificacao = new ClassificacaoParada(_candidato.TipoParada!.Value, motivo, null);
 
         _inicioParadaUtc = _candidatoDesdeUtc;

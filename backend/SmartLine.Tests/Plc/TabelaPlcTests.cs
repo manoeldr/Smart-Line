@@ -3,19 +3,21 @@ using SmartLine.Core.Plc;
 
 namespace SmartLine.Tests.Plc;
 
-/// <summary>Tabela de PLC: validação do cadastro e classificação do status (ADR 0012).</summary>
+/// <summary>Tabela de PLC: uma lista só, de linhas livres (ADR 0012). Validação e o que cada linha é.</summary>
 public class TabelaPlcTests
 {
-    private static readonly PontoPlc Status = new(DadoPlc.Status, TipoDadoPlc.UDInt, 8);
-    private static readonly StatusPlc Operando = new(128, "Operando", ContaComoPlc.Rodando);
-    private static readonly StatusPlc Falta = new(8, "Falta de produto", ContaComoPlc.ParadaExterna);
-    private static readonly StatusPlc Falha = new(1024, "Falha do equipamento", ContaComoPlc.ParadaInterna);
+    private static readonly LinhaPlc Falha = new("Falha do equipamento", true, TipoDadoPlc.Bool, 10, 2, UsoPlc.ParadaInterna);
+    private static readonly LinhaPlc Falta = new("Falta de produto", true, TipoDadoPlc.Bool, 11, 3, UsoPlc.ParadaExterna);
+    private static readonly LinhaPlc Operando = new("Operando", true, TipoDadoPlc.Bool, 11, 7, UsoPlc.Rodando);
+    private static readonly LinhaPlc Producao = new("Total de paletes", true, TipoDadoPlc.UDInt, 52, null, UsoPlc.Producao);
+    private static readonly LinhaPlc Agua = new("Consumo de água", false, TipoDadoPlc.Real, 60, null, UsoPlc.SoMostrar);
+    private static readonly LinhaPlc Soda = new("Soda", false, TipoDadoPlc.Real, 64, null, UsoPlc.SoMostrar);
+    private static readonly LinhaPlc Energia = new("Energia", true, TipoDadoPlc.Real, 68, null, UsoPlc.SoMostrar);
 
-    private static TabelaPlc Tabela(
-        LeituraStatusPlc leitura = LeituraStatusPlc.PorBit,
-        IEnumerable<PontoPlc>? pontos = null,
-        IEnumerable<StatusPlc>? status = null) =>
-        new("Teste", leitura, pontos ?? [Status], status ?? [Falha, Falta, Operando]);
+    private static TabelaPlc Tabela(params LinhaPlc[] linhas) => new("Teste", 15000, linhas);
+
+    private static string Erro(params LinhaPlc[] linhas) =>
+        Assert.Throws<ArgumentException>(() => Tabela(linhas)).Message;
 
     // ---------------------------------------------------------------
     // Tabela padrão
@@ -26,183 +28,57 @@ public class TabelaPlcTests
     {
         var tabela = TabelaPlcPadrao.SanmartinWeihenstephan();
 
-        Assert.Equal(LeituraStatusPlc.PorBit, tabela.LeituraStatus);
-        Assert.Equal(8, tabela.Ponto(DadoPlc.Status)!.Byte);
-        Assert.Equal(52, tabela.Ponto(DadoPlc.ContadorProducao)!.Byte);
-        Assert.Equal(28, tabela.Ponto(DadoPlc.CodigoFalha)!.Byte);
-        Assert.Equal(TipoDadoPlc.Real, tabela.Ponto(DadoPlc.VelocidadeAtual)!.Tipo);
-        Assert.False(tabela.Le(DadoPlc.ContadorRefugo));
-        Assert.Equal(14, tabela.Status.Count);
+        Assert.Equal(15000, tabela.NumeroDb);
+        Assert.Equal(18, tabela.Linhas.Count);
+        Assert.Equal(14, tabela.Linhas.Count(l => l.Tipo == TipoDadoPlc.Bool));
+        Assert.Equal(52, tabela.Linha(UsoPlc.Producao)!.Byte);
+        Assert.Equal(28, tabela.Linha(UsoPlc.CodigoFalha)!.Byte);
+        Assert.Equal(TipoDadoPlc.Real, tabela.Linha(UsoPlc.VelocidadeAtual)!.Tipo);
+        Assert.Equal(20, tabela.Linha(UsoPlc.VelocidadeNominal)!.Byte);
+        Assert.False(tabela.Le(UsoPlc.Refugo));
         Assert.Equal(56, tabela.BytesNecessarios);
+        Assert.All(tabela.Linhas, l => Assert.True(l.Obrigatorio));
     }
 
     [Fact]
     public void TabelaPadrao_DeixaParadaPreparadaEOciosaParaOUsuarioDefinir()
     {
-        var semClassificacao = TabelaPlcPadrao.SanmartinWeihenstephan().StatusSemClassificacao;
+        var semUso = TabelaPlcPadrao.SanmartinWeihenstephan().LinhasSemUso;
 
-        Assert.Equal(new[] { "Parada", "Preparada", "Ociosa" }, semClassificacao.Select(s => s.Texto));
+        Assert.Equal(new[] { "Parada", "Preparada", "Ociosa" }, semUso.Select(l => l.Texto));
     }
 
     [Theory]
-    [InlineData(128, "Operando", ContaComoPlc.Rodando)]
-    [InlineData(2, "Partindo", ContaComoPlc.Rodando)]
-    [InlineData(256, "Parando", ContaComoPlc.Rodando)]
-    [InlineData(8, "Falta de produto", ContaComoPlc.ParadaExterna)]
-    [InlineData(16, "Acúmulo na saída", ContaComoPlc.ParadaExterna)]
-    [InlineData(2048, "Falha externa", ContaComoPlc.ParadaExterna)]
-    [InlineData(1024, "Falha do equipamento", ContaComoPlc.ParadaInterna)]
-    [InlineData(4096, "Emergência", ContaComoPlc.ParadaInterna)]
-    [InlineData(512, "Abortando", ContaComoPlc.ParadaInterna)]
-    public void TabelaPadrao_ClassificaCadaEstadoDoPlc(long valor, string texto, ContaComoPlc contaComo)
+    [InlineData("Operando", "11.7", UsoPlc.Rodando)]
+    [InlineData("Partindo", "11.1", UsoPlc.Rodando)]
+    [InlineData("Parando", "10.0", UsoPlc.Rodando)]
+    [InlineData("Falta de produto", "11.3", UsoPlc.ParadaExterna)]
+    [InlineData("Acúmulo na saída", "11.4", UsoPlc.ParadaExterna)]
+    [InlineData("Falha externa", "10.3", UsoPlc.ParadaExterna)]
+    [InlineData("Falha do equipamento", "10.2", UsoPlc.ParadaInterna)]
+    [InlineData("Emergência", "10.4", UsoPlc.ParadaInterna)]
+    [InlineData("Abortando", "10.1", UsoPlc.ParadaInterna)]
+    public void TabelaPadrao_TemCadaSinalNoEnderecoECOmOUso(string texto, string endereco, UsoPlc uso)
     {
-        var status = ClassificadorStatusPlc.Classificar(TabelaPlcPadrao.SanmartinWeihenstephan(), valor);
+        var linha = TabelaPlcPadrao.SanmartinWeihenstephan().Linhas.Single(l => l.Texto == texto);
 
-        Assert.NotNull(status);
-        Assert.Equal(texto, status.Texto);
-        Assert.Equal(contaComo, status.ContaComo);
+        Assert.Equal(endereco, linha.Endereco);
+        Assert.Equal(uso, linha.Uso);
+    }
+
+    /// <summary>Ordem = prioridade: as falhas vêm antes dos sinais de rodando.</summary>
+    [Fact]
+    public void TabelaPadrao_TemAsFalhasAcimaDeOperando()
+    {
+        var textos = TabelaPlcPadrao.SanmartinWeihenstephan().Linhas.Select(l => l.Texto).ToList();
+
+        Assert.True(textos.IndexOf("Emergência") < textos.IndexOf("Falta de produto"));
+        Assert.True(textos.IndexOf("Falta de produto") < textos.IndexOf("Operando"));
     }
 
     // ---------------------------------------------------------------
-    // Classificação
+    // Linha
     // ---------------------------------------------------------------
-
-    [Fact]
-    public void PorBit_ComDoisBitsLigados_ValeAPrimeiraLinhaDaTabela()
-    {
-        // Falha (1024) vem antes de Operando (128) na tabela: a falha decide.
-        var status = ClassificadorStatusPlc.Classificar(Tabela(), 1024 + 128);
-
-        Assert.Equal("Falha do equipamento", status!.Texto);
-    }
-
-    [Theory]
-    [InlineData(0)]      // PLC recém-ligado: nenhuma condição ativa
-    [InlineData(8192)]   // bit que a tabela não conhece
-    public void PorBit_ValorForaDaTabela_DevolveNulo(long valor)
-    {
-        Assert.Null(ClassificadorStatusPlc.Classificar(Tabela(), valor));
-    }
-
-    [Fact]
-    public void PorValor_ComparaPorIgualdade_ENaoPorBit()
-    {
-        var tabela = Tabela(LeituraStatusPlc.PorValor, status:
-        [
-            new StatusPlc(1, "Rodando", ContaComoPlc.Rodando),
-            new StatusPlc(2, "Parada", ContaComoPlc.ParadaInterna),
-            new StatusPlc(3, "Sem produto", ContaComoPlc.ParadaExterna)
-        ]);
-
-        // 3 tem os bits de 1 e de 2 ligados: por valor, é só o "Sem produto".
-        Assert.Equal("Sem produto", ClassificadorStatusPlc.Classificar(tabela, 3)!.Texto);
-        Assert.Null(ClassificadorStatusPlc.Classificar(tabela, 4));
-    }
-
-    [Fact]
-    public void PorValor_AceitaZeroComoStatus()
-    {
-        var tabela = Tabela(LeituraStatusPlc.PorValor, status:
-        [
-            new StatusPlc(0, "Parada", ContaComoPlc.ParadaInterna),
-            new StatusPlc(1, "Rodando", ContaComoPlc.Rodando)
-        ]);
-
-        Assert.Equal("Parada", ClassificadorStatusPlc.Classificar(tabela, 0)!.Texto);
-    }
-
-    [Theory]
-    [InlineData(ContaComoPlc.ParadaInterna, TipoParada.Interna)]
-    [InlineData(ContaComoPlc.ParadaExterna, TipoParada.Externa)]
-    [InlineData(ContaComoPlc.ParadaProgramada, TipoParada.Planejada)]
-    public void Status_DeParada_TemOTipoDeParadaDoOee(ContaComoPlc contaComo, TipoParada esperado)
-    {
-        Assert.Equal(esperado, new StatusPlc(1, "x", contaComo).TipoParada);
-    }
-
-    [Fact]
-    public void Status_RodandoOuSemClassificacao_NaoTemTipoDeParada()
-    {
-        Assert.Null(new StatusPlc(1, "x", ContaComoPlc.Rodando).TipoParada);
-        Assert.Null(new StatusPlc(1, "x", null).TipoParada);
-    }
-
-    // ---------------------------------------------------------------
-    // Validação dos dados
-    // ---------------------------------------------------------------
-
-    [Fact]
-    public void SemODadoStatus_Rejeita()
-    {
-        var erro = Assert.Throws<ArgumentException>(() =>
-            Tabela(pontos: [new PontoPlc(DadoPlc.ContadorProducao, TipoDadoPlc.UDInt, 52)]));
-
-        Assert.Contains("Status", erro.Message);
-    }
-
-    [Fact]
-    public void DadoRepetido_Rejeita()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            Tabela(pontos: [Status, new PontoPlc(DadoPlc.Status, TipoDadoPlc.UDInt, 12)]));
-    }
-
-    [Fact]
-    public void EnderecoNegativo_Rejeita()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            Tabela(pontos: [new PontoPlc(DadoPlc.Status, TipoDadoPlc.UDInt, -1)]));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData(-1)]
-    [InlineData(8)]
-    public void Bool_SemBitValido_Rejeita(int? bit)
-    {
-        Assert.Throws<ArgumentException>(() =>
-            Tabela(pontos: [new PontoPlc(DadoPlc.Status, TipoDadoPlc.Bool, 0, bit)]));
-    }
-
-    [Fact]
-    public void Bool_ComBitDeZeroASete_Aceita()
-    {
-        var tabela = Tabela(LeituraStatusPlc.PorValor,
-            pontos: [new PontoPlc(DadoPlc.Status, TipoDadoPlc.Bool, 0, 7)],
-            status: [new StatusPlc(1, "Rodando", ContaComoPlc.Rodando), new StatusPlc(0, "Parada", ContaComoPlc.ParadaInterna)]);
-
-        Assert.Equal(7, tabela.Ponto(DadoPlc.Status)!.Bit);
-    }
-
-    [Fact]
-    public void TipoQueNaoEBool_ComBit_Rejeita()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            Tabela(pontos: [new PontoPlc(DadoPlc.Status, TipoDadoPlc.UDInt, 8, 0)]));
-    }
-
-    [Theory]
-    [InlineData(DadoPlc.Status)]
-    [InlineData(DadoPlc.ContadorProducao)]
-    [InlineData(DadoPlc.ContadorRefugo)]
-    [InlineData(DadoPlc.CodigoFalha)]
-    public void DadoInteiro_ComoReal_Rejeita(DadoPlc dado)
-    {
-        var pontos = dado == DadoPlc.Status
-            ? new[] { new PontoPlc(DadoPlc.Status, TipoDadoPlc.Real, 8) }
-            : new[] { Status, new PontoPlc(dado, TipoDadoPlc.Real, 52) };
-
-        Assert.Throws<ArgumentException>(() => Tabela(pontos: pontos));
-    }
-
-    [Theory]
-    [InlineData(DadoPlc.ContadorProducao)]
-    [InlineData(DadoPlc.VelocidadeAtual)]
-    public void ContadorOuVelocidade_ComoBool_Rejeita(DadoPlc dado)
-    {
-        Assert.Throws<ArgumentException>(() =>
-            Tabela(pontos: [Status, new PontoPlc(dado, TipoDadoPlc.Bool, 52, 0)]));
-    }
 
     [Theory]
     [InlineData(TipoDadoPlc.Bool, 1)]
@@ -211,80 +87,245 @@ public class TabelaPlcTests
     [InlineData(TipoDadoPlc.DInt, 4)]
     [InlineData(TipoDadoPlc.UDInt, 4)]
     [InlineData(TipoDadoPlc.Real, 4)]
-    public void Ponto_SabeQuantosBytesOcupa(TipoDadoPlc tipo, int tamanho)
+    public void Linha_TamanhoDeCadaTipo(TipoDadoPlc tipo, int bytes)
     {
-        Assert.Equal(tamanho, new PontoPlc(DadoPlc.VelocidadeAtual, tipo, 0).Tamanho);
+        Assert.Equal(bytes, new LinhaPlc("x", true, tipo, 0).Tamanho);
+    }
+
+    [Fact]
+    public void Linha_EnderecoComoSeEscreveNaTela()
+    {
+        Assert.Equal("11.7", Operando.Endereco);
+        Assert.Equal("52", Producao.Endereco);
+    }
+
+    [Theory]
+    [InlineData(UsoPlc.ParadaInterna, TipoParada.Interna)]
+    [InlineData(UsoPlc.ParadaExterna, TipoParada.Externa)]
+    [InlineData(UsoPlc.ParadaProgramada, TipoParada.Planejada)]
+    public void Linha_DeParada_TemOTipoDeParadaDoOee(UsoPlc uso, TipoParada tipo)
+    {
+        var linha = Falha with { Uso = uso };
+
+        Assert.True(linha.EhSituacao);
+        Assert.Equal(tipo, linha.TipoParada);
+    }
+
+    [Fact]
+    public void Linha_QueNaoEParada_NaoTemTipoDeParada()
+    {
+        Assert.True(Operando.EhSituacao);
+        Assert.Null(Operando.TipoParada);
+        Assert.False(Producao.EhSituacao);
+        Assert.Null(Producao.TipoParada);
+        Assert.False((Falha with { Uso = null }).EhSituacao);
+    }
+
+    /// <summary>
+    /// "Obrigatório" desmarcado só deixa de fora o campo extra. O que entra no cálculo é sempre
+    /// coletado, marcado ou não.
+    /// </summary>
+    [Fact]
+    public void Linha_SoOCampoExtraNaoObrigatorioEOpcional()
+    {
+        Assert.True(Agua.Opcional);
+        Assert.False(Energia.Opcional);                             // extra, mas obrigatório
+        Assert.False((Producao with { Obrigatorio = false }).Opcional);
+        Assert.False((Operando with { Obrigatorio = false }).Opcional);
+        Assert.False((Falha with { Obrigatorio = false, Uso = null }).Opcional);
     }
 
     // ---------------------------------------------------------------
-    // Validação dos status
+    // Validação
     // ---------------------------------------------------------------
 
     [Fact]
-    public void SemNome_Rejeita()
+    public void TabelaValida_GuardaAsLinhasNaOrdemInformada()
     {
-        Assert.Throws<ArgumentException>(() =>
-            new TabelaPlc("  ", LeituraStatusPlc.PorBit, [Status], [Operando]));
+        var tabela = Tabela(Falha, Falta, Operando, Producao, Agua);
+
+        Assert.Equal("Teste", tabela.Nome);
+        Assert.Equal(new[] { Falha, Falta, Operando, Producao, Agua }, tabela.Linhas);
+        Assert.Empty(tabela.LinhasSemUso);
+        Assert.Equal(64, tabela.BytesNecessarios);
     }
 
     [Fact]
-    public void SemNenhumStatus_Rejeita()
+    public void NomeETexto_SaoAparados()
     {
-        Assert.Throws<ArgumentException>(() => Tabela(status: []));
+        var tabela = new TabelaPlc("  Enchedora  ", 10, [Operando with { Texto = "  Operando  " }]);
+
+        Assert.Equal("Enchedora", tabela.Nome);
+        Assert.Equal("Operando", tabela.Linhas[0].Texto);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void SemNome_ERecusada(string nome)
+    {
+        Assert.Throws<ArgumentException>(() => new TabelaPlc(nome, 15000, [Operando]));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void DbMenorQue1_ERecusado(int db)
+    {
+        var erro = Assert.Throws<ArgumentException>(() => new TabelaPlc("Teste", db, [Operando]));
+
+        Assert.Contains("DB", erro.Message);
     }
 
     [Fact]
-    public void SemNenhumStatusRodando_Rejeita()
+    public void SemLinhas_ERecusada()
     {
-        var erro = Assert.Throws<ArgumentException>(() => Tabela(status: [Falha, Falta]));
-
-        Assert.Contains("Rodando", erro.Message);
+        Assert.Contains("pelo menos uma linha", Erro());
     }
 
     [Fact]
-    public void ValorRepetido_Rejeita()
+    public void SemNenhumaLinhaRodando_ERecusada()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Tabela(status: [Operando, new StatusPlc(128, "Outro", ContaComoPlc.ParadaInterna)]));
+        Assert.Contains("Rodando", Erro(Falha, Falta, Producao));
     }
 
     [Fact]
-    public void TextoRepetido_Rejeita_SemDiferenciarMaiusculas()
+    public void LinhaSemTexto_ERecusada()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Tabela(status: [Operando, new StatusPlc(1, "OPERANDO", ContaComoPlc.ParadaInterna)]));
+        Assert.Contains("sem texto", Erro(Operando, Falha with { Texto = "  " }));
     }
 
     [Fact]
-    public void TextoVazio_Rejeita()
+    public void TextoComMaisDe28Caracteres_ERecusado()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Tabela(status: [Operando, new StatusPlc(1, "   ", ContaComoPlc.ParadaInterna)]));
+        Assert.Contains("28", Erro(Operando, Falha with { Texto = new string('x', 29) }));
+        _ = Tabela(Operando, Falha with { Texto = new string('x', 28) });
     }
 
     [Fact]
-    public void TextoMaiorQueOMotivoDeParada_Rejeita()
+    public void TextoRepetido_ERecusado_SemDiferenciarMaiusculas()
     {
-        var texto = new string('x', TabelaPlc.TamanhoMaximoTexto + 1);
-
-        Assert.Throws<ArgumentException>(() =>
-            Tabela(status: [Operando, new StatusPlc(1, texto, ContaComoPlc.ParadaInterna)]));
+        Assert.Contains("mais de uma linha", Erro(Operando, Falta, Falha with { Texto = "FALTA DE PRODUTO" }));
     }
 
     [Fact]
-    public void PorBit_ComValorZero_Rejeita()
+    public void EnderecoNegativo_ERecusado()
     {
-        Assert.Throws<ArgumentException>(() =>
-            Tabela(status: [Operando, new StatusPlc(0, "Zero", ContaComoPlc.ParadaInterna)]));
+        Assert.Contains("negativo", Erro(Operando, Producao with { Byte = -1 }));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(-1)]
+    [InlineData(8)]
+    public void Bool_PrecisaDeBitDe0A7(int? bit)
+    {
+        Assert.Contains("Bool", Erro(Operando with { Bit = bit }));
     }
 
     [Fact]
-    public void TextoENome_SaoGuardadosSemEspacosNasPontas()
+    public void QuemNaoEBool_NaoTemBit()
     {
-        var tabela = new TabelaPlc("  Minha tabela ", LeituraStatusPlc.PorBit, [Status],
-            [new StatusPlc(128, "  Operando ", ContaComoPlc.Rodando)]);
+        Assert.Contains("sem bit", Erro(Operando, Producao with { Bit = 0 }));
+    }
 
-        Assert.Equal("Minha tabela", tabela.Nome);
-        Assert.Equal("Operando", tabela.Status[0].Texto);
+    [Theory]
+    [InlineData(UsoPlc.Rodando)]
+    [InlineData(UsoPlc.ParadaInterna)]
+    [InlineData(UsoPlc.ParadaExterna)]
+    [InlineData(UsoPlc.ParadaProgramada)]
+    public void SinalDeSituacao_PrecisaSerBool(UsoPlc uso)
+    {
+        Assert.Contains("Bool", Erro(Operando, new LinhaPlc("Estado", true, TipoDadoPlc.UDInt, 8, null, uso)));
+    }
+
+    [Theory]
+    [InlineData(UsoPlc.Producao, TipoDadoPlc.Real)]
+    [InlineData(UsoPlc.Refugo, TipoDadoPlc.Real)]
+    public void Contador_PrecisaSerInteiro(UsoPlc uso, TipoDadoPlc tipo)
+    {
+        Assert.Contains("inteiro", Erro(Operando, new LinhaPlc("Contador", true, tipo, 52, null, uso)));
+    }
+
+    [Fact]
+    public void Contador_NaoPodeSerBool()
+    {
+        Assert.Contains("inteiro", Erro(Operando, new LinhaPlc("Contador", true, TipoDadoPlc.Bool, 52, 0, UsoPlc.Producao)));
+    }
+
+    [Fact]
+    public void Velocidade_NaoPodeSerBool_ECodigoDeFalhaNaoPodeSerReal()
+    {
+        Assert.Contains("velocidade", Erro(Operando, new LinhaPlc("Vel", true, TipoDadoPlc.Bool, 12, 0, UsoPlc.VelocidadeAtual)));
+        Assert.Contains("código de falha", Erro(Operando, new LinhaPlc("Cod", true, TipoDadoPlc.Real, 28, null, UsoPlc.CodigoFalha)));
+    }
+
+    [Theory]
+    [InlineData(UsoPlc.Producao, TipoDadoPlc.UDInt)]
+    [InlineData(UsoPlc.Refugo, TipoDadoPlc.UDInt)]
+    [InlineData(UsoPlc.VelocidadeAtual, TipoDadoPlc.Real)]
+    [InlineData(UsoPlc.VelocidadeNominal, TipoDadoPlc.Real)]
+    [InlineData(UsoPlc.CodigoFalha, TipoDadoPlc.UDInt)]
+    public void UsoQueSoPodeAparecerUmaVez_NaoRepete(UsoPlc uso, TipoDadoPlc tipo)
+    {
+        var erro = Erro(
+            Operando,
+            new LinhaPlc("Primeira", true, tipo, 52, null, uso),
+            new LinhaPlc("Segunda", true, tipo, 56, null, uso));
+
+        Assert.Contains("Primeira", erro);
+        Assert.Contains("Segunda", erro);
+    }
+
+    /// <summary>Situação e campos extras podem ter quantas linhas o usuário quiser.</summary>
+    [Fact]
+    public void SinaisECamposExtras_PodemRepetirOUso()
+    {
+        var tabela = Tabela(Falha, Falha with { Texto = "Emergência", Bit = 4 }, Operando, Operando with { Texto = "Partindo", Bit = 1 }, Agua, Soda, Energia);
+
+        Assert.Equal(7, tabela.Linhas.Count);
+    }
+
+    /// <summary>Linha sem "usar como" pode ser guardada (o usuário termina depois); só não inicia medição.</summary>
+    [Fact]
+    public void LinhaSemUso_PodeSerGuardada_EApareceEmLinhasSemUso()
+    {
+        var tabela = Tabela(Operando, Falha with { Uso = null }, new LinhaPlc("A definir", true, TipoDadoPlc.Real, 80));
+
+        Assert.Equal(new[] { "Falha do equipamento", "A definir" }, tabela.LinhasSemUso.Select(l => l.Texto));
+    }
+
+    // ---------------------------------------------------------------
+    // Para a medição
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public void ParaMedicao_SemEscolherNada_TiraSoOsCamposOpcionais()
+    {
+        var medicao = Tabela(Falha, Operando, Producao, Agua, Soda, Energia).ParaMedicao(null);
+
+        Assert.Equal(new[] { Falha, Operando, Producao, Energia }, medicao.Linhas);
+        Assert.Equal(15000, medicao.NumeroDb);
+    }
+
+    [Fact]
+    public void ParaMedicao_LevaOsOpcionaisEscolhidos_NaOrdemDaTabela_SemDiferenciarMaiusculas()
+    {
+        var medicao = Tabela(Falha, Operando, Agua, Soda).ParaMedicao(["soda", " CONSUMO DE ÁGUA "]);
+
+        Assert.Equal(new[] { Falha, Operando, Agua, Soda }, medicao.Linhas);
+    }
+
+    [Theory]
+    [InlineData("CO2")]            // não existe
+    [InlineData("Energia")]        // extra, mas obrigatório: não é de escolher
+    [InlineData("Operando")]       // não é campo extra
+    public void ParaMedicao_EscolhaQueNaoECampoOpcional_ERecusada(string texto)
+    {
+        var tabela = Tabela(Falha, Operando, Agua, Energia);
+
+        var erro = Assert.Throws<ArgumentException>(() => tabela.ParaMedicao([texto]));
+
+        Assert.Contains(texto, erro.Message);
     }
 }

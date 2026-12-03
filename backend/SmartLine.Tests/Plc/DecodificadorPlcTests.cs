@@ -9,11 +9,19 @@ namespace SmartLine.Tests.Plc;
 /// </summary>
 public class DecodificadorPlcTests
 {
-    private static readonly DateTime Agora = new(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc);
-    private static readonly StatusPlc[] UmStatus = [new StatusPlc(1, "Rodando", ContaComoPlc.Rodando)];
+    private static readonly DateTime Agora = new(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
 
-    private static TabelaPlc Tabela(params PontoPlc[] pontos) =>
-        new("Teste", LeituraStatusPlc.PorValor, pontos, UmStatus);
+    // Toda tabela precisa de um sinal de rodando; fica no byte 0, fora do caminho dos testes.
+    private static readonly LinhaPlc Rodando = new("Rodando", true, TipoDadoPlc.Bool, 0, 0, UsoPlc.Rodando);
+
+    private static TabelaPlc Tabela(params LinhaPlc[] linhas) => new("Teste", 100, [Rodando, .. linhas]);
+
+    private static LinhaPlc Extra(TipoDadoPlc tipo, int @byte, int? bit = null) =>
+        new("Extra", true, tipo, @byte, bit, UsoPlc.SoMostrar);
+
+    /// <summary>Decodifica e devolve o valor da linha "Extra" (a segunda da tabela).</summary>
+    private static double ValorExtra(TipoDadoPlc tipo, int @byte, byte[] bloco, int? bit = null) =>
+        DecodificadorPlc.Decodificar(Tabela(Extra(tipo, @byte, bit)), bloco, 0, Agora).Valores[1];
 
     private static void UDInt(byte[] bloco, int posicao, uint valor) =>
         BinaryPrimitives.WriteUInt32BigEndian(bloco.AsSpan(posicao, 4), valor);
@@ -26,32 +34,124 @@ public class DecodificadorPlcTests
     // ---------------------------------------------------------------
 
     [Fact]
-    public void TabelaPadrao_LeOTrechoDoByte8Ao56()
+    public void TabelaPadrao_LeOTrechoDoByte10Ao56()
     {
-        Assert.Equal((8, 48), DecodificadorPlc.Faixa(TabelaPlcPadrao.SanmartinWeihenstephan()));
+        Assert.Equal((10, 46), DecodificadorPlc.Faixa(TabelaPlcPadrao.SanmartinWeihenstephan()));
     }
 
+    /// <summary>
+    /// O bloco é montado como o PLC faz — o estado é um UDInt no byte 8 — e a tabela lê os
+    /// mesmos bytes como sinais Bool. É a prova de que os endereços de bit da tabela padrão
+    /// batem com os valores do bloco (128 = operando → 11.7).
+    /// </summary>
     [Fact]
     public void TabelaPadrao_DecodificaCadaDadoDoEnderecoCerto()
     {
         var tabela = TabelaPlcPadrao.SanmartinWeihenstephan();
         var db = new byte[88]; // o DB inteiro da paletizadora
-        UDInt(db, 8, 128);     // status: Operando
+        UDInt(db, 8, 128);     // estado: Operando
         Real(db, 12, 18.5f);   // velocidade atual
-        Real(db, 20, 20f);     // velocidade nominal
+        Real(db, 20, 20f);     // velocidade de projeto
         UDInt(db, 28, 4201);   // código de falha
-        UDInt(db, 52, 123456); // contador de paletes
+        UDInt(db, 52, 123456); // total de paletes
 
         var (inicio, tamanho) = DecodificadorPlc.Faixa(tabela);
         var amostra = DecodificadorPlc.Decodificar(tabela, db.AsSpan(inicio, tamanho), inicio, Agora);
 
         Assert.Equal(Agora, amostra.TimestampUtc);
-        Assert.Equal(128, amostra.Status);
+        Assert.Equal("Operando", amostra.Situacao!.Texto);
         Assert.Equal(123456, amostra.ContadorProducao);
         Assert.Equal(4201, amostra.CodigoFalha);
         Assert.Equal(18.5, amostra.VelocidadeAtual);
         Assert.Equal(20, amostra.VelocidadeNominal);
         Assert.Null(amostra.ContadorRefugo); // a tabela padrão não lê refugo
+        Assert.Equal(tabela.Linhas.Count, amostra.Valores.Count);
+    }
+
+    /// <summary>Cada valor que a FC do PLC move para o estado acende o sinal certo da tabela padrão.</summary>
+    [Theory]
+    [InlineData(1u, "Parada")]
+    [InlineData(2u, "Partindo")]
+    [InlineData(4u, "Preparada")]
+    [InlineData(8u, "Falta de produto")]
+    [InlineData(16u, "Acúmulo na saída")]
+    [InlineData(32u, "Falta na linha ramificada")]
+    [InlineData(64u, "Acúmulo na linha ramificada")]
+    [InlineData(128u, "Operando")]
+    [InlineData(256u, "Parando")]
+    [InlineData(512u, "Abortando")]
+    [InlineData(1024u, "Falha do equipamento")]
+    [InlineData(2048u, "Falha externa")]
+    [InlineData(4096u, "Emergência")]
+    [InlineData(32768u, "Ociosa")]
+    public void TabelaPadrao_CadaEstadoDoBlocoAcendeOSinalCerto(uint estado, string texto)
+    {
+        var tabela = TabelaPlcPadrao.SanmartinWeihenstephan();
+        var db = new byte[88];
+        UDInt(db, 8, estado);
+
+        var amostra = DecodificadorPlc.Decodificar(tabela, db, 0, Agora);
+
+        // Só o sinal esperado liga. (Não dá para olhar a Situacao: Parada, Preparada e Ociosa
+        // ainda não têm "usar como" na tabela padrão.)
+        var ligados = tabela.Linhas
+            .Where((l, i) => l.Tipo == TipoDadoPlc.Bool && amostra.Valores[i] != 0)
+            .Select(l => l.Texto);
+        Assert.Equal(new[] { texto }, ligados);
+    }
+
+    // ---------------------------------------------------------------
+    // Situação
+    // ---------------------------------------------------------------
+
+    private static readonly TabelaPlc Sinais = new("Sinais", 100,
+    [
+        new LinhaPlc("Falha", true, TipoDadoPlc.Bool, 0, 2, UsoPlc.ParadaInterna),
+        new LinhaPlc("Falta", true, TipoDadoPlc.Bool, 0, 1, UsoPlc.ParadaExterna),
+        new LinhaPlc("Operando", true, TipoDadoPlc.Bool, 0, 0, UsoPlc.Rodando),
+        new LinhaPlc("Porta aberta", true, TipoDadoPlc.Bool, 0, 7, UsoPlc.SoMostrar)
+    ]);
+
+    [Fact]
+    public void ComMaisDeUmSinalLigado_ValeOQueEstaMaisAcimaNaTabela()
+    {
+        var amostra = DecodificadorPlc.Decodificar(Sinais, [0b0000_0111], 0, Agora);
+
+        Assert.Equal("Falha", amostra.Situacao!.Texto);
+    }
+
+    [Fact]
+    public void SemNenhumSinalLigado_ASituacaoVemNula()
+    {
+        var amostra = DecodificadorPlc.Decodificar(Sinais, [0b0000_0000], 0, Agora);
+
+        Assert.Null(amostra.Situacao);
+    }
+
+    /// <summary>Um Bool que é só campo extra não é situação, mesmo ligado.</summary>
+    [Fact]
+    public void BoolQueNaoESinalDeSituacao_NaoViraSituacao()
+    {
+        var amostra = DecodificadorPlc.Decodificar(Sinais, [0b1000_0000], 0, Agora);
+
+        Assert.Null(amostra.Situacao);
+        Assert.Equal(new double[] { 0, 0, 0, 1 }, amostra.Valores.ToArray());
+    }
+
+    /// <summary>Linha ainda sem "usar como" é lida (aparece no testar leitura), mas não é situação.</summary>
+    [Fact]
+    public void LinhaSemUso_ELida_MasNaoESituacao()
+    {
+        var tabela = new TabelaPlc("Teste", 100,
+        [
+            new LinhaPlc("Ociosa", true, TipoDadoPlc.Bool, 0, 1, null),
+            new LinhaPlc("Operando", true, TipoDadoPlc.Bool, 0, 0, UsoPlc.Rodando)
+        ]);
+
+        var amostra = DecodificadorPlc.Decodificar(tabela, [0b0000_0010], 0, Agora);
+
+        Assert.Null(amostra.Situacao);
+        Assert.Equal(new double[] { 1, 0 }, amostra.Valores.ToArray());
     }
 
     // ---------------------------------------------------------------
@@ -65,121 +165,120 @@ public class DecodificadorPlcTests
     [Fact]
     public void UDInt_ELidoEmBigEndian()
     {
-        var amostra = DecodificadorPlc.Decodificar(
-            Tabela(new PontoPlc(DadoPlc.Status, TipoDadoPlc.UDInt, 0)), [0x00, 0x00, 0x00, 0x01], 0, Agora);
-
-        Assert.Equal(1, amostra.Status);
+        Assert.Equal(1, ValorExtra(TipoDadoPlc.UDInt, 1, [0, 0x00, 0x00, 0x00, 0x01]));
     }
 
-    [Fact]
-    public void UDInt_NoTopoDaFaixa_NaoViraNegativo()
-    {
-        var amostra = DecodificadorPlc.Decodificar(
-            Tabela(new PontoPlc(DadoPlc.Status, TipoDadoPlc.UDInt, 0)), [0xFF, 0xFF, 0xFF, 0xFF], 0, Agora);
-
-        Assert.Equal(4_294_967_295, amostra.Status);
-    }
-
-    [Fact]
-    public void DInt_TemSinal()
-    {
-        var amostra = DecodificadorPlc.Decodificar(
-            Tabela(new PontoPlc(DadoPlc.Status, TipoDadoPlc.DInt, 0)), [0xFF, 0xFF, 0xFF, 0xFE], 0, Agora);
-
-        Assert.Equal(-2, amostra.Status);
-    }
-
-    [Fact]
-    public void IntEWord_OcupamDoisBytes_ComESemSinal()
-    {
-        byte[] bloco = [0xFF, 0xFE, 0xFF, 0xFE];
-        var tabela = Tabela(
-            new PontoPlc(DadoPlc.Status, TipoDadoPlc.Int, 0),
-            new PontoPlc(DadoPlc.ContadorProducao, TipoDadoPlc.Word, 2));
-
-        var amostra = DecodificadorPlc.Decodificar(tabela, bloco, 0, Agora);
-
-        Assert.Equal(-2, amostra.Status);
-        Assert.Equal(65534, amostra.ContadorProducao);
-    }
-
+    /// <summary>Acima de 2.147.483.647 um inteiro com sinal viraria negativo; e nada se perde no caminho.</summary>
     [Theory]
-    [InlineData(0, 1)]
-    [InlineData(2, 1)]
-    [InlineData(1, 0)]
-    [InlineData(7, 0)]
-    public void Bool_LeOBitDoByte(int bit, long esperado)
+    [InlineData(4_000_000_000u)]
+    [InlineData(16_777_217u)] // o primeiro inteiro que não cabe num float
+    [InlineData(uint.MaxValue)]
+    public void UDInt_Grande_ChegaExato(uint valor)
     {
-        // 0000 0101: bits 0 e 2 ligados
-        var amostra = DecodificadorPlc.Decodificar(
-            Tabela(new PontoPlc(DadoPlc.Status, TipoDadoPlc.Bool, 0, bit)), [0b0000_0101], 0, Agora);
+        var bloco = new byte[5];
+        UDInt(bloco, 1, valor);
 
-        Assert.Equal(esperado, amostra.Status);
+        Assert.Equal(valor, ValorExtra(TipoDadoPlc.UDInt, 1, bloco));
     }
 
-    /// <summary>1,0 em IEEE-754 big-endian é 3F 80 00 00.</summary>
+    [Fact]
+    public void Contador_UDIntGrande_ChegaExato()
+    {
+        var bloco = new byte[5];
+        UDInt(bloco, 1, 4_000_000_001u);
+        var tabela = Tabela(new LinhaPlc("Produção", true, TipoDadoPlc.UDInt, 1, null, UsoPlc.Producao));
+
+        Assert.Equal(4_000_000_001L, DecodificadorPlc.Decodificar(tabela, bloco, 0, Agora).ContadorProducao);
+    }
+
+    [Fact]
+    public void DInt_AceitaNegativo()
+    {
+        Assert.Equal(-2, ValorExtra(TipoDadoPlc.DInt, 1, [0, 0xFF, 0xFF, 0xFF, 0xFE]));
+    }
+
+    [Fact]
+    public void Int_TemDoisBytesComSinal()
+    {
+        Assert.Equal(-2, ValorExtra(TipoDadoPlc.Int, 1, [0, 0xFF, 0xFE]));
+    }
+
+    [Fact]
+    public void Word_TemDoisBytesSemSinal()
+    {
+        Assert.Equal(65534, ValorExtra(TipoDadoPlc.Word, 1, [0, 0xFF, 0xFE]));
+    }
+
     [Fact]
     public void Real_ELidoEmBigEndian()
     {
-        byte[] bloco = [0x01, 0x00, 0x3F, 0x80, 0x00, 0x00];
-        var tabela = Tabela(
-            new PontoPlc(DadoPlc.Status, TipoDadoPlc.Int, 0),
-            new PontoPlc(DadoPlc.VelocidadeAtual, TipoDadoPlc.Real, 2));
+        var bloco = new byte[5];
+        Real(bloco, 1, 12.25f);
 
-        Assert.Equal(1.0, DecodificadorPlc.Decodificar(tabela, bloco, 0, Agora).VelocidadeAtual);
+        Assert.Equal(12.25, ValorExtra(TipoDadoPlc.Real, 1, bloco));
     }
 
-    [Fact]
-    public void Velocidade_TambemPodeSerInteira()
+    [Theory]
+    [InlineData(0, 1.0)]
+    [InlineData(1, 0.0)]
+    [InlineData(3, 1.0)]
+    [InlineData(7, 0.0)]
+    public void Bool_LeOBitPedido(int bit, double esperado)
     {
-        byte[] bloco = [0x00, 0x01, 0x02, 0x58]; // status 1, velocidade 600
-        var tabela = Tabela(
-            new PontoPlc(DadoPlc.Status, TipoDadoPlc.Int, 0),
-            new PontoPlc(DadoPlc.VelocidadeNominal, TipoDadoPlc.Int, 2));
-
-        Assert.Equal(600, DecodificadorPlc.Decodificar(tabela, bloco, 0, Agora).VelocidadeNominal);
+        // 0b0000_1001: bits 0 e 3 ligados.
+        Assert.Equal(esperado, ValorExtra(TipoDadoPlc.Bool, 1, [0, 0b0000_1001], bit));
     }
 
     // ---------------------------------------------------------------
-    // Trecho lido
+    // Faixa e erros
     // ---------------------------------------------------------------
 
     [Fact]
     public void Faixa_VaiDoMenorEnderecoAoFimDoDadoMaisDistante()
     {
-        var tabela = Tabela(
-            new PontoPlc(DadoPlc.ContadorProducao, TipoDadoPlc.UDInt, 100),
-            new PontoPlc(DadoPlc.Status, TipoDadoPlc.Int, 40));
+        var tabela = new TabelaPlc("Teste", 100,
+        [
+            new LinhaPlc("Operando", true, TipoDadoPlc.Bool, 40, 0, UsoPlc.Rodando),
+            new LinhaPlc("Produção", true, TipoDadoPlc.UDInt, 100, null, UsoPlc.Producao),
+            new LinhaPlc("Nível", true, TipoDadoPlc.Int, 20, null, UsoPlc.SoMostrar)
+        ]);
 
-        Assert.Equal((40, 64), DecodificadorPlc.Faixa(tabela)); // do byte 40 ao 104
+        Assert.Equal((20, 84), DecodificadorPlc.Faixa(tabela));
     }
 
     [Fact]
-    public void BlocoMenorQueONecessario_Rejeita_DizendoQualDadoFicouDeFora()
+    public void BlocoQueComecaNoMeioDoDb_UsaOByteInicial()
     {
-        var tabela = Tabela(
-            new PontoPlc(DadoPlc.Status, TipoDadoPlc.Int, 0),
-            new PontoPlc(DadoPlc.ContadorProducao, TipoDadoPlc.UDInt, 2));
+        var tabela = new TabelaPlc("Teste", 100,
+        [
+            new LinhaPlc("Operando", true, TipoDadoPlc.Bool, 40, 0, UsoPlc.Rodando),
+            new LinhaPlc("Produção", true, TipoDadoPlc.UDInt, 44, null, UsoPlc.Producao)
+        ]);
+        var bloco = new byte[8]; // bytes 40 a 47 do DB
+        bloco[0] = 1;
+        UDInt(bloco, 4, 777);
 
-        var erro = Assert.Throws<ArgumentException>(() => DecodificadorPlc.Decodificar(tabela, new byte[5], 0, Agora));
+        var amostra = DecodificadorPlc.Decodificar(tabela, bloco, 40, Agora);
 
-        Assert.Contains("ContadorProducao", erro.Message);
+        Assert.Equal("Operando", amostra.Situacao!.Texto);
+        Assert.Equal(777, amostra.ContadorProducao);
     }
 
     [Fact]
-    public void BlocoQueComecaDepoisDoDado_Rejeita()
+    public void BlocoCurto_DaErroDizendoQualDadoNaoAlcancou()
     {
-        var tabela = Tabela(new PontoPlc(DadoPlc.Status, TipoDadoPlc.Int, 0));
+        var tabela = Tabela(new LinhaPlc("Produção", true, TipoDadoPlc.UDInt, 52, null, UsoPlc.Producao));
 
-        Assert.Throws<ArgumentException>(() => DecodificadorPlc.Decodificar(tabela, new byte[8], 4, Agora));
+        var erro = Assert.Throws<ArgumentException>(() => DecodificadorPlc.Decodificar(tabela, new byte[10], 0, Agora));
+
+        Assert.Contains("Produção", erro.Message);
     }
 
     [Fact]
-    public void InstanteForaDeUtc_Rejeita()
+    public void InstanteForaDeUtc_ERecusado()
     {
-        var tabela = Tabela(new PontoPlc(DadoPlc.Status, TipoDadoPlc.Int, 0));
-        var local = new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Local);
+        var local = new DateTime(2026, 12, 3, 12, 0, 0, DateTimeKind.Local);
 
-        Assert.Throws<ArgumentException>(() => DecodificadorPlc.Decodificar(tabela, new byte[2], 0, local));
+        Assert.Throws<ArgumentException>(() => DecodificadorPlc.Decodificar(Tabela(), [1], 0, local));
     }
 }

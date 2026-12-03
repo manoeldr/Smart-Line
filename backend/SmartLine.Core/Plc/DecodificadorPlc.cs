@@ -11,12 +11,12 @@ namespace SmartLine.Core.Plc;
 public static class DecodificadorPlc
 {
     /// <summary>
-    /// O trecho do DB que cobre todos os dados da tabela: do menor endereço ao fim do dado
-    /// mais distante. Lido de uma vez, status e contadores vêm do mesmo instante.
+    /// O trecho do DB que cobre todas as linhas da tabela: do menor endereço ao fim do dado
+    /// mais distante. Lido de uma vez, situação e contadores vêm do mesmo instante.
     /// </summary>
     public static (int Inicio, int Tamanho) Faixa(TabelaPlc tabela)
     {
-        var inicio = tabela.Pontos.Min(p => p.Byte);
+        var inicio = tabela.Linhas.Min(l => l.Byte);
         return (inicio, tabela.BytesNecessarios - inicio);
     }
 
@@ -29,53 +29,64 @@ public static class DecodificadorPlc
         if (timestampUtc.Kind != DateTimeKind.Utc)
             throw new ArgumentException("Instante da leitura precisa estar em UTC.", nameof(timestampUtc));
 
-        foreach (var ponto in tabela.Pontos)
+        var valores = new double[tabela.Linhas.Count];
+        for (var i = 0; i < valores.Length; i++)
         {
-            var posicao = ponto.Byte - byteInicial;
-            if (posicao < 0 || posicao + ponto.Tamanho > bloco.Length)
+            var linha = tabela.Linhas[i];
+            var posicao = linha.Byte - byteInicial;
+            if (posicao < 0 || posicao + linha.Tamanho > bloco.Length)
             {
                 throw new ArgumentException(
-                    $"O trecho lido (byte {byteInicial}, {bloco.Length} bytes) não alcança o dado {ponto.Dado} no byte {ponto.Byte}.",
+                    $"O trecho lido (byte {byteInicial}, {bloco.Length} bytes) não alcança \"{linha.Texto}\" no endereço {linha.Endereco}.",
                     nameof(bloco));
             }
+
+            valores[i] = Valor(linha, bloco.Slice(posicao, linha.Tamanho));
+        }
+
+        // Entre os sinais de situação ligados, vale o primeiro na ordem da tabela.
+        LinhaPlc? situacao = null;
+        for (var i = 0; i < valores.Length && situacao is null; i++)
+        {
+            if (tabela.Linhas[i].EhSituacao && valores[i] != 0)
+                situacao = tabela.Linhas[i];
+        }
+
+        double? De(UsoPlc uso)
+        {
+            for (var i = 0; i < valores.Length; i++)
+            {
+                if (tabela.Linhas[i].Uso == uso)
+                    return valores[i];
+            }
+
+            return null;
         }
 
         return new AmostraPlc
         {
             TimestampUtc = timestampUtc,
-            Status = Inteiro(tabela.Ponto(DadoPlc.Status)!, bloco, byteInicial),
-            ContadorProducao = InteiroOuNulo(tabela, DadoPlc.ContadorProducao, bloco, byteInicial),
-            ContadorRefugo = InteiroOuNulo(tabela, DadoPlc.ContadorRefugo, bloco, byteInicial),
-            CodigoFalha = InteiroOuNulo(tabela, DadoPlc.CodigoFalha, bloco, byteInicial),
-            VelocidadeAtual = NumeroOuNulo(tabela, DadoPlc.VelocidadeAtual, bloco, byteInicial),
-            VelocidadeNominal = NumeroOuNulo(tabela, DadoPlc.VelocidadeNominal, bloco, byteInicial)
+            Situacao = situacao,
+            // Inteiros de até 32 bits cabem exatos num double: a conversão de volta não perde nada.
+            ContadorProducao = (long?)De(UsoPlc.Producao),
+            ContadorRefugo = (long?)De(UsoPlc.Refugo),
+            CodigoFalha = (long?)De(UsoPlc.CodigoFalha),
+            VelocidadeAtual = De(UsoPlc.VelocidadeAtual),
+            VelocidadeNominal = De(UsoPlc.VelocidadeNominal),
+            Valores = valores
         };
     }
 
-    private static long? InteiroOuNulo(TabelaPlc tabela, DadoPlc dado, ReadOnlySpan<byte> bloco, int byteInicial) =>
-        tabela.Ponto(dado) is { } ponto ? Inteiro(ponto, bloco, byteInicial) : null;
-
-    private static double? NumeroOuNulo(TabelaPlc tabela, DadoPlc dado, ReadOnlySpan<byte> bloco, int byteInicial) =>
-        tabela.Ponto(dado) is { } ponto ? Numero(ponto, bloco, byteInicial) : null;
-
-    /// <summary>Valor inteiro de um dado (status, contadores, código de falha). A tabela não deixa esses dados serem Real.</summary>
-    private static long Inteiro(PontoPlc ponto, ReadOnlySpan<byte> bloco, int byteInicial)
+    // Cada ramo já sai como double: sem isso o C# unificaria os ramos em float (por causa do
+    // Real) e um UDInt acima de 16.777.216 perderia as unidades.
+    private static double Valor(LinhaPlc linha, ReadOnlySpan<byte> bytes) => linha.Tipo switch
     {
-        var bytes = bloco.Slice(ponto.Byte - byteInicial, ponto.Tamanho);
-        return ponto.Tipo switch
-        {
-            TipoDadoPlc.Bool => (long)((bytes[0] >> ponto.Bit!.Value) & 1),
-            TipoDadoPlc.Int => BinaryPrimitives.ReadInt16BigEndian(bytes),
-            TipoDadoPlc.Word => BinaryPrimitives.ReadUInt16BigEndian(bytes),
-            TipoDadoPlc.DInt => BinaryPrimitives.ReadInt32BigEndian(bytes),
-            TipoDadoPlc.UDInt => BinaryPrimitives.ReadUInt32BigEndian(bytes),
-            _ => throw new ArgumentException($"{ponto.Dado} não pode ser {ponto.Tipo}.", nameof(ponto))
-        };
-    }
-
-    /// <summary>Valor de um dado que aceita casas decimais (velocidades): Real ou qualquer inteiro.</summary>
-    private static double Numero(PontoPlc ponto, ReadOnlySpan<byte> bloco, int byteInicial) =>
-        ponto.Tipo == TipoDadoPlc.Real
-            ? (double)BinaryPrimitives.ReadSingleBigEndian(bloco.Slice(ponto.Byte - byteInicial, ponto.Tamanho))
-            : Inteiro(ponto, bloco, byteInicial);
+        TipoDadoPlc.Bool => (double)((bytes[0] >> linha.Bit!.Value) & 1),
+        TipoDadoPlc.Int => (double)BinaryPrimitives.ReadInt16BigEndian(bytes),
+        TipoDadoPlc.Word => (double)BinaryPrimitives.ReadUInt16BigEndian(bytes),
+        TipoDadoPlc.DInt => (double)BinaryPrimitives.ReadInt32BigEndian(bytes),
+        TipoDadoPlc.UDInt => (double)BinaryPrimitives.ReadUInt32BigEndian(bytes),
+        TipoDadoPlc.Real => (double)BinaryPrimitives.ReadSingleBigEndian(bytes),
+        _ => throw new ArgumentException($"Tipo de dado não reconhecido em \"{linha.Texto}\": {linha.Tipo}.", nameof(linha))
+    };
 }

@@ -14,12 +14,11 @@ public class FontesPlcTests
 {
     private static readonly TabelaPlc Tabela = new(
         "Teste",
-        LeituraStatusPlc.PorBit,
-        [new PontoPlc(DadoPlc.Status, TipoDadoPlc.UDInt, 8)],
-        [new StatusPlc(128, "Operando", ContaComoPlc.Rodando)]);
+        15000,
+        [new LinhaPlc("Operando", true, TipoDadoPlc.Bool, 11, 7, UsoPlc.Rodando)]);
 
-    private static AmostraPlc Amostra(long status) =>
-        new() { TimestampUtc = new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc), Status = status };
+    private static AmostraPlc Amostra(long contador) =>
+        new() { TimestampUtc = new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc), ContadorProducao = contador };
 
     // ---------------------------------------------------------------
     // FonteRoteiro
@@ -30,10 +29,10 @@ public class FontesPlcTests
     {
         await using var fonte = new FonteRoteiro().Responde(Amostra(128)).Falha("cabo solto").Responde(Amostra(8));
 
-        Assert.Equal(128, (await fonte.LerAsync()).Status);
+        Assert.Equal(128, (await fonte.LerAsync()).ContadorProducao);
         var erro = await Assert.ThrowsAsync<PlcIndisponivelException>(() => fonte.LerAsync());
         Assert.Contains("cabo solto", erro.Message);
-        Assert.Equal(8, (await fonte.LerAsync()).Status);
+        Assert.Equal(8, (await fonte.LerAsync()).ContadorProducao);
 
         await Assert.ThrowsAsync<PlcIndisponivelException>(() => fonte.LerAsync()); // roteiro esgotado
         Assert.Equal(4, fonte.Leituras);
