@@ -258,13 +258,13 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("LeituraStatus")
-                        .HasColumnType("INTEGER");
-
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("NumeroDb")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
@@ -274,7 +274,7 @@ namespace SmartLine.Infrastructure.Migrations
                     b.ToTable("TabelasPlc", (string)null);
                 });
 
-            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcDado", b =>
+            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcLinha", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -283,33 +283,10 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Property<int?>("Bit")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("Dado")
-                        .HasColumnType("INTEGER");
-
                     b.Property<int>("Endereco")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("TabelaPlcId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("Tipo")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TabelaPlcId", "Dado")
-                        .IsUnique();
-
-                    b.ToTable("TabelasPlcDados", (string)null);
-                });
-
-            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcStatus", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<int?>("ContaComo")
+                    b.Property<bool>("Obrigatorio")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Ordem")
@@ -323,15 +300,20 @@ namespace SmartLine.Infrastructure.Migrations
                         .HasMaxLength(28)
                         .HasColumnType("TEXT");
 
-                    b.Property<long>("Valor")
+                    b.Property<int>("Tipo")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("Uso")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("Valor")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TabelaPlcId", "Valor")
-                        .IsUnique();
+                    b.HasIndex("TabelaPlcId", "Ordem");
 
-                    b.ToTable("TabelasPlcStatus", (string)null);
+                    b.ToTable("TabelasPlcLinhas", (string)null);
                 });
 
             modelBuilder.Entity("SmartLine.Core.Entities.Global.TextoEntradaWise", b =>
@@ -1141,21 +1123,10 @@ namespace SmartLine.Infrastructure.Migrations
                     b.Navigation("MotivoParada");
                 });
 
-            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcDado", b =>
+            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcLinha", b =>
                 {
                     b.HasOne("SmartLine.Core.Entities.Global.TabelaPlcCadastro", "TabelaPlc")
-                        .WithMany("Dados")
-                        .HasForeignKey("TabelaPlcId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("TabelaPlc");
-                });
-
-            modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcStatus", b =>
-                {
-                    b.HasOne("SmartLine.Core.Entities.Global.TabelaPlcCadastro", "TabelaPlc")
-                        .WithMany("Status")
+                        .WithMany("Linhas")
                         .HasForeignKey("TabelaPlcId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1508,9 +1479,7 @@ namespace SmartLine.Infrastructure.Migrations
 
             modelBuilder.Entity("SmartLine.Core.Entities.Global.TabelaPlcCadastro", b =>
                 {
-                    b.Navigation("Dados");
-
-                    b.Navigation("Status");
+                    b.Navigation("Linhas");
                 });
 
             modelBuilder.Entity("SmartLine.Core.Entities.Tenant.Acompanhamento", b =>
