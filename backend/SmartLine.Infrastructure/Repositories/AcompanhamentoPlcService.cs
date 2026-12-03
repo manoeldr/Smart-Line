@@ -39,7 +39,10 @@ public class AcompanhamentoPlcService : IAcompanhamentoPlcService
             .Include(t => t.Linhas)
             .FirstOrDefaultAsync(t => t.Id == request.TabelaPlcId, cancellationToken);
 
-        var ip = request.Simulado ? "simulador" : EnderecoRede.Normalizar(request.Ip);
+        // Medição simulada: o "IP" é o nome do PLC no simulador (Desenvolvedor → Simulador de PLC).
+        var ip = request.Simulado
+            ? (string.IsNullOrWhiteSpace(request.Ip) ? "simulador" : request.Ip.Trim())
+            : EnderecoRede.Normalizar(request.Ip);
         var cpu = string.IsNullOrWhiteSpace(request.Cpu) ? LimitesColetaPlc.Cpus[0] : request.Cpu.Trim();
 
         var erro = await ValidarAsync(ml, cadastro, request, ip, cpu, cancellationToken);

@@ -74,7 +74,10 @@ public class ColetaPlcController : ControllerBase
         if (cadastro is null)
             return BadRequest(new { mensagem = "Escolha a tabela de PLC." });
 
-        var ip = request.Simulado ? "simulador" : EnderecoRede.Normalizar(request.Ip);
+        // No simulador, o "IP" é o nome do PLC simulado.
+        var ip = request.Simulado
+            ? (string.IsNullOrWhiteSpace(request.Ip) ? "simulador" : request.Ip.Trim())
+            : EnderecoRede.Normalizar(request.Ip);
         if (ip is null)
             return BadRequest(new { mensagem = "Informe o IP do PLC no formato 192.168.10.50." });
         if (request.NumeroDb is < 1)

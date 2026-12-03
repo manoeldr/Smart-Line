@@ -10,6 +10,7 @@ namespace SmartLine.Plc.Simulacao;
 public sealed class FonteSimulada : IFontePlc
 {
     private readonly PlcSimulado _plc;
+    private readonly string _nome;
     private readonly int _numeroDb;
     private readonly TabelaPlc _tabela;
     private readonly TimeProvider _tempo;
@@ -20,6 +21,8 @@ public sealed class FonteSimulada : IFontePlc
     public FonteSimulada(PlcSimulado plc, ConexaoPlc conexao, TabelaPlc tabela, TimeProvider tempo)
     {
         _plc = plc;
+        // O "IP" da medição simulada é o nome do PLC no simulador.
+        _nome = string.IsNullOrWhiteSpace(conexao.Ip) ? PlcSimulado.NomePadrao : conexao.Ip.Trim();
         _numeroDb = conexao.NumeroDb;
         _tabela = tabela;
         _tempo = tempo;
@@ -34,7 +37,7 @@ public sealed class FonteSimulada : IFontePlc
 
         try
         {
-            var bloco = _plc.Ler(_numeroDb, _inicio, _tamanho);
+            var bloco = _plc.Ler(_nome, _numeroDb, _inicio, _tamanho);
             return Task.FromResult(DecodificadorPlc.Decodificar(_tabela, bloco, _inicio, _tempo.GetUtcNow().UtcDateTime));
         }
         catch (PlcIndisponivelException ex)

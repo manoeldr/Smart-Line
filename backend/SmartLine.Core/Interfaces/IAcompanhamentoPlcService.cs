@@ -40,7 +40,7 @@ public interface IAcompanhamentoPlcService
 }
 
 /// <param name="TabelaPlcId">Tabela de PLC escolhida (Configurações → Tabelas de PLC).</param>
-/// <param name="Ip">IP do PLC. Dispensado com <paramref name="Simulado"/>.</param>
+/// <param name="Ip">IP do PLC. Com <paramref name="Simulado"/>, o nome do PLC no simulador.</param>
 /// <param name="NumeroDb">O DB onde estão os dados. Nulo = o da tabela.</param>
 /// <param name="Multiplicador">Garrafas por unidade contada no PLC (ex.: garrafas por palete).</param>
 /// <param name="TempoDeteccaoParadaSegundos">
