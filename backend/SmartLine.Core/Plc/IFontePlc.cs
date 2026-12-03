@@ -4,8 +4,7 @@ namespace SmartLine.Core.Plc;
 /// De onde vêm as leituras de UMA máquina no Modo Automático: um PLC por S7 ou o simulador.
 /// O coletor só conhece esta interface e a <see cref="AmostraPlc"/>.
 ///
-/// Substitui o <c>IPlcDataSource</c> de setembro, que devolvia o bloco fixo de 88 bytes: aqui
-/// a leitura já vem no formato da tabela de PLC da medição (ADR 0012).
+/// A leitura já vem no formato da tabela de PLC da medição (ADR 0012).
 /// </summary>
 /// <remarks>
 /// Contrato de toda implementação:
