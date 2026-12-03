@@ -4,7 +4,7 @@
 
 ## 10.1 Ordem das frentes
 
-1. **Modo Automático (PLC)** — próxima frente grande. Camada de leitura pronta; falta o serviço de coleta e as telas.
+1. **Modo Automático (PLC)** — completo pela tela e testado com o simulador de PLC (03/12/2026); falta a bancada com PLCSIM Advanced e PLC real. Ver [guia 16](16-coleta-plc-automatico.md).
 2. **Rede/Multi-usuário em campo** — tudo pronto (backend em `0.0.0.0`, aba Servidor, firewall automático); falta o teste com um segundo PC real na planta.
 3. **Relatórios: recortes período/planta** — hoje é uma linha + um dia. Só se o cliente pedir.
 4. **Migração para a nuvem** — decidido o caminho; sem orçamento/prazo. Fase 0 pode começar quando houver folga.

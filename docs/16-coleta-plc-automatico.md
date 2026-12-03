@@ -45,7 +45,7 @@ Cadastro em Configurações → **Tabelas de PLC**. Não há número fixo de tab
 
 - **Rodando**, **Parada interna**, **Parada externa**, **Parada programada** — sinais de situação da máquina, sempre coletados. O sinal pode ser um **Bool** (ligado = bit em 1) ou um **número inteiro** que o PLC muda conforme a situação (ligado = igual ao Valor da linha); as duas formas convivem na mesma tabela. Com mais de um sinal ligado ao mesmo tempo vale o que está **mais acima** na tabela. Sem nenhum ligado (PLC recém-ligado), a situação anterior é mantida. O texto da linha de parada vira o **motivo de parada**: ao iniciar, o sistema cria na máquina os que faltam.
 - **Produção**, **Refugo** — contadores acumulados (tipo inteiro), no máximo uma linha de cada. Sem refugo, a Qualidade segue a regra do Semi Automático sem S3.
-- **Velocidade atual**, **Velocidade nominal** — no máximo uma de cada. Nominal: a do PLC quando vier maior que zero; senão a informada ao iniciar.
+- **Velocidade atual**, **Velocidade nominal** — no máximo uma de cada. Hoje as duas só aparecem no painel ao vivo: o cálculo usa a velocidade nominal informada ao iniciar a medição (usar a do PLC quando vier maior que zero está em aberto, 16.8).
 - **Código de falha** — detalhe da parada; não classifica.
 - **Só mostrar** — campo extra de coleta (receita, hectolitros, energia, água, soda, CO2…). Vira um campo de coleta da máquina (`CampoMaquina`, criado pelo texto se não existir), como os campos extras do Manual.
 
@@ -159,6 +159,7 @@ O código de setembro/2026 (bloco fixo de 88 bytes: `LeituraPlc`, `IPlcDataSourc
 
 - Modo e Programa do PLC (Networks 26 e 27): quando levantados, podem virar uma coluna a mais na linha da tabela ("vale no programa …").
 - Transportes.
+- Velocidade nominal do PLC no cálculo: a ideia original era usar a do PLC quando viesse maior que zero; hoje vale sempre a informada ao iniciar.
 - Campos extras de valor instantâneo (temperatura, pressão): hoje todo campo extra é tratado como medidor acumulado; se forem necessários, a linha ganha a marcação "acumulado ou instantâneo".
 - Quedas de comunicação automáticas no simulador (hoje só pelo liga/desliga de cada PLC).
 - No bloco "Coleta automática (PLC)", o botão Finalizar aparece para qualquer Auditor (o backend recusa quem não iniciou); para esconder como no IoT, o retrato ao vivo precisa trazer quem iniciou.

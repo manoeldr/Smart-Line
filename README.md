@@ -19,7 +19,7 @@ Roda em **um computador servidor** na planta e em quantas **estações** forem p
 
 ## Os modos de medição
 
-Os três alimentam a mesma medição, e por isso chegam aos mesmos indicadores, telas e relatório. Cada máquina da linha pode usar um modo diferente.
+Os três alimentam a mesma medição, e por isso chegam aos mesmos indicadores, telas e relatório. Cada máquina da linha pode usar um modo diferente. Cada modo tem um guia detalhado, linkado no nome.
 
 | Modo | De onde vêm os dados | Precisa de |
 |---|---|---|
@@ -27,11 +27,11 @@ Os três alimentam a mesma medição, e por isso chegam aos mesmos indicadores, 
 | **Semi Automático (IoT)** | Um módulo **WISE-4051** ligado ao contador e aos sensores da máquina envia as leituras por Wi‑Fi | Um WISE por máquina |
 | **Automático (PLC)** | O sistema lê o próprio controlador da máquina, pela rede (S7) | Acesso de rede ao PLC |
 
-**Manual** — Para a auditoria presencial. O auditor informa a produção e as paradas pelo notebook, e pode registrar campos extras e fotos.
+**[Manual](docs/17-medicao-manual.md)** — Para a auditoria presencial. O auditor informa a produção e as paradas pelo notebook, e pode registrar campos extras e fotos.
 
-**Semi Automático (IoT)** — A produção é a contagem de pulsos do contador. A parada é detectada quando o contador fica parado por um tempo configurável, e o motivo vem de regras sobre os sensores (por exemplo, "sensor de entrada ativo = falta de garrafas").
+**[Semi Automático (IoT)](docs/05-coleta-iot-semi-automatico.md)** — A produção é a contagem de pulsos do contador. A parada é detectada quando o contador fica parado por um tempo configurável, e o motivo vem de regras sobre os sensores (por exemplo, "sensor de entrada ativo = falta de garrafas").
 
-**Automático (PLC)** — A situação da máquina, os contadores e outros dados vêm direto do PLC. O que ler e onde está cada dado fica numa **tabela de PLC** configurável, o que permite atender máquinas de fabricantes diferentes sem mudar o sistema. O motivo da parada é o próprio estado que o PLC informa.
+**[Automático (PLC)](docs/16-coleta-plc-automatico.md)** — A situação da máquina, os contadores e outros dados vêm direto do PLC. O que ler e onde está cada dado fica numa **tabela de PLC** configurável, o que permite atender máquinas de fabricantes diferentes sem mudar o sistema. O motivo da parada é o próprio estado que o PLC informa.
 
 Nos dois modos automáticos a coleta é contínua: vira o dia à meia-noite, só termina quando alguém finaliza, e o tempo **sem comunicação** fica fora da conta do OEE.
 
@@ -51,7 +51,8 @@ O detalhe de tudo está em [`docs/`](docs/README.md):
 |---|---|
 | Quem chega ao projeto | [Visão geral e arquitetura](docs/01-visao-geral-e-arquitetura.md) · [Catálogo de funcionalidades](docs/13-catalogo-de-funcionalidades.md) · [Histórico de versões](docs/12-historico-de-versoes.md) · [Roadmap](docs/10-roadmap-e-decisoes-em-aberto.md) |
 | Usuários | [Manual do usuário](docs/11-manual-do-usuario.md) |
-| Como se mede e se calcula | [Cálculo de OEE](docs/06-calculo-de-oee.md) · [Coleta IoT](docs/05-coleta-iot-semi-automatico.md) · [Coleta pelo PLC](docs/16-coleta-plc-automatico.md) |
+| Cada modo de medição, em detalhe | [Manual](docs/17-medicao-manual.md) · [Semi Automático (IoT)](docs/05-coleta-iot-semi-automatico.md) · [Automático (PLC)](docs/16-coleta-plc-automatico.md) |
+| Como os indicadores são calculados | [Cálculo de OEE](docs/06-calculo-de-oee.md) |
 | Desenvolvedores | [Ambiente de desenvolvimento](docs/07-ambiente-de-desenvolvimento.md) · [Modelo de dados](docs/02-modelo-de-dominio-e-dados.md) · [API e segurança](docs/03-api-e-seguranca.md) · [Frontend](docs/04-frontend.md) · [Requisitos e casos de uso](docs/14-requisitos-e-casos-de-uso.md) · [Modelagem UML](docs/15-modelagem-uml.md) · [Decisões de arquitetura (ADR)](docs/adr/README.md) |
 | Quem instala e dá suporte | [Build, publicação e instalação](docs/08-build-publicacao-e-instalacao.md) · [Operação e manutenção](docs/09-operacao-e-manutencao.md) |
 

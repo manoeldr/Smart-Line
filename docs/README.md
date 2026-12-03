@@ -1,6 +1,6 @@
 # Documentação do Smart Line Scan
 
-Esta pasta é a documentação consolidada do sistema: da arquitetura à manutenção, mais o manual do usuário. O [README da raiz](../README.md) é a apresentação geral (o que o sistema é, para que serve, os modos de medição e como os cálculos são feitos) para equipe, cliente e faculdade; tudo o que é técnico — instalação, build, funcionalidades em detalhe, histórico e roadmap — está aqui.
+Esta pasta é a documentação consolidada do sistema: da arquitetura à manutenção, mais o manual do usuário. O [README da raiz](../README.md) é o resumo geral (o que o sistema é, como funciona e os modos de medição) para equipe, cliente e faculdade; cada modo tem o seu guia detalhado — [Manual](17-medicao-manual.md), [Semi Automático (IoT)](05-coleta-iot-semi-automatico.md) e [Automático (PLC)](16-coleta-plc-automatico.md); tudo o que é técnico — instalação, build, funcionalidades em detalhe, histórico e roadmap — está aqui.
 
 ## Guias
 
@@ -21,7 +21,8 @@ Esta pasta é a documentação consolidada do sistema: da arquitetura à manuten
 | 13 | [Catálogo de funcionalidades](13-catalogo-de-funcionalidades.md) | Equipe, suporte | Os três modos de medição e cada tela/recurso em detalhe, regra por regra (o antigo "Funcionalidades" do README) |
 | 14 | [Requisitos e casos de uso](14-requisitos-e-casos-de-uso.md) | Analista, dev, faculdade | Atores, diagramas de casos de uso, especificações, requisitos funcionais e não funcionais, regras de negócio, rastreabilidade até código e testes |
 | 15 | [Modelagem UML](15-modelagem-uml.md) | Dev, faculdade | Pacotes, componentes, classes, estados, sequência, atividades, implantação e estratégia de testes |
-| 16 | [Coleta por PLC (Modo Automático)](16-coleta-plc-automatico.md) | Dev | Em desenvolvimento: tabelas de PLC, leitura S7, interpretação, serviço de coleta, simulador e etapas |
+| 16 | [Coleta por PLC (Modo Automático)](16-coleta-plc-automatico.md) | Dev, suporte de campo | Tabelas de PLC, iniciar a medição, leitura S7, interpretação, serviço de coleta, campos extras, simulador de PLC; falta a bancada com PLC real |
+| 17 | [Medição Manual](17-medicao-manual.md) | Todos | Como o auditor inicia, aponta e finaliza; trava por computador; trabalho sem servidor; o que é próprio do Manual no cálculo |
 
 ## Decisões arquiteturais
 
@@ -35,7 +36,7 @@ Esta pasta é a documentação consolidada do sistema: da arquitetura à manuten
 
 ## Como manter esta documentação
 
-- **Mudou uma regra de negócio** (OEE, parada, coleta): atualize o guia correspondente e o [catálogo de funcionalidades](13-catalogo-de-funcionalidades.md) no mesmo commit (`docs:` ou junto do `feat:`/`fix:`); se a mudança altera o que o README da raiz resume (modos de medição, fórmulas), ajuste lá também.
+- **Mudou uma regra de negócio** (OEE, parada, coleta): atualize o guia correspondente e o [catálogo de funcionalidades](13-catalogo-de-funcionalidades.md) no mesmo commit (`docs:` ou junto do `feat:`/`fix:`); se a mudança altera o que o README da raiz resume (como funciona, modos de medição), ajuste lá também. O README da raiz é curto de propósito: o detalhe de cada modo fica no guia dele (5, 16 e 17).
 - **Fechou uma versão ou entregou algo**: linha no [histórico](12-historico-de-versoes.md) (as entregas entre versões ficam em "Em desenvolvimento" até a próxima release).
 - **Mudou uma decisão estrutural**: ADR novo em `adr/`, com "Substitui" apontando o anterior.
 - **Endpoint novo ou alterado**: tabela em [3](03-api-e-seguranca.md).

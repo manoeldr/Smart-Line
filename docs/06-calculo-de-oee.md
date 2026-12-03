@@ -57,15 +57,17 @@ Um 0 % "calculado" é indistinguível de "deu zero mesmo". Casos sem OEE: máqui
 
 ## 6.5 Diferenças entre os modos
 
-| | Manual | Semi Automático (IoT) | Automático (PLC, planejado) |
+| | Manual | Semi Automático (IoT) | Automático (PLC) |
 |---|---|---|---|
-| Leituras de produção | A cada hora, pelo auditor | A cada 5 min, consolidadas | A cada leitura S7 (a definir) |
-| Início da parada | Clique em "Parada" | Último incremento do contador | Mudança de `EstadoWs` |
-| Motivo | Escolhido no modal | Regras sobre sensores (primeira causa) | Classificador estado × programa (a fazer) |
-| Sem comunicação | Não existe | Fora do OEE | Fora do tempo disponível |
-| Qualidade | Refugo informado | Contador S3 | `null` (sem refugo) — OEE de dois fatores |
-| Velocidade nominal | Da sessão | Da sessão | Do PLC se > 0, senão cadastrada |
-| Fim da sessão | Finalizar (leitura final) | Virada à meia-noite ou finalizar | Virada à meia-noite |
+| Leituras de produção | A cada hora, pelo auditor | A cada 5 min, consolidadas | A cada 5 min, consolidadas (o PLC é lido a cada segundo) |
+| Início da parada | Clique em "Parada" | Último incremento do contador | Instante em que o sinal de situação saiu de "rodando", confirmado depois de Z |
+| Motivo | Escolhido no modal | Regras sobre sensores (primeira causa) | O sinal de parada que o PLC informa (primeira causa), pelo texto da linha na tabela de PLC |
+| Sem comunicação | Não existe | Fora do OEE | Fora do OEE |
+| Refugo | Informado nas leituras | Contador S3 | Linha "Refugo" da tabela de PLC, se houver |
+| Velocidade nominal | Da sessão | Da sessão | Da sessão |
+| Fim da sessão | Finalizar (leitura final) | Virada à meia-noite ou finalizar | Virada à meia-noite ou finalizar |
+
+O detalhe de cada modo está em [Medição Manual](17-medicao-manual.md), [Coleta IoT](05-coleta-iot-semi-automatico.md) e [Coleta por PLC](16-coleta-plc-automatico.md).
 
 ## 6.6 Indicadores de linha (`DashboardService`, visão Linha e Overview)
 

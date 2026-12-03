@@ -46,34 +46,28 @@ Cada máquina recebe um módulo **Advantech WISE-4051** que conta a produção e
 - Na volta, a diferença do contador (antes da queda × na volta) é a produção feita no período: aparece em **cinza** no gráfico por hora, dividida pelas horas que ficaram fora, e **não entra** em Eficiência nem Qualidade. A Produção total continua sendo o valor do contador
 - Linha do tempo com trecho cinza "Sem comunicação" e card do Overview com borda amarela e "Sem comunicação há X min"
 
-### Automático 🚧 Em desenvolvimento
-Coleta direta do PLC da máquina, sem operador. A camada de leitura está pronta e testada; falta o serviço de coleta contínua e as telas. A parte comum de coleta automática (eventos, gravação de paradas e produção, virada do dia, períodos sem comunicação) já foi construída e validada no Semi Automático e será reaproveitada.
+### Automático (PLC) ✅ Completo pela tela — falta a bancada com PLC real
+O sistema lê o próprio controlador da máquina, pela rede (S7 PUT/GET), sem operador e sem aparelho extra. Testado de ponta a ponta com o simulador de PLC; a conversa S7 com um PLC de verdade ainda será validada na bancada (PLCSIM Advanced e PLC real). Detalhe em [Coleta por PLC](16-coleta-plc-automatico.md).
 
-**Como os dados são lidos.** As máquinas da Sanmartin expõem um bloco de dados (DB) seguindo a nomenclatura do padrão **Weihenstephan** — contadores, estado, modo, programa e código de falha, cada um com o TagId do padrão embutido no nome da variável (`WS_Total_Pallet_50001`, `WS_Cur_State_00300`). O DB é populado por uma FC no próprio PLC.
+**Tabelas de PLC**
+- Cadastro em Configurações → Tabelas de PLC: quantas forem precisas, criadas do zero ou copiando uma existente; excluir pede confirmação
+- Uma tabela é o **número do DB** e uma **lista de linhas**: texto, obrigatório, tipo de dado, endereço (o offset `byte.bit` do TIA Portal), valor e "usar como"
+- "Usar como" diz o que o sistema faz com a linha: Rodando, Parada interna, Parada externa, Parada programada, Produção, Refugo, Velocidade atual, Velocidade nominal, Código de falha ou Só mostrar (campo extra)
+- A situação da máquina pode vir de um **bit** ou de um **número** que o PLC muda conforme o estado (a linha liga quando o dado é igual ao valor dela)
+- A ordem das linhas (arrastando) é a prioridade quando o PLC indica duas situações ao mesmo tempo
+- O sistema vem com a tabela do bloco **Weihenstephan** das máquinas da Sanmartin, como ponto de partida
 
-Não há servidor WS Protocol no PLC: o bloco existe como vocabulário, não como serviço de rede. A coleta é feita por **leitura direta do DB via protocolo S7 (PUT/GET)**, trazendo os 88 bytes de uma vez — o que garante que estado, alarme e contador venham sempre do mesmo instante.
+**Medição**
+- Configurar medição → Automático: tabela, IP do PLC, DB (vem da tabela, ajustável), multiplicador (garrafas por unidade contada), tempo de detecção de parada e campos extras opcionais
+- **Testar leitura** é obrigatório antes de iniciar: confirma que o sistema enxerga o PLC e mostra a situação e os valores lidos
+- Produção pela diferença do contador; parada quando o sinal fica fora de "rodando" pelo tempo de detecção, com o **motivo que o próprio PLC informa**
+- Campos extras (água, soda, energia…) gravados a cada 5 minutos, como medidores acumulados
+- Coleta contínua, como no IoT: vira o dia à meia-noite, retoma depois de um reinício e deixa o tempo sem comunicação fora do OEE
+- Medições em andamento, Overview e detalhe da máquina mostram a coleta do PLC ao vivo, com a etiqueta **PLC**
 
-**O que já existe**
-- Mapa completo do DB (22 pontos, offsets e tipos extraídos do projeto TIA Portal)
-- Parser puro `byte[88]` → `LeituraPlc`, big-endian explícito, com validação de buffer e de timestamp UTC
-- `EstadoWs` com os valores reais do PLC — são **flags** (potências de 2), não códigos sequenciais
-- `IPlcDataSource`: contrato único que desacopla o coletor da forma de comunicação
-- `S7DataSource`: implementação sobre S7netplus
-- Dois simuladores (determinístico e contínuo) que permitem rodar e testar o sistema inteiro sem hardware
-
-**O que falta**
-- Classificação de estado → parada Interna/Externa (depende também do programa em execução)
-- Processamento de leituras consecutivas em produção e paradas (emitindo os mesmos eventos do Semi Automático)
-- Reconexão com backoff
-- `BackgroundService` de coleta contínua
-- Configuração por máquina, endpoints e telas
-
-**Decisões tomadas**
-- Sessão diária automática por máquina, fechada e reaberta à meia-noite — reutiliza a entidade `Sessao` para não duplicar o cálculo de OEE já validado
-- Período sem comunicação **sai do tempo disponível**, em vez de virar parada Interna — falha de rede não pode derrubar a Disponibilidade
-- Velocidade nominal: usa a do PLC quando vier maior que zero, senão cai para a cadastrada no sistema
-- **Qualidade fica indisponível (`null`)** no Modo Automático: as máquinas da Sanmartin não contabilizam refugo. O OEE automático é de dois fatores e não deve ser comparado diretamente com o do Manual
-- Configuração de conexão por máquina gravada como JSON, para suportar outros protocolos sem migration
+**Simulador de PLC** (Área do Desenvolvedor)
+- Vários PLCs simulados ao mesmo tempo, cada um com o seu liga/desliga, para testar várias máquinas sem hardware
+- Por PLC: situação da máquina por botão, ritmo do contador, valor de cada dado e **modo automático**, que alterna sozinho entre rodando e parada sorteando a causa
 
 
 ---
