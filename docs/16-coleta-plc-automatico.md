@@ -24,58 +24,66 @@ flowchart LR
 
 ## 16.2 Tabelas de PLC
 
-Cadastro em Configurações → **Tabelas de PLC**. Não há número fixo de tabelas: cria-se do zero ou **copiando** uma existente. Valem para o sistema inteiro (como o catálogo de máquinas). Excluir é sempre permitido, com o modal de confirmação do sistema: a medição em andamento guarda a própria cópia. A tabela padrão é criada na subida só quando não existe nenhuma; depois é do usuário e não volta sozinha. O sistema sai com uma tabela "Sanmartin – Weihenstephan" pronta (valores da paletizadora usada como base), que serve de ponto de partida. Editam: Administrador e Desenvolvedor; o Auditor só escolhe uma ao iniciar a medição.
+> **Modelo revisto em 02–03/12/2026.** A primeira versão (etapas 2 a 6) tinha duas listas — seis "dados" fixos e os valores do status. Ao ver a tela, o Manoel pediu **uma tabela só, de linhas livres**, como as entradas do WISE. O que está abaixo é o modelo vigente; o código é refeito nas etapas R1 a R6 (16.7).
 
-Cada tabela tem um nome, a forma de ler o status (**por bit** ou **por valor igual**) e duas listas.
+Cadastro em Configurações → **Tabelas de PLC**. Não há número fixo de tabelas: cria-se do zero ou **copiando** uma existente. Valem para o sistema inteiro (como o catálogo de máquinas). Excluir é sempre permitido, com o modal de confirmação do sistema: a medição em andamento guarda a própria cópia. A tabela padrão é criada na subida só quando não existe nenhuma; depois é do usuário e não volta sozinha. Editam: Administrador e Desenvolvedor; o Auditor só escolhe uma ao iniciar a medição.
 
-### Dados — o que ler e onde
+**Cabeçalho:** nome da tabela e **número do DB**. Ao iniciar a medição o DB vem preenchido com esse número, mas ajustável — a mesma tabela serve a várias máquinas.
 
-| Dado | Obrigatório | Tipo de dado | Endereço |
+**Linhas** (quantas forem precisas; a ordem muda arrastando):
+
+| Coluna | O que é |
+|---|---|
+| Texto | o nome daquele dado, livre (até 28 caracteres: nas paradas vira o motivo) |
+| Obrigatório | marcado = sempre coletado. Desmarcado = ao iniciar a medição escolhe-se se coleta. Serve sobretudo para os campos extras (água, soda, CO2…) |
+| Tipo de dado | Bool, Int, DInt, Word, UDInt, Real |
+| Endereço | onde está dentro do DB: o byte (`52`) ou, para Bool, byte e bit (`11.7`) |
+| Usar como | o que o sistema faz com a linha (abaixo). Em branco = "a definir": a tabela pode ser salva, mas não inicia medição |
+
+**Usar como:**
+
+- **Rodando**, **Parada interna**, **Parada externa**, **Parada programada** — sinais de situação da máquina. São linhas Bool, sempre coletadas. Com mais de um sinal ligado ao mesmo tempo vale o que está **mais acima** na tabela. Sem nenhum ligado (PLC recém-ligado), a situação anterior é mantida. O texto da linha de parada vira o **motivo de parada**: ao iniciar, o sistema cria na máquina os que faltam.
+- **Produção**, **Refugo** — contadores acumulados (tipo inteiro), no máximo uma linha de cada. Sem refugo, a Qualidade segue a regra do Semi Automático sem S3.
+- **Velocidade atual**, **Velocidade nominal** — no máximo uma de cada. Nominal: a do PLC quando vier maior que zero; senão a informada ao iniciar.
+- **Código de falha** — detalhe da parada; não classifica.
+- **Só mostrar** — campo extra de coleta (receita, hectolitros, energia, água, soda, CO2…). Vira um campo de coleta da máquina (`CampoMaquina`, criado pelo texto se não existir), como os campos extras do Manual.
+
+Toda tabela precisa de pelo menos uma linha **Rodando**.
+
+### Tabela padrão: "Sanmartin – Weihenstephan" (DB 15000)
+
+No bloco das máquinas da Sanmartin a situação é um UDInt no byte 8, um bit por estado. Como o PLC Siemens guarda o número em big-endian (bytes 8 a 11, o menos significativo é o 11), cada bit vira uma linha Bool:
+
+| Texto | Tipo | Endereço | Usar como |
 |---|---|---|---|
-| Status | Sim | UDInt | 8 |
-| Contador de produção | Sim, se a máquina mede produção | UDInt | 52 |
-| Contador de refugo | Não | — | — |
-| Código de falha | Não | UDInt | 28 |
-| Velocidade atual | Não | Real | 12 |
-| Velocidade nominal | Não | Real | 20 |
+| Emergência | Bool | 10.4 | Parada interna |
+| Falha do equipamento | Bool | 10.2 | Parada interna |
+| Abortando | Bool | 10.1 | Parada interna |
+| Falha externa | Bool | 10.3 | Parada externa |
+| Falta de produto | Bool | 11.3 | Parada externa |
+| Acúmulo na saída | Bool | 11.4 | Parada externa |
+| Falta na linha ramificada | Bool | 11.5 | Parada externa |
+| Acúmulo na linha ramificada | Bool | 11.6 | Parada externa |
+| Parada | Bool | 11.0 | a definir |
+| Preparada | Bool | 11.2 | a definir |
+| Ociosa | Bool | 10.7 | a definir |
+| Partindo | Bool | 11.1 | Rodando |
+| Parando | Bool | 10.0 | Rodando |
+| Operando | Bool | 11.7 | Rodando |
+| Total de paletes | UDInt | 52 | Produção |
+| Velocidade atual | Real | 12 | Velocidade atual |
+| Velocidade de projeto | Real | 20 | Velocidade nominal |
+| Código da falha | UDInt | 28 | Código de falha |
 
-(valores da tabela padrão). O endereço é o byte dentro do DB; tipos aceitos: Bool (byte.bit), Int, DInt, Word, UDInt, Real. O número do DB **não** fica na tabela: é informado ao iniciar a medição. Os seis dados acima são os que o sistema entende; linhas livres (hectolitros, energia, receita), gravadas como campos extras de coleta, ficam para uma etapa posterior.
+Os endereços de bit foram calculados a partir dos valores da FC (128, 8, 1024…): **conferir no PLCSIM Advanced** antes de confiar.
 
-- Sem contador de refugo, a Qualidade segue a regra já usada no Semi Automático sem S3.
-- Velocidade nominal: a do PLC quando vier maior que zero; senão a informada ao iniciar.
-- Código de falha é só detalhe da parada; não classifica.
-
-### Status — o texto de cada sinal e como ele conta
-
-| Valor | Texto | Conta como |
-|---|---|---|
-| 128 | Operando | Rodando |
-| 2 | Partindo | Rodando |
-| 256 | Parando | Rodando |
-| 8 | Falta de produto | Parada externa |
-| 16 | Acúmulo na saída | Parada externa |
-| 32 | Falta na linha ramificada | Parada externa |
-| 64 | Acúmulo na linha ramificada | Parada externa |
-| 2048 | Falha externa | Parada externa |
-| 512 | Abortando | Parada interna |
-| 1024 | Falha do equipamento | Parada interna |
-| 4096 | Emergência | Parada interna |
-| 1 | Parada | a definir pelo usuário |
-| 4 | Preparada | a definir pelo usuário |
-| 32768 | Ociosa | a definir pelo usuário |
-
-"Conta como" é uma das quatro: **Rodando**, **Parada interna**, **Parada externa**, **Parada programada** (`TipoParada`). Regras de leitura:
-
-- **Por bit** (caso da Sanmartin: um bit por estado): a primeira linha da tabela cujo bit está ligado decide; a ordem das linhas é a prioridade, e o usuário a muda **arrastando as linhas** (drag and drop, como a sequência das máquinas da linha).
-- **Por valor igual**: para PLC que manda 1, 2, 3…
-- Valor **0** ou que não está na tabela: não é parada nem produção — o estado anterior é mantido e o valor fica visível no painel ao vivo, para a tabela ser completada.
-- O texto vira o **motivo de parada**: ao iniciar, o sistema cria na máquina os motivos que faltam (texto de até 28 caracteres, tipo conforme "Conta como"). Parada sem motivo contaria como Interna.
+**Limitação conhecida:** PLC que informa a situação como um número (1, 2, 3…) em vez de bits não é coberto por este modelo; se aparecer, a linha ganha um campo "valor".
 
 ## 16.3 Iniciar a medição
 
 Mesmo fluxo do Semi Automático: Medição → máquina → **Automático** → Configurar medição. Quem inicia é o dono da sessão (e o PC dele); política `Operacao`; finalização manual; sessão diária virando à meia-noite dentro do mesmo `Acompanhamento`.
 
-Informa-se: **tabela de PLC**, **IP do PLC**, **número do DB**, rack/slot/CPU (padrão 0/1/S7-1500), **multiplicador** (garrafas por unidade contada — a produção é sempre gravada em garrafas), velocidade nominal e produção até então. **Testar leitura** mostra os valores ao vivo (status com o texto da tabela, contadores, velocidade) antes de iniciar. A tela abre como na última medição automática da máquina.
+Informa-se: **tabela de PLC**, **IP do PLC**, **número do DB** (vem da tabela, ajustável), **quais linhas não obrigatórias coletar**, rack/slot/CPU (padrão 0/1/S7-1500), **multiplicador** (garrafas por unidade contada — a produção é sempre gravada em garrafas), velocidade nominal e produção até então. **Testar leitura** mostra os valores ao vivo (status com o texto da tabela, contadores, velocidade) antes de iniciar. A tela abre como na última medição automática da máquina.
 
 O acompanhamento guarda **cópia** da tabela e da conexão usadas: editar a tabela depois não muda uma coleta em andamento.
 
@@ -124,11 +132,21 @@ Para validar tudo antes do PLC físico, em dois níveis:
    - **Para as telas:** medição automática finaliza por `coleta-plc/{id}/finalizar`, não pela rota do IoT (que fecharia a sessão sem gravar o que o coletor do PLC tem em memória)
 7. Telas (tabelas, configurar medição, painel ao vivo). Atenção: `SessaoDetalheService` trata sessão que não é Semi Automático como Manual em três pontos (linhas ~116, ~406, ~439): o detalhe da sessão automática precisa seguir o do IoT — código compartilhado, mostrar o diff ao Manoel antes
 8. Simulador de PLC na tela
+
+**Revisão do modelo da tabela (03/12/2026)** — refaz só o que depende da forma da tabela; o coletor, a retomada, a virada do dia, a leitura S7 e os filtros do IoT ficam como estão:
+
+- R1. Este documento e o ADR 0012 com a tabela única
+- R2. Modelo puro: `TabelaPlc` de linhas livres com "usar como" e DB, classificação pela ordem, `DecodificadorPlc`/`AmostraPlc` por linha, tabela padrão, testes
+- R3. `EstadoMaquinaPlc` e `ConfiguracaoPlcGravada` no formato novo (regras de Z, primeira causa, produção e sem comunicação inalteradas)
+- R4. Banco: uma tabela de linhas no lugar de `TabelasPlcDados` + `TabelasPlcStatus`, DB no cabeçalho, migration nova; serviços
+- R5. Rotas (formato do JSON) e conferência por chamada
+- R6. Tela: editor de uma tabela só, com os balões "?"
+- R7. Campos extras ("Só mostrar") gravados como leituras extras
+
 9. Bancada com PLC real
 
 ## 16.8 Em aberto
 
 - Modo e Programa do PLC (Networks 26 e 27): quando levantados, podem virar uma coluna a mais na tabela de status ("vale no programa …").
 - Transportes.
-- Linhas livres de dados como campos extras de coleta.
 - Tradução de código de falha em texto.

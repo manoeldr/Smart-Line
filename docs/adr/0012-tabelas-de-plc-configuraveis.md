@@ -6,18 +6,22 @@
 O [ADR 0007](0007-leitura-direta-s7-em-vez-de-ws-protocol.md) decidiu ler o DB por S7 e, junto, fixou no código o layout do bloco Weihenstephan da paletizadora (88 bytes, `WsDataBlockLayout`) e os estados (`EstadoWs`). Ao planejar a coleta (02/12/2026), o Manoel apontou que o endereço de cada dado muda de fabricante para fabricante, que na própria Sanmartin o DB das máquinas é diferente do DB dos transportes, e que o sistema pode ir para outros mercados além de bebidas. Além disso, a classificação de `Stopped`/`Idle`/`Prepared` dependia de informação do PLC ainda não levantada.
 
 ## Decisão
-O que ler e como interpretar passa a ser **cadastro**: tabelas de PLC criadas em Configurações, sem número fixo, do zero ou por cópia. Cada tabela tem os **dados** (dado, obrigatório, tipo, endereço) e os **status** (valor, texto, conta como rodando / interna / externa / programada), mais a forma de ler o status (por bit ou por valor). Ao iniciar a medição escolhe-se a tabela e informa-se o IP e o número do DB; o acompanhamento guarda cópia da tabela. O layout Weihenstephan da Sanmartin vira a tabela padrão que acompanha o sistema. Detalhes no [doc 16](../16-coleta-plc-automatico.md).
+O que ler e como interpretar passa a ser **cadastro**: tabelas de PLC criadas em Configurações, sem número fixo, do zero ou por cópia. Cada tabela é **uma lista só, de linhas livres**, com o número do DB no cabeçalho. Cada linha tem: texto, obrigatório (ou escolhido ao iniciar a medição), tipo de dado, endereço dentro do DB e **"usar como"** (rodando, parada interna/externa/programada, produção, refugo, velocidades, código de falha ou só mostrar). A ordem das linhas é a prioridade entre os sinais de situação. Ao iniciar a medição escolhe-se a tabela e informa-se o IP; o DB vem da tabela, ajustável; o acompanhamento guarda cópia da tabela. O bloco Weihenstephan da Sanmartin vira a tabela padrão que acompanha o sistema. Detalhes no [doc 16](../16-coleta-plc-automatico.md).
 
-Continua valendo do ADR 0007: leitura direta por S7 PUT/GET, uma requisição por ciclo, contrato `IPlcDataSource`.
+Continua valendo do ADR 0007: leitura direta por S7 PUT/GET, uma requisição por ciclo.
 
 ## Alternativas consideradas
 - Manter o layout fixo e variar só o número do DB — não cobre outro fabricante nem os transportes.
 - Layout fixo com "endereços próprios" opcionais por medição — obrigaria a redigitar endereços a cada início e não resolve os textos e a classificação dos status.
 - Um perfil por fabricante no código — cada caso novo exigiria versão nova do sistema.
 
+- Duas listas (seis dados fixos + valores da variável de status) — foi a primeira implementação (02/12/2026). Descartada ao ver a tela: o usuário não distinguia "dados" de "status", os dados não eram customizáveis e os campos extras ficavam de fora.
+
 ## Consequências
 - Máquina nova de outro fabricante = tabela nova, sem mexer no código.
-- A classificação dos status é escolha do usuário na tabela; o sistema não precisa conhecer o significado de cada estado.
+- O que cada linha significa é escolha do usuário ("usar como"); o sistema não precisa conhecer os estados de cada fabricante.
+- Campos extras (água, soda, CO2, energia) entram na mesma tabela, como linhas "só mostrar".
+- Situação informada como número (1, 2, 3…) em vez de bits não é coberta; se aparecer, a linha ganha um campo "valor".
 - `WsDataBlockParser` e `EstadoWs` deixam de ser o caminho de leitura; `LeituraPlc` encolhe para os dados da tabela; o `S7DataSource` passa a ler uma lista de endereços.
 - Tabela errada produz dados errados sem erro aparente: por isso o "Testar leitura" antes de iniciar e o valor de status desconhecido visível no painel.
 - Os simuladores obedecem à mesma tabela.
