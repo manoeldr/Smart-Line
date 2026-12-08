@@ -15,4 +15,10 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
   </ItemGroup>
 
+  <!-- Letra do nome do sistema na tela de abertura (Archivo Black, licença SIL OFL em Fontes\OFL.txt).
+       Vai dentro do .exe: o pacote é um arquivo só e a letra não precisa estar instalada no Windows. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Fontes\ArchivoBlack-Regular.ttf" LogicalName="ArchivoBlack.ttf" />
+  </ItemGroup>
+
 </Project>

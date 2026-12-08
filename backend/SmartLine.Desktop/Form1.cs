@@ -55,16 +55,54 @@ public partial class Form1 : Form
         FormClosing += Form1_FormClosing;
     }
 
+    /// <summary>Tema deste computador ("dark" ou "light"); nulo se nunca foi escolhido.</summary>
+    internal string? Tema => _tema;
+
+    /// <summary>
+    /// Tudo o que precisa estar pronto antes de a janela abrir, feito atrás da tela de abertura:
+    /// ler a configuração deste computador, subir o servidor local (ou alcançar o servidor da
+    /// rede) e esperar ele responder. Não usa a janela nem o navegador.
+    /// </summary>
+    /// <param name="etapa">Recebe a linha que a tela de abertura mostra a cada passo.</param>
+    internal async Task PrepararAsync(Action<string> etapa)
+    {
+        AvisarSeAtualizacaoFalhou();
+        LerConfiguracaoServidor();
+
+        if (_modoCliente)
+        {
+            etapa($"Conectando ao servidor {_enderecoServidor}…");
+        }
+        else
+        {
+            etapa("Iniciando o servidor local…");
+            IniciarBackend();
+        }
+
+        if (!await AguardarBackendSubirAsync() && _modoCliente)
+        {
+            // Servidor fora do alcance: em vez de travar, abre no modo local (o endereço fica
+            // guardado para tentar de novo em Configurações → Servidor).
+            MessageBox.Show(
+                $"Não foi possível conectar ao servidor em {_urlBackend}.\n\nVerifique se o PC central está ligado, com o SmartLine aberto, e se ambos estão na mesma rede.\n\nO Smart Line Scan vai abrir no modo local; para tentar de novo, use Configurações → Servidor.",
+                "Servidor não encontrado", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _modoCliente = false;
+            _urlBackend = "http://localhost:5278";
+            etapa("Iniciando o servidor local…");
+            IniciarBackend();
+            await AguardarBackendSubirAsync();
+        }
+
+        etapa("Abrindo…");
+    }
+
+    // A janela só é mostrada depois do PrepararAsync (ver Inicializacao): aqui o servidor já
+    // responde, e falta só o navegador.
     private async void Form1_Load(object? sender, EventArgs e)
     {
         try
         {
-            AvisarSeAtualizacaoFalhou();
-            LerConfiguracaoServidor();
-            LerPreferencias();
-
-            // A janela do navegador sobe antes de tudo, já com a tela "Carregando…" (na cor do
-            // tema), para não ficar branca enquanto o backend não responde.
+            // A janela do navegador sobe já na cor do tema, para não piscar em branco.
             var fundoDoTema = _tema == "dark" ? Color.FromArgb(24, 24, 27) : Color.White;
             BackColor = fundoDoTema;
             _webView.DefaultBackgroundColor = fundoDoTema;
@@ -76,27 +114,7 @@ public partial class Form1 : Form
             // Pela API não dava: em modo cliente a tela vem do servidor, e uma chamada de API
             // configuraria o servidor, não esta estação. O aplicativo é sempre o PC local.
             await InjetarSituacaoAsync();
-            MostrarCarregando(_modoCliente ? "Conectando ao servidor…" : null);
-
-            if (!_modoCliente)
-            {
-                IniciarBackend();
-            }
-
-            if (!await AguardarBackendSubirAsync() && _modoCliente)
-            {
-                // Servidor fora do alcance: em vez de uma tela branca, abre no modo local
-                // (o endereço fica guardado para tentar de novo em Configurações → Servidor).
-                MessageBox.Show(
-                    $"Não foi possível conectar ao servidor em {_urlBackend}.\n\nVerifique se o PC central está ligado, com o SmartLine aberto, e se ambos estão na mesma rede.\n\nO Smart Line Scan vai abrir no modo local; para tentar de novo, use Configurações → Servidor.",
-                    "Servidor não encontrado", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                _modoCliente = false;
-                _urlBackend = "http://localhost:5278";
-                await InjetarSituacaoAsync();
-                MostrarCarregando();
-                IniciarBackend();
-                await AguardarBackendSubirAsync();
-            }
+            MostrarCarregando();
 
             // Cache de disco fora antes de abrir: a tela de uma versão nova (ou de outro servidor)
             // tem que ser a nova, não a guardada. Login e preferências não são tocados.
@@ -174,7 +192,7 @@ public partial class Form1 : Form
             $"window.smartlineDesktop = {SituacaoDesteComputador()};");
     }
 
-    private void LerPreferencias()
+    internal void LerPreferencias()
     {
         try
         {
@@ -679,7 +697,7 @@ public partial class Form1 : Form
         _webView.CoreWebView2.Navigate(_urlBackend);
     }
 
-    private void EncerrarBackend()
+    internal void EncerrarBackend()
     {
         try
         {
@@ -789,7 +807,7 @@ public partial class Form1 : Form
     }
 
     /// <summary>Versão deste executável ("1.1.0"), a mesma que o pacote publica.</summary>
-    private static string VersaoDoAplicativo()
+    internal static string VersaoDoAplicativo()
     {
         var v = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
         return v is null ? "1.0.0" : $"{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";

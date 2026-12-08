@@ -6,6 +6,7 @@ internal static class Program
     static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form1());
+        // Primeiro a tela de abertura; a janela principal só aparece com o sistema pronto.
+        Application.Run(new Inicializacao());
     }
 }
